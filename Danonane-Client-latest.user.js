@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.1.13
+// @version      2.2
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.1.13';
+  const VERSION = '2.2';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -3775,7 +3775,9 @@
     const replies = chessLegalMoves(after);
     const opponent = after.turn === 'w' ? 'b' : 'w';
     if (!replies.length) return chessIsAttacked(after.board, after.kingSq[after.turn], opponent) ? 100000 : 0;
-    return -chessEvaluate(after);
+    // Compare candidates using the same reply search and score perspective.
+    const result = chessAlphaBeta(after, 2, 1, -200000, 200000, false, performance.now() + 150);
+    return -result.score;
   }
 
   function chessWhiteEvaluation(st) {
@@ -3797,7 +3799,8 @@
   }
 
   function chessReviewLabel(loss, tactical, bestSame) {
-    if (loss <= 8 && tactical && !bestSame) return 'Brilliant';
+    // A capture or check alone does not establish a brilliant sacrifice.
+    // Reserve that label until a deeper sacrifice analysis is available.
     if (loss <= 18) return 'Best';
     if (loss <= 45) return 'Excellent';
     if (loss <= 80) return 'Good';
@@ -3807,6 +3810,8 @@
   }
 
   function chessReviewTip(row) {
+    if (row.label === 'Brilliant') return 'An exceptional move.';
+    if (!row.showAlternative) return 'This move is close to the engine’s preferred choice.';
     if (row.bestSame) return 'The coach agrees with your move.';
     if (row.loss > 80) return `Try ${row.bestSan} instead — it keeps more of the position under control.`;
     return `${row.bestSan} was the engine's preferred move here.`;
@@ -3857,6 +3862,7 @@
         loss,
         accuracy,
         bestSame,
+        showAlternative: !bestSame && loss > 80,
         eval: Math.round(chessWhiteEvaluation(afterPlayed)),
         label: allowsMate ? 'Blunder' : chessReviewLabel(loss, tactical, bestSame),
       };
@@ -4014,6 +4020,7 @@
     target.style.animation = 'none';
     target.style.transition = 'none';
     target.style.transform = `translate(${dx}px, ${dy}px) scale(${arcade ? 0.96 : 0.985})`;
+    void target.getBoundingClientRect();
     target.style.opacity = '0.86';
     requestAnimationFrame(() => {
       if (!target.isConnected) return;
@@ -4946,6 +4953,8 @@
     const duration = S.chess.animationStyle === 'arcade' ? 330 : S.chess.animationStyle === 'classic' ? 240 : 150;
     target.style.transition = 'none';
     target.style.transform = `translate(${dx}px, ${dy}px) scale(.97)`;
+    // Commit the starting transform before requesting the transition.
+    void target.getBoundingClientRect();
     requestAnimationFrame(() => {
       if (!target.isConnected) return;
       target.style.transition = `transform ${duration}ms cubic-bezier(.2,.8,.25,1)`;
@@ -5016,7 +5025,10 @@
       selectChessReviewSquare(chessReviewSqFromPoint(event, board));
     });
 
-    if (reviewRow && !reviewRow.bestSame) {
+    // An alternative belongs to the position before the played move. Only
+    // draw it when its source still contains the moving side's piece.
+    if (reviewRow && reviewRow.showAlternative && reviewRow.label !== 'Brilliant'
+      && state.board[reviewRow.bestFrom]?.c === reviewRow.color) {
       const arrowSvg = svgEl('svg', { viewBox: '0 0 800 800', class: 'ch-review-arrow' });
       const center = (sq) => {
         const r = sq >> 3, c = sq & 7;
@@ -5096,7 +5108,7 @@
         h('div', { class: 'ch-review-coach-title' }, selected ? `Coach · Move ${selected.ply}` : 'Coach'),
         selected ? h('div', { class: 'ch-review-live-grade ' + selected.label.toLowerCase() }, `${selected.label} · ${selected.accuracy}% accuracy`) : null,
         h('div', { class: 'ch-review-coach-text' }, selected ? selected.tip : 'Select a move to inspect the position.'),
-        selected ? h('div', { class: 'ch-review-better' }, `${selected.bestSame ? 'Engine move' : 'Better move'}: ${selected.bestSan} · ${chessReviewEvalText(evalScore)}`) : null
+        selected && selected.showAlternative && selected.label !== 'Brilliant' ? h('div', { class: 'ch-review-better' }, `Suggested move: ${selected.bestSan}`) : null
       );
 
     overlay.replaceChildren(
@@ -6559,8 +6571,38 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.1.6',
+              version: '2.2',
               date: 'Current',
+              title: 'Chess review polish',
+              items: [
+                'Compare review candidates using the same reply search.',
+                'Show suggested moves and arrows only for meaningful evaluation losses.',
+                'Retain legal analysis moves, review navigation, opening names and castling controls.',
+                'Brilliant ratings remain disabled until sacrifice analysis is reliable.',
+              ],
+            },
+            {
+              version: '2.1.13–2.1.14',
+              date: 'Previous',
+              title: 'Review corrections',
+              items: [
+                'Added immediate checkmate detection and removed unreliable Brilliant ratings.',
+                'Reduced unnecessary coach suggestions and added review move transitions.',
+              ],
+            },
+            {
+              version: '2.1.7–2.1.12',
+              date: 'Earlier',
+              title: 'Chess lounge updates',
+              items: [
+                'Added untimed bot games, delayed bot replies and a local game review.',
+                'Added accuracy summaries, evaluation graphs and move navigation.',
+                'Added legal review exploration, castling drag support and opening names.',
+              ],
+            },
+            {
+              version: '2.1.6',
+              date: 'Earlier',
               title: 'Hidden Easter Egg 👀',
               items: [
                 'Added a secret interactive Easter egg hidden somewhere inside Extras.',
