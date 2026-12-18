@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.2.3
+// @version      2.2.4
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.2.3';
+  const VERSION = '2.2.4';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -2392,7 +2392,7 @@
   const CHESS_FILES = 'abcdefgh';
   const CHESS_RANKS = '87654321';
   const CHESS_PIECE_VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
-  const CHESS_START_FEN = 'rnbkqbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBKQBNR w KQkq - 0 1';
+  const CHESS_START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const CHESS_TIME_CONTROLS = {
     unlimited: { label: 'Unlimited', baseMs: 0, incMs: 0 },
     '1+0': { label: '1 | 0 Bullet', baseMs: 60000, incMs: 0 },
@@ -2661,23 +2661,23 @@
           else if (target.c === them) moves.push({ from: sq, to, cap: true });
         }
         if (!onlyCaptures) {
-          if (us === 'w' && sq === 59) {
-            if (st.castling.wK && !board[60] && !board[61] && !board[62] && board[63]?.c === 'w' && board[63]?.t === 'r'
-              && !chessIsAttacked(board, 59, 'b') && !chessIsAttacked(board, 60, 'b') && !chessIsAttacked(board, 61, 'b')) {
-              moves.push({ from: 59, to: 61, castle: 'K' });
+          if (us === 'w' && sq === 60) {
+            if (st.castling.wK && !board[61] && !board[62] && board[63]?.c === 'w' && board[63]?.t === 'r'
+              && !chessIsAttacked(board, 60, 'b') && !chessIsAttacked(board, 61, 'b') && !chessIsAttacked(board, 62, 'b')) {
+              moves.push({ from: 60, to: 62, castle: 'K' });
             }
-            if (st.castling.wQ && !board[58] && !board[57] && board[56]?.c === 'w' && board[56]?.t === 'r'
-              && !chessIsAttacked(board, 59, 'b') && !chessIsAttacked(board, 58, 'b') && !chessIsAttacked(board, 57, 'b')) {
-              moves.push({ from: 59, to: 57, castle: 'Q' });
+            if (st.castling.wQ && !board[59] && !board[58] && !board[57] && board[56]?.c === 'w' && board[56]?.t === 'r'
+              && !chessIsAttacked(board, 60, 'b') && !chessIsAttacked(board, 59, 'b') && !chessIsAttacked(board, 58, 'b')) {
+              moves.push({ from: 60, to: 58, castle: 'Q' });
             }
-          } else if (us === 'b' && sq === 3) {
-            if (st.castling.bK && !board[4] && !board[5] && !board[6] && board[7]?.c === 'b' && board[7]?.t === 'r'
-              && !chessIsAttacked(board, 3, 'w') && !chessIsAttacked(board, 4, 'w') && !chessIsAttacked(board, 5, 'w')) {
-              moves.push({ from: 3, to: 5, castle: 'k' });
+          } else if (us === 'b' && sq === 4) {
+            if (st.castling.bK && !board[5] && !board[6] && board[7]?.c === 'b' && board[7]?.t === 'r'
+              && !chessIsAttacked(board, 4, 'w') && !chessIsAttacked(board, 5, 'w') && !chessIsAttacked(board, 6, 'w')) {
+              moves.push({ from: 4, to: 6, castle: 'k' });
             }
-            if (st.castling.bQ && !board[2] && !board[1] && board[0]?.c === 'b' && board[0]?.t === 'r'
-              && !chessIsAttacked(board, 3, 'w') && !chessIsAttacked(board, 2, 'w') && !chessIsAttacked(board, 1, 'w')) {
-              moves.push({ from: 3, to: 1, castle: 'q' });
+            if (st.castling.bQ && !board[3] && !board[2] && !board[1] && board[0]?.c === 'b' && board[0]?.t === 'r'
+              && !chessIsAttacked(board, 4, 'w') && !chessIsAttacked(board, 3, 'w') && !chessIsAttacked(board, 2, 'w')) {
+              moves.push({ from: 4, to: 2, castle: 'q' });
             }
           }
         }
@@ -2704,13 +2704,13 @@
       undo.epCapSq = epCapSq;
       undo.epCapPiece = epCapPiece;
     }
-    if (move.castle === 'K') { st.board[60] = st.board[63]; st.board[63] = null; }
-    else if (move.castle === 'Q') { st.board[58] = st.board[56]; st.board[56] = null; }
-    else if (move.castle === 'k') { st.board[4] = st.board[7]; st.board[7] = null; }
-    else if (move.castle === 'q') { st.board[2] = st.board[0]; st.board[0] = null; }
+    if (move.castle === 'K') { st.board[61] = st.board[63]; st.board[63] = null; }
+    else if (move.castle === 'Q') { st.board[59] = st.board[56]; st.board[56] = null; }
+    else if (move.castle === 'k') { st.board[5] = st.board[7]; st.board[7] = null; }
+    else if (move.castle === 'q') { st.board[3] = st.board[0]; st.board[0] = null; }
     if (piece.t === 'k') st.kingSq[us] = move.to;
-    if (move.from === 59 || move.to === 59) { st.castling.wK = false; st.castling.wQ = false; }
-    if (move.from === 3 || move.to === 3) { st.castling.bK = false; st.castling.bQ = false; }
+    if (move.from === 60 || move.to === 60) { st.castling.wK = false; st.castling.wQ = false; }
+    if (move.from === 4 || move.to === 4) { st.castling.bK = false; st.castling.bQ = false; }
     if (move.from === 63 || move.to === 63) st.castling.wK = false;
     if (move.from === 56 || move.to === 56) st.castling.wQ = false;
     if (move.from === 7 || move.to === 7) st.castling.bK = false;
@@ -2733,10 +2733,10 @@
     st.board[undo.from] = undo.piece;
     st.board[undo.to] = undo.captured;
     if (undo.epCapSq !== -1) st.board[undo.epCapSq] = undo.epCapPiece;
-    if (undo.castle === 'K') { st.board[63] = st.board[60]; st.board[60] = null; }
-    else if (undo.castle === 'Q') { st.board[56] = st.board[58]; st.board[58] = null; }
-    else if (undo.castle === 'k') { st.board[7] = st.board[4]; st.board[4] = null; }
-    else if (undo.castle === 'q') { st.board[0] = st.board[2]; st.board[2] = null; }
+    if (undo.castle === 'K') { st.board[63] = st.board[61]; st.board[61] = null; }
+    else if (undo.castle === 'Q') { st.board[56] = st.board[59]; st.board[59] = null; }
+    else if (undo.castle === 'k') { st.board[7] = st.board[5]; st.board[5] = null; }
+    else if (undo.castle === 'q') { st.board[0] = st.board[3]; st.board[3] = null; }
   }
 
   function chessLegalMoves(st, onlyCaptures = false) {
@@ -2791,8 +2791,8 @@
     const opp = stAfter.turn === 'w' ? 'b' : 'w';
     const inChk = chessIsAttacked(stAfter.board, stAfter.kingSq[stAfter.turn], opp);
     const suffix = inChk ? (chessLegalMoves(stAfter).length === 0 ? '#' : '+') : '';
-    if (move.castle === 'K' || move.castle === 'k') return 'O-O-O' + suffix;
-    if (move.castle === 'Q' || move.castle === 'q') return 'O-O' + suffix;
+    if (move.castle === 'K' || move.castle === 'k') return 'O-O' + suffix;
+    if (move.castle === 'Q' || move.castle === 'q') return 'O-O-O' + suffix;
     const p = stBefore.board[move.from];
     let san = '';
     if (p.t === 'p') {
@@ -3931,13 +3931,13 @@
       board[pm.to] = pm.promo ? { c: p.c, t: pm.promo } : p;
       board[pm.from] = null;
       if (p.t === 'k' && Math.abs((pm.to & 7) - (pm.from & 7)) === 2) {
-        if (pm.to === 61) { board[60] = board[63]; board[63] = null; }
-        else if (pm.to === 57) { board[58] = board[56]; board[56] = null; }
-        else if (pm.to === 5) { board[4] = board[7]; board[7] = null; }
-        else if (pm.to === 1) { board[2] = board[0]; board[0] = null; }
+        if (pm.to === 62) { board[61] = board[63]; board[63] = null; }
+        else if (pm.to === 58) { board[59] = board[56]; board[56] = null; }
+        else if (pm.to === 6) { board[5] = board[7]; board[7] = null; }
+        else if (pm.to === 2) { board[3] = board[0]; board[0] = null; }
       }
-      if (pm.from === 59) { castling.wK = false; castling.wQ = false; }
-      if (pm.from === 3) { castling.bK = false; castling.bQ = false; }
+      if (pm.from === 60) { castling.wK = false; castling.wQ = false; }
+      if (pm.from === 4) { castling.bK = false; castling.bQ = false; }
     }
     return { board, castling };
   }
@@ -3988,12 +3988,12 @@
         const nr = r + dr, nc = c + dc;
         if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) addPremoveTarget(nr * 8 + nc);
       }
-      if (myColor === 'w' && sq === 59) {
-        if (castling.wK && vBoard[63]?.c === 'w' && vBoard[63]?.t === 'r') targets.push(61, 63);
-        if (castling.wQ && vBoard[56]?.c === 'w' && vBoard[56]?.t === 'r') targets.push(57, 56);
-      } else if (myColor === 'b' && sq === 3) {
-        if (castling.bK && vBoard[7]?.c === 'b' && vBoard[7]?.t === 'r') targets.push(5, 7);
-        if (castling.bQ && vBoard[0]?.c === 'b' && vBoard[0]?.t === 'r') targets.push(1, 0);
+      if (myColor === 'w' && sq === 60) {
+        if (castling.wK && vBoard[63]?.c === 'w' && vBoard[63]?.t === 'r') targets.push(62, 63);
+        if (castling.wQ && vBoard[56]?.c === 'w' && vBoard[56]?.t === 'r') targets.push(58, 56);
+      } else if (myColor === 'b' && sq === 4) {
+        if (castling.bK && vBoard[7]?.c === 'b' && vBoard[7]?.t === 'r') targets.push(6, 7);
+        if (castling.bQ && vBoard[0]?.c === 'b' && vBoard[0]?.t === 'r') targets.push(2, 0);
       }
     }
     return targets;
@@ -4038,10 +4038,10 @@
 
   function animateChessMove(move) {
     animateChessPiecePath(move.from, move.to);
-    if (move.castle === 'K') animateChessPiecePath(63, 60);
-    else if (move.castle === 'Q') animateChessPiecePath(56, 58);
-    else if (move.castle === 'k') animateChessPiecePath(7, 4);
-    else if (move.castle === 'q') animateChessPiecePath(0, 2);
+    if (move.castle === 'K') animateChessPiecePath(63, 61);
+    else if (move.castle === 'Q') animateChessPiecePath(56, 59);
+    else if (move.castle === 'k') animateChessPiecePath(7, 5);
+    else if (move.castle === 'q') animateChessPiecePath(0, 3);
   }
 
   function applyChessMove(move, opts = {}) {
@@ -4182,10 +4182,10 @@
   }
 
   function chessCastleDropTarget(from, dropSq) {
-    if (from === 59 && (dropSq === 63 || dropSq === 61)) return 61;
-    if (from === 59 && (dropSq === 56 || dropSq === 57)) return 57;
-    if (from === 3 && (dropSq === 7 || dropSq === 5)) return 5;
-    if (from === 3 && (dropSq === 0 || dropSq === 1)) return 1;
+    if (from === 60 && (dropSq === 63 || dropSq === 62)) return 62;
+    if (from === 60 && (dropSq === 56 || dropSq === 58)) return 58;
+    if (from === 4 && (dropSq === 7 || dropSq === 6)) return 6;
+    if (from === 4 && (dropSq === 0 || dropSq === 2)) return 2;
     return dropSq;
   }
 
