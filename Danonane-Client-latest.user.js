@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.1.10
+// @version      2.1.11
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.1.10';
+  const VERSION = '2.1.11';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -2407,6 +2407,66 @@
     ice: { name: 'Icy Blue', light: '#dee3e6', dark: '#8ca2ad', coordLight: '#8ca2ad', coordDark: '#dee3e6' },
     neon: { name: 'Danonane', light: '#2d2b3a', dark: 'color-mix(in srgb, var(--accent) 52%, #181622)', coordLight: '#b7b3cc', coordDark: '#eceaf8' },
   };
+  // Common opening prefixes. The longest matching prefix wins, so the name
+  // becomes more specific as the game develops without needing a server.
+  const CHESS_OPENINGS = [
+    ['e4', "King's Pawn Game"],
+    ['d4', "Queen's Pawn Game"],
+    ['c4', 'English Opening'],
+    ['Nf3', 'Réti Opening'],
+    ['b3', 'Larsen Attack'],
+    ['b4', 'Sokolsky Opening'],
+    ['g3', 'Zukertort Opening'],
+    ['e4 e5 Nf3 Nc6 Bb5', 'Ruy Lopez (Spanish)'],
+    ['e4 e5 Nf3 Nc6 Bc4', 'Italian Game'],
+    ['e4 e5 Nf3 Nc6 d4', 'Scotch Game'],
+    ['e4 e5 Nf3 Nc6 Nc3', 'Four Knights Game'],
+    ['e4 e5 Nc3', 'Vienna Game'],
+    ['e4 e5 f4', "King's Gambit"],
+    ['e4 e5 d4', 'Center Game'],
+    ['e4 e5 Nf3 Nf6', "Petrov's Defense"],
+    ['e4 e5 Nf3 d6', "Philidor Defense"],
+    ['e4 e6', 'French Defense'],
+    ['e4 c6', 'Caro-Kann Defense'],
+    ['e4 c5', 'Sicilian Defense'],
+    ['e4 d5', 'Scandinavian Defense'],
+    ['e4 Nf6', 'Alekhine Defense'],
+    ['e4 d6', 'Pirc Defense'],
+    ['e4 g6', 'Modern Defense'],
+    ['e4 a6', 'Nimzowitsch Defense'],
+    ['d4 d5 c4', "Queen's Gambit"],
+    ['d4 d5 c4 e6', "Queen's Gambit Declined"],
+    ['d4 d5 c4 c6', 'Slav Defense'],
+    ['d4 d5 c4 e6 Nc3 Nf6', 'Semi-Tarrasch Defense'],
+    ['d4 Nf6 c4 g6 Nc3 d5', 'Grünfeld Defense'],
+    ['d4 Nf6 c4 g6', "King's Indian Defense"],
+    ['d4 Nf6 c4 e6 Nc3 Bb4', 'Nimzo-Indian Defense'],
+    ['d4 Nf6 c4 e6 Nf3 b6', "Queen's Indian Defense"],
+    ['d4 Nf6 c4 e6 Nf3 Bb4', 'Bogo-Indian Defense'],
+    ['d4 Nf6 c4 c5 d5', 'Benoni Defense'],
+    ['d4 f5', 'Dutch Defense'],
+    ['d4 d5 Nf3 Nf6 Bf4', 'London System'],
+    ['d4 Nf6 Bg5', 'Trompowsky Attack'],
+    ['d4 Nf6 c4 e5', 'Budapest Gambit'],
+    ['d4 d5 Nc3', 'Veresov Attack'],
+    ['c4 e5 Nc3 Nf6', 'English Opening: Four Knights'],
+    ['c4 c5', 'English Opening: Symmetrical'],
+    ['c4 e5', 'English Opening: Reversed Sicilian'],
+    ['Nf3 d5 g3', "King's Indian Attack"],
+    ['Nf3 Nf6 g3', 'Réti Opening'],
+    ['Nf3 d5', 'Réti Opening'],
+    ['b3', 'Larsen Attack'],
+    ['b4', 'Sokolsky Opening'],
+    ['f3', 'Barnes Opening'],
+    ['g3', 'Zukertort Opening'],
+    ['a3', 'Anderssen Opening'],
+    ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O', 'Ruy Lopez: Morphy Defense'],
+    ['e4 e5 Nf3 Nc6 Bc4 Nf6', 'Italian Game: Two Knights Defense'],
+    ['e4 c5 Nf3 d6 d4', 'Sicilian Defense: Open'],
+    ['e4 c5 Nf3 Nc6 d4', 'Sicilian Defense: Accelerated'],
+    ['e4 c5 Nf3 e6 d4', 'Sicilian Defense: Taimanov'],
+    ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3', 'Sicilian Defense: Najdorf'],
+  ].map(([moves, name]) => ({ moves: moves.split(' '), name }));
   const CHESS_BOTS = {
     martin: { name: 'Martin', elo: 250, depth: 1, quiesce: false, blunderPct: 0.72, topPool: 6, delayMinMs: 900, delayMaxMs: 1600, desc: 'Very casual' },
     beginner: { name: 'Ella', elo: 600, depth: 1, quiesce: false, blunderPct: 0.34, topPool: 3, noise: 60, delayMinMs: 1000, delayMaxMs: 1800, desc: 'Beginner' },
@@ -2755,6 +2815,20 @@
     return san + suffix;
   }
 
+  function chessOpeningInfo() {
+    const played = chess.moves.map((move) => move.san);
+    let best = { name: played.length ? 'Opening position' : 'Starting position', ply: 0 };
+    for (const opening of CHESS_OPENINGS) {
+      if (opening.moves.length > played.length || opening.moves.length <= best.ply) continue;
+      let matches = true;
+      for (let i = 0; i < opening.moves.length; i++) {
+        if (played[i] !== opening.moves[i]) { matches = false; break; }
+      }
+      if (matches) best = { name: opening.name, ply: opening.moves.length };
+    }
+    return best;
+  }
+
   /* ---------- Chess Bot Evaluation & Alpha-Beta Search ---------- */
   function chessEvaluate(st) {
     let scoreW = 0, nonKingMat = 0, wb = 0, bb = 0;
@@ -2787,6 +2861,19 @@
       const sb = (b.cap ? 10 * CHESS_PIECE_VAL[board[b.to]?.t || 'p'] - CHESS_PIECE_VAL[board[b.from]?.t || 'p'] + 1000 : 0) + (b.promo ? CHESS_PIECE_VAL[b.promo] + 900 : 0) + (b.castle ? 60 : 0);
       return sb - sa;
     });
+  }
+
+  function chessMoveSafetyBias(st, move) {
+    if (move.castle) return 55;
+    const piece = st.board[move.from];
+    if (piece?.t !== 'k') return 0;
+    const hasCastlingRights = st.turn === 'w' ? (st.castling.wK || st.castling.wQ) : (st.castling.bK || st.castling.bQ);
+    if (!hasCastlingRights) return 0;
+    const enemy = st.turn === 'w' ? 'b' : 'w';
+    const inCheck = chessIsAttacked(st.board, st.kingSq[st.turn], enemy);
+    // Keep castling available during the opening unless moving the king is
+    // actually necessary to answer check.
+    return inCheck ? -15 : -140;
   }
 
   function chessQuiesce(st, alpha, beta, qDepth, deadline) {
@@ -2844,7 +2931,7 @@
         const res = chessAlphaBeta(stWork, d - 1, 1, -200000, 200000, !!cfg.quiesce, deadline);
         chessUnmakeInPlace(stWork, u);
         if (res.timeout && bestScored) { timedOut = true; break; }
-        scored.push({ move: m, score: -res.score });
+        scored.push({ move: m, score: -res.score + chessMoveSafetyBias(stWork, m) });
       }
       if (!timedOut && scored.length) {
         scored.sort((a, b) => b.score - a.score);
@@ -3867,14 +3954,48 @@
         if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) addPremoveTarget(nr * 8 + nc);
       }
       if (myColor === 'w' && sq === 60) {
-        if (castling.wK && vBoard[63]?.c === 'w' && vBoard[63]?.t === 'r') targets.push(62);
-        if (castling.wQ && vBoard[56]?.c === 'w' && vBoard[56]?.t === 'r') targets.push(58);
+        if (castling.wK && vBoard[63]?.c === 'w' && vBoard[63]?.t === 'r') targets.push(62, 63);
+        if (castling.wQ && vBoard[56]?.c === 'w' && vBoard[56]?.t === 'r') targets.push(58, 56);
       } else if (myColor === 'b' && sq === 4) {
-        if (castling.bK && vBoard[7]?.c === 'b' && vBoard[7]?.t === 'r') targets.push(6);
-        if (castling.bQ && vBoard[0]?.c === 'b' && vBoard[0]?.t === 'r') targets.push(2);
+        if (castling.bK && vBoard[7]?.c === 'b' && vBoard[7]?.t === 'r') targets.push(6, 7);
+        if (castling.bQ && vBoard[0]?.c === 'b' && vBoard[0]?.t === 'r') targets.push(2, 0);
       }
     }
     return targets;
+  }
+
+  function chessVisibleIndex(sq) {
+    const r = sq >> 3, c = sq & 7;
+    const vr = chess.flipped ? 7 - r : r;
+    const vc = chess.flipped ? 7 - c : c;
+    return vr * 8 + vc;
+  }
+
+  function animateChessPiecePath(from, to) {
+    const board = chess.ui?.board;
+    if (!board || !board.animate || S.chess.animationStyle === 'minimal') return;
+    const target = chess.ui.squares[chessVisibleIndex(to)]?.querySelector('.ch-piece');
+    if (!target) return;
+    const size = board.getBoundingClientRect().width / 8;
+    const fromIndex = chessVisibleIndex(from), toIndex = chessVisibleIndex(to);
+    const dx = ((fromIndex & 7) - (toIndex & 7)) * size;
+    const dy = (((fromIndex >> 3) - (toIndex >> 3)) * size);
+    const arcade = S.chess.animationStyle === 'arcade';
+    target.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${arcade ? 0.96 : 0.985})`, opacity: 0.86 },
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      ],
+      { duration: arcade ? 240 : 180, easing: arcade ? 'cubic-bezier(.2,.8,.25,1)' : 'ease-out', fill: 'both' }
+    );
+  }
+
+  function animateChessMove(move) {
+    animateChessPiecePath(move.from, move.to);
+    if (move.castle === 'K') animateChessPiecePath(63, 61);
+    else if (move.castle === 'Q') animateChessPiecePath(56, 59);
+    else if (move.castle === 'k') animateChessPiecePath(7, 5);
+    else if (move.castle === 'q') animateChessPiecePath(0, 3);
   }
 
   function applyChessMove(move, opts = {}) {
@@ -3951,16 +4072,19 @@
     if (nextLegal.length === 0) {
       if (isCheck) {
         finishChessGame(mover, `${mover === 'w' ? 'White' : 'Black'} Won`, 'by Checkmate');
+        animateChessMove(move);
         return;
       }
       finishChessGame('draw', 'Draw', 'by Stalemate');
+      animateChessMove(move);
       return;
     }
-    if (chess.state.halfmove >= 100) { finishChessGame('draw', 'Draw', 'by 50-Move Rule'); return; }
-    if (chess.state.posCounts[pk] >= 3) { finishChessGame('draw', 'Draw', 'by Threefold Repetition'); return; }
-    if (chessInsufficient(chess.state.board)) { finishChessGame('draw', 'Draw', 'by Insufficient Material'); return; }
+    if (chess.state.halfmove >= 100) { finishChessGame('draw', 'Draw', 'by 50-Move Rule'); animateChessMove(move); return; }
+    if (chess.state.posCounts[pk] >= 3) { finishChessGame('draw', 'Draw', 'by Threefold Repetition'); animateChessMove(move); return; }
+    if (chessInsufficient(chess.state.board)) { finishChessGame('draw', 'Draw', 'by Insufficient Material'); animateChessMove(move); return; }
 
     renderChessAll();
+    animateChessMove(move);
 
     // Execute queued premove if it's now my turn
     if ((chess.mode === 'bot' || chess.mode === 'online') && chess.state.turn === chess.myColor && chess.premoveQueue.length > 0) {
@@ -4011,6 +4135,14 @@
     return !chess.result && chess.viewPly === chess.moves.length && S.chess.premoves && (chess.mode === 'bot' || chess.mode === 'online') && chess.state.turn !== chess.myColor;
   }
 
+  function chessCastleDropTarget(from, dropSq) {
+    if (from === 60 && (dropSq === 63 || dropSq === 62)) return 62;
+    if (from === 60 && (dropSq === 56 || dropSq === 58)) return 58;
+    if (from === 4 && (dropSq === 7 || dropSq === 6)) return 6;
+    if (from === 4 && (dropSq === 0 || dropSq === 2)) return 2;
+    return dropSq;
+  }
+
   function handleSquarePrimaryAction(sq) {
     if (chess.pendingPromo) { chess.pendingPromo = null; renderChessAll(); return; }
     if (chess.viewPly !== chess.moves.length) {
@@ -4027,18 +4159,19 @@
       const v = buildVirtualPremoveBoard();
       if (chess.selectedSq !== -1) {
         const targets = getPremoveTargets(v.board, v.castling, chess.selectedSq, chess.myColor);
-        if (targets.includes(sq)) {
+        const targetSq = chessCastleDropTarget(chess.selectedSq, sq);
+        if (targets.includes(sq) || (targetSq !== sq && targets.includes(targetSq))) {
           const piece = v.board[chess.selectedSq];
           const promoRow = chess.myColor === 'w' ? 0 : 7;
-          if (piece?.t === 'p' && (sq >> 3) === promoRow) {
+          if (piece?.t === 'p' && (targetSq >> 3) === promoRow) {
             if (S.chess.autoQueen) {
-              chess.premoveQueue.push({ from: chess.selectedSq, to: sq, promo: 'q' });
+              chess.premoveQueue.push({ from: chess.selectedSq, to: targetSq, promo: 'q' });
               playChessSound('premove');
             } else {
-              chess.pendingPromo = { from: chess.selectedSq, to: sq, isPremove: true };
+              chess.pendingPromo = { from: chess.selectedSq, to: targetSq, isPremove: true };
             }
           } else {
-            chess.premoveQueue.push({ from: chess.selectedSq, to: sq, promo: null });
+            chess.premoveQueue.push({ from: chess.selectedSq, to: targetSq, promo: null });
             playChessSound('premove');
           }
           chess.selectedSq = -1;
@@ -4061,7 +4194,8 @@
 
     // Live Turn
     if (chess.selectedSq !== -1) {
-      const candidates = chess.legalFromSelected.filter((m) => m.to === sq);
+      const targetSq = chessCastleDropTarget(chess.selectedSq, sq);
+      const candidates = chess.legalFromSelected.filter((m) => m.to === targetSq);
       if (candidates.length > 0) {
         if (candidates.some((m) => m.promo)) {
           if (S.chess.autoQueen) {
@@ -4118,18 +4252,19 @@
     if (premoveNow) {
       const v = buildVirtualPremoveBoard();
       const targets = getPremoveTargets(v.board, v.castling, d.from, chess.myColor);
-      if (targets.includes(dropSq)) {
+      const targetSq = chessCastleDropTarget(d.from, dropSq);
+      if (targets.includes(dropSq) || (targetSq !== dropSq && targets.includes(targetSq))) {
         const piece = v.board[d.from];
         const promoRow = chess.myColor === 'w' ? 0 : 7;
-        if (piece?.t === 'p' && (dropSq >> 3) === promoRow) {
+        if (piece?.t === 'p' && (targetSq >> 3) === promoRow) {
           if (S.chess.autoQueen) {
-            chess.premoveQueue.push({ from: d.from, to: dropSq, promo: 'q' });
+            chess.premoveQueue.push({ from: d.from, to: targetSq, promo: 'q' });
             playChessSound('premove');
           } else {
-            chess.pendingPromo = { from: d.from, to: dropSq, isPremove: true };
+            chess.pendingPromo = { from: d.from, to: targetSq, isPremove: true };
           }
         } else {
-          chess.premoveQueue.push({ from: d.from, to: dropSq, promo: null });
+          chess.premoveQueue.push({ from: d.from, to: targetSq, promo: null });
           playChessSound('premove');
         }
       }
@@ -4139,7 +4274,8 @@
       return;
     }
 
-    const candidates = chessLegalMoves(chess.state).filter((m) => m.from === d.from && m.to === dropSq);
+    const targetSq = chessCastleDropTarget(d.from, dropSq);
+    const candidates = chessLegalMoves(chess.state).filter((m) => m.from === d.from && m.to === targetSq);
     if (candidates.length > 0) {
       if (candidates.some((m) => m.promo)) {
         if (S.chess.autoQueen) {
@@ -4193,6 +4329,7 @@
     const promoPopup = h('div', { class: 'ch-promo', hidden: true });
     const resultBanner = h('div', { class: 'ch-result-overlay', hidden: true });
     const boardWrap = h('div', { class: 'ch-board-wrap' }, boardEl, arrowSvg, promoPopup, resultBanner);
+    const openingBar = h('div', { class: 'ch-opening-bar' });
     const premoveStrip = h('div', { class: 'ch-premove-strip', hidden: true });
 
     const squares = [];
@@ -4307,7 +4444,7 @@
       chess.rightDragFrom = -1;
     });
 
-    const leftCol = h('div', { class: 'ch-left' }, topBar, boardWrap, botBar, premoveStrip);
+    const leftCol = h('div', { class: 'ch-left' }, topBar, openingBar, boardWrap, botBar, premoveStrip);
 
     // Right sidebar controls
     const modeBar = h('div', { class: 'ch-mode-tabs' });
@@ -4344,7 +4481,7 @@
 
     chess.ui = {
       root: arena,
-      topBar, botBar, board: boardEl, squares, arrowSvg, promoPopup, resultBanner, premoveStrip,
+      topBar, botBar, openingBar, board: boardEl, squares, arrowSvg, promoPopup, resultBanner, premoveStrip,
       modePlayBtn, modeOnlineBtn, modeLocalBtn,
       setupBox, onlineBox, chatBox, movesBox, navBar, actionBar, prefsBar, reviewOverlay,
     };
@@ -5098,6 +5235,12 @@
       }, 'Hide Tab')
     );
 
+    const opening = chessOpeningInfo();
+    u.openingBar.replaceChildren(
+      h('span', { class: 'ch-opening-kicker' }, 'OPENING'),
+      h('span', { class: 'ch-opening-name' }, opening.name),
+      opening.ply ? h('span', { class: 'ch-opening-ply' }, `${opening.ply} ply`) : null
+    );
     renderChessBoard();
     renderChessReviewOverlay();
   }
@@ -5982,6 +6125,10 @@ select:focus { border-color: #67a646; }
 
 .ch-left { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .ch-pbar { width: min(456px, 50vh, 84vw); min-width: 272px; display: flex; align-items: center; gap: 9px; padding: 6px 9px; background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.09); border-radius: 6px; }
+.ch-opening-bar { width: min(456px, 50vh, 84vw); min-width: 272px; min-height: 23px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.07); }
+.ch-opening-kicker { font-size: 8px; font-weight: 900; letter-spacing: .12em; color: var(--accent); }
+.ch-opening-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.84); }
+.ch-opening-ply { margin-left: auto; font-size: 9px; color: rgba(255,255,255,0.42); font-variant-numeric: tabular-nums; }
 .ch-avatar { width: 28px; height: 28px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: rgba(255,255,255,0.1); flex-shrink: 0; }
 .ch-avatar.w { background: #e8e6df; color: #1d1d20; }
 .ch-avatar.b { background: #26252b; color: #f5f5f5; border: 1px solid rgba(255,255,255,0.16); }
@@ -6101,8 +6248,8 @@ select:focus { border-color: #67a646; }
   0% { opacity: 0.35; transform: scale(0.88); }
   100% { opacity: 0; transform: scale(1.05); }
 }
-.ch-board.ch-anim-arcade .ch-sq.last-to .ch-piece { animation: ch-arcade-land 190ms cubic-bezier(.2,.8,.35,1) both; }
-.ch-board.ch-anim-classic .ch-sq.last-to .ch-piece { animation: ch-classic-land 180ms ease-out both; }
+.ch-board.ch-anim-arcade .ch-sq.last-to .ch-piece { animation: none; }
+.ch-board.ch-anim-classic .ch-sq.last-to .ch-piece { animation: none; }
 .ch-board.ch-anim-minimal .ch-sq.last-to .ch-piece { animation: none; }
 .ch-sq.last-to.capture::after { content: ''; position: absolute; z-index: 1; width: 80%; height: 80%; border: 2px solid rgba(236,54,91,0.58); border-radius: 50%; pointer-events: none; animation: ch-capture-flash 180ms ease-out both; }
 
