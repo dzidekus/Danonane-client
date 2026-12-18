@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.2.1
+// @version      2.2.2
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.2.1';
+  const VERSION = '2.2.2';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -6377,7 +6377,7 @@ select:focus { border-color: #67a646; }
 .ch-review-overlay[hidden] { display: none; }
 .ch-review-card { width: min(860px, calc(100vw - 36px)); max-height: calc(100vh - 36px); display: flex; flex-direction: column; gap: 10px; padding: 16px; overflow: auto; color: #fff; background: rgba(19,17,28,0.99); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 13px; box-shadow: 0 18px 55px rgba(0,0,0,0.72); }
 .ch-review-head { position: sticky; top: -16px; z-index: 12; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-top: 16px; margin-top: -16px; background: rgba(19,17,28,0.99); }
-.ch-review-close { appearance: none; position: static; cursor: pointer; flex: 0 0 auto; padding: 8px 13px; border: 1px solid rgba(255,255,255,.22); border-radius: 8px; background: #302333; color: #fff; font: inherit; font-weight: 700; }
+.ch-review-close { appearance: none; position: fixed; top: 24px; right: 24px; z-index: 200; cursor: pointer; padding: 12px 18px; border: 2px solid #ff69ac; border-radius: 8px; background: #302333; color: #fff; font: inherit; font-weight: 700; box-shadow: 0 4px 16px #0008; }
 .ch-review-close:hover, .ch-review-close:focus-visible { background: #63344f; outline: 2px solid #ff69ac; }
 .ch-review-title { font-size: 19px; font-weight: 850; letter-spacing: 0.02em; }
 .ch-review-subtitle { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,0.5); }
