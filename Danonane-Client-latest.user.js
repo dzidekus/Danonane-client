@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.1.8
+// @version      2.1.9
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.1.8';
+  const VERSION = '2.1.9';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -2405,7 +2405,7 @@
     green: { name: 'Green', light: '#eeeed2', dark: '#769656', coordLight: '#769656', coordDark: '#eeeed2' },
     walnut: { name: 'Walnut', light: '#f0d9b5', dark: '#b58863', coordLight: '#b58863', coordDark: '#f0d9b5' },
     ice: { name: 'Icy Blue', light: '#dee3e6', dark: '#8ca2ad', coordLight: '#8ca2ad', coordDark: '#dee3e6' },
-    neon: { name: 'Danonane', light: '#2d2b3a', dark: 'color-mix(in srgb, var(--accent) 52%, #181622)', coordLight: '#b7b3cc', coordDark: '#eceaf8' },
+    neon: { name: 'Danonane Pink', light: '#ffd0e8', dark: '#d63b82', coordLight: '#9d275c', coordDark: '#ffe9f4' },
   };
   const CHESS_BOTS = {
     martin: { name: 'Martin', elo: 250, depth: 1, quiesce: false, blunderPct: 0.72, topPool: 6, delayMinMs: 900, delayMaxMs: 1600, desc: 'Very casual' },
@@ -3702,6 +3702,10 @@
     return `${row.bestSan} was the engine's preferred move here.`;
   }
 
+  function chessReviewIcon(label) {
+    return ({ Brilliant: '✨', Best: '✓', Excellent: '★', Good: '·', Inaccuracy: '?!', Mistake: '?', Blunder: '??' })[label] || '·';
+  }
+
   async function buildChessReview() {
     if (!chess.result || !chess.moves.length) return;
     const token = ++chess.review.token;
@@ -3735,6 +3739,10 @@
         color: state.turn,
         san: recorded.san,
         bestSan: chessReviewMoveSan(state, best, legal),
+        bestFrom: best.from,
+        bestTo: best.to,
+        playedFrom: played.from,
+        playedTo: played.to,
         loss,
         accuracy,
         bestSame,
@@ -3814,26 +3822,30 @@
     if (!p || p.c !== myColor) return [];
     const r = sq >> 3, c = sq & 7;
     const targets = [];
-    const addIfNotMine = (to) => {
-      if (!vBoard[to] || vBoard[to].c !== myColor) targets.push(to);
+    // Premove targets may include one of our pieces. If the opponent captures
+    // that piece before the premove fires, the queued move becomes an automatic retake.
+    const addPremoveTarget = (to) => {
+      if (to >= 0 && to < 64) targets.push(to);
     };
     if (p.t === 'p') {
       const dir = myColor === 'w' ? -1 : 1;
       const startRow = myColor === 'w' ? 6 : 1;
       const nr = r + dir;
       if (nr >= 0 && nr < 8) {
-        addIfNotMine(nr * 8 + c);
-        if (c > 0) addIfNotMine(nr * 8 + (c - 1));
-        if (c < 7) addIfNotMine(nr * 8 + (c + 1));
+        const forward = nr * 8 + c;
+        if (!vBoard[forward]) targets.push(forward);
+        if (c > 0) addPremoveTarget(nr * 8 + (c - 1));
+        if (c < 7) addPremoveTarget(nr * 8 + (c + 1));
         if (r === startRow) {
           const r2 = r + dir * 2;
-          addIfNotMine(r2 * 8 + c);
+          const twoForward = r2 * 8 + c;
+          if (!vBoard[forward] && !vBoard[twoForward]) targets.push(twoForward);
         }
       }
     } else if (p.t === 'n') {
       for (const [dr, dc] of CHESS_KNIGHT_DIRS) {
         const nr = r + dr, nc = c + dc;
-        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) addIfNotMine(nr * 8 + nc);
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) addPremoveTarget(nr * 8 + nc);
       }
     } else if (p.t === 'b' || p.t === 'r' || p.t === 'q') {
       const dirs = p.t === 'b' ? CHESS_BISHOP_DIRS : p.t === 'r' ? CHESS_ROOK_DIRS : CHESS_KING_DIRS;
@@ -3841,7 +3853,7 @@
         let nr = r + dr, nc = c + dc;
         while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
           const to = nr * 8 + nc;
-          if (vBoard[to]?.c === myColor) break;
+          if (vBoard[to]?.c === myColor) { targets.push(to); break; }
           targets.push(to);
           nr += dr; nc += dc;
         }
@@ -3849,7 +3861,7 @@
     } else if (p.t === 'k') {
       for (const [dr, dc] of CHESS_KING_DIRS) {
         const nr = r + dr, nc = c + dc;
-        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) addIfNotMine(nr * 8 + nc);
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) addPremoveTarget(nr * 8 + nc);
       }
       if (myColor === 'w' && sq === 60) {
         if (castling.wK && vBoard[63]?.c === 'w' && vBoard[63]?.t === 'r') targets.push(62);
@@ -4707,6 +4719,7 @@
   function createChessReviewBoard(ply) {
     const state = getChessReviewState(ply);
     const lastMove = ply > 0 ? chess.moves[ply - 1] : null;
+    const reviewRow = chess.review.moves.find((row) => row.ply === ply);
     const board = h('div', { class: 'ch-review-board' });
     const theme = CHESS_BOARD_THEMES[S.chess.boardTheme] || CHESS_BOARD_THEMES.green;
     board.style.setProperty('--ch-light', theme.light);
@@ -4722,7 +4735,34 @@
       if (vr === 7) cell.append(h('span', { class: 'ch-review-coord file' }, CHESS_FILES[c]));
       const piece = state.board[sq];
       if (piece) cell.append(h('div', { class: 'ch-review-piece' }, createChessPieceSvg(piece.c, piece.t)));
+      if (reviewRow && reviewRow.playedTo === sq) {
+        cell.append(h('span', { class: 'ch-review-grade ' + reviewRow.label.toLowerCase(), title: reviewRow.label }, chessReviewIcon(reviewRow.label)));
+      }
       board.append(cell);
+    }
+
+    if (reviewRow && !reviewRow.bestSame) {
+      const arrowSvg = svgEl('svg', { viewBox: '0 0 800 800', class: 'ch-review-arrow' });
+      const center = (sq) => {
+        const r = sq >> 3, c = sq & 7;
+        const vr = chess.flipped ? 7 - r : r;
+        const vc = chess.flipped ? 7 - c : c;
+        return [vc * 100 + 50, vr * 100 + 50];
+      };
+      const [x1, y1] = center(reviewRow.bestFrom);
+      const [x2, y2] = center(reviewRow.bestTo);
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const ex = x2 - (dx / len) * 18, ey = y2 - (dy / len) * 18;
+      arrowSvg.append(
+        svgEl('defs', {},
+          svgEl('marker', { id: 'ch-review-arrowhead', markerWidth: 5, markerHeight: 5, refX: 3.2, refY: 2.5, orient: 'auto' },
+            svgEl('polygon', { points: '0 0, 5 2.5, 0 5', fill: '#ff3e9e' })
+          )
+        ),
+        svgEl('line', { x1, y1, x2: ex, y2: ey, stroke: '#ff3e9e', 'stroke-width': 14, 'stroke-linecap': 'round', 'marker-end': 'url(#ch-review-arrowhead)' })
+      );
+      board.append(arrowSvg);
     }
     return board;
   }
@@ -6015,9 +6055,9 @@ select:focus { border-color: #67a646; }
 .ch-sq.last-to.capture::after { content: ''; position: absolute; z-index: 1; width: 80%; height: 80%; border: 2px solid rgba(236,54,91,0.58); border-radius: 50%; pointer-events: none; animation: ch-capture-flash 180ms ease-out both; }
 
 /* Post-game local coach / review panel. */
-.ch-review-overlay { position: absolute; inset: -5px; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(7,6,12,0.72); backdrop-filter: blur(5px); border-radius: 12px; }
+.ch-review-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 18px; overflow: auto; background: rgba(7,6,12,0.78); backdrop-filter: blur(6px); }
 .ch-review-overlay[hidden] { display: none; }
-.ch-review-card { width: min(590px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: hidden; color: #fff; background: rgba(19,17,28,0.98); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 13px; box-shadow: 0 18px 55px rgba(0,0,0,0.72); }
+.ch-review-card { width: min(860px, calc(100vw - 36px)); max-height: calc(100vh - 36px); display: flex; flex-direction: column; gap: 10px; padding: 16px; overflow: auto; color: #fff; background: rgba(19,17,28,0.99); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 13px; box-shadow: 0 18px 55px rgba(0,0,0,0.72); }
 .ch-review-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .ch-review-title { font-size: 19px; font-weight: 850; letter-spacing: 0.02em; }
 .ch-review-subtitle { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,0.5); }
@@ -6026,17 +6066,25 @@ select:focus { border-color: #67a646; }
 .ch-review-player strong { font-size: 18px; color: #fff; }
 .ch-review-player.white strong { color: #f7f4e8; }
 .ch-review-player.black strong { color: #ff7ec1; }
-.ch-review-stage { display: grid; grid-template-columns: 24px minmax(210px, 1fr) minmax(170px, .82fr); gap: 9px; align-items: stretch; min-height: 210px; }
-.ch-review-evalbar { position: relative; min-height: 210px; overflow: hidden; border-radius: 5px; background: #f2f2ef; border: 1px solid rgba(0,0,0,0.55); }
+.ch-review-stage { display: grid; grid-template-columns: 28px minmax(300px, 1.15fr) minmax(230px, .75fr); gap: 11px; align-items: stretch; min-height: 0; }
+.ch-review-evalbar { position: relative; min-height: 280px; overflow: hidden; border-radius: 5px; background: #f2f2ef; border: 1px solid rgba(0,0,0,0.55); }
 .ch-review-eval-black { position: absolute; inset: 0 0 auto; background: #24232a; transition: height .2s ease; }
 .ch-review-eval-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; transform: rotate(180deg); font: 800 9px ui-monospace, Consolas, monospace; color: #ff7ec1; mix-blend-mode: difference; }
-.ch-review-board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1; width: 100%; max-height: 330px; border: 2px solid rgba(0,0,0,0.55); box-shadow: 0 8px 22px rgba(0,0,0,0.45); overflow: hidden; }
+.ch-review-board { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1; width: 100%; max-width: 520px; max-height: none; justify-self: center; border: 2px solid rgba(0,0,0,0.55); box-shadow: 0 8px 22px rgba(0,0,0,0.45); overflow: hidden; }
 .ch-review-sq { position: relative; display: flex; align-items: center; justify-content: center; }
 .ch-review-sq.light { background: var(--ch-light, #eeeed2); }
 .ch-review-sq.dark { background: var(--ch-dark, #769656); }
 .ch-review-sq.last-move { box-shadow: inset 0 0 0 2px rgba(236,54,91,0.95); background-image: linear-gradient(rgba(236,54,91,0.14), rgba(236,54,91,0.14)); }
 .ch-review-piece { width: 87%; height: 87%; display: flex; align-items: center; justify-content: center; }
 .ch-review-piece .ch-piece-svg { width: 100%; height: 100%; }
+.ch-review-arrow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.ch-review-grade { position: absolute; top: 3px; right: 3px; z-index: 5; min-width: 16px; height: 16px; padding: 0 3px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 9px; font-weight: 900; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,0.45); }
+.ch-review-grade.brilliant { color: #14251d; background: #54e39a; }
+.ch-review-grade.best, .ch-review-grade.excellent { color: #17311e; background: #a7e875; }
+.ch-review-grade.good { color: #fff; background: #628f49; }
+.ch-review-grade.inaccuracy { color: #34270b; background: #ffd166; }
+.ch-review-grade.mistake { color: #3a2108; background: #f59e0b; }
+.ch-review-grade.blunder { color: #fff; background: #ef476f; }
 .ch-review-coord { position: absolute; z-index: 1; font-size: 7px; font-weight: 800; line-height: 1; pointer-events: none; }
 .ch-review-coord.rank { top: 2px; left: 2px; }
 .ch-review-coord.file { right: 2px; bottom: 1px; }
@@ -6072,7 +6120,10 @@ select:focus { border-color: #67a646; }
 .ch-review-label.blunder { color: #fff; background: #ef476f; }
 .ch-review-acc { justify-self: end; color: rgba(255,255,255,0.56); font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) {
+  .ch-review-overlay { padding: 8px; }
+  .ch-review-card { width: calc(100vw - 16px); max-height: calc(100vh - 16px); padding: 11px; }
   .ch-review-stage { grid-template-columns: 20px minmax(180px, 1fr); }
+  .ch-review-evalbar { min-height: 220px; }
   .ch-review-side { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.4fr; align-items: start; }
   .ch-review-side-title { display: none; }
 }
