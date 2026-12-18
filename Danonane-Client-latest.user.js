@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.1.11
+// @version      2.1.12
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.1.11';
+  const VERSION = '2.1.12';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -2829,6 +2829,17 @@
     return best;
   }
 
+  function chessOpeningPrefixMatches(sequence, opening) {
+    if (sequence.length > opening.moves.length) return false;
+    return sequence.every((san, i) => san === opening.moves[i]);
+  }
+
+  function chessOpeningBookMove(priorSans, recordedSan, playedMove) {
+    const extended = [...priorSans, recordedSan];
+    const followsBook = CHESS_OPENINGS.some((opening) => chessOpeningPrefixMatches(extended, opening));
+    return followsBook ? playedMove : null;
+  }
+
   /* ---------- Chess Bot Evaluation & Alpha-Beta Search ---------- */
   function chessEvaluate(st) {
     let scoreW = 0, nonKingMat = 0, wb = 0, bb = 0;
@@ -2873,7 +2884,7 @@
     const inCheck = chessIsAttacked(st.board, st.kingSq[st.turn], enemy);
     // Keep castling available during the opening unless moving the king is
     // actually necessary to answer check.
-    return inCheck ? -15 : -140;
+    return inCheck ? -15 : -420;
   }
 
   function chessQuiesce(st, alpha, beta, qDepth, deadline) {
@@ -3210,7 +3221,7 @@
     rightDragFrom: -1,
     result: null, // { winner: 'w'|'b'|'draw', title, reason }
     resultDismissed: false,
-    review: { open: false, busy: false, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token: 0, exploreState: null, exploreSelected: -1, exploreLast: null },
+    review: { open: false, busy: false, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token: 0, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false },
     clocks: { w: 180000, b: 180000, lastTick: 0, lowTimeWarned: { w: false, b: false } },
     timeControl: '3+2',
     botTimer: 0,
@@ -3724,7 +3735,7 @@
     chess.result = null;
     chess.resultDismissed = false;
     chess.review.token++;
-    chess.review = { open: false, busy: false, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token: chess.review.token, exploreState: null, exploreSelected: -1, exploreLast: null };
+    chess.review = { open: false, busy: false, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token: chess.review.token, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false };
     const clockMs = chess.mode === 'bot' ? 0 : tcObj.baseMs;
     chess.clocks = { w: clockMs, b: clockMs, lastTick: performance.now(), lowTimeWarned: { w: false, b: false } };
     chessPublishPresence(false);
@@ -3796,7 +3807,7 @@
   async function buildChessReview() {
     if (!chess.result || !chess.moves.length) return;
     const token = ++chess.review.token;
-    chess.review = { open: true, busy: true, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token, exploreState: null, exploreSelected: -1, exploreLast: null };
+    chess.review = { open: true, busy: true, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false };
     renderChessAll();
     await new Promise((resolve) => setTimeout(resolve, 40));
 
@@ -3812,7 +3823,9 @@
       const played = legal.find((m) => m.from === recorded.from && m.to === recorded.to && (!m.promo || m.promo === (recorded.promo || 'q')));
       if (!played) break;
 
-      const best = chessChooseBotMove(state, cfg) || played;
+      const priorSans = chess.moves.slice(0, i).map((move) => move.san);
+      const openingMove = chessOpeningBookMove(priorSans, recorded.san, played);
+      const best = openingMove || chessChooseBotMove(state, cfg) || played;
       const bestScore = chessReviewMoveScore(state, best);
       const playedScore = chessReviewMoveScore(state, played);
       const afterPlayed = chessCloneState(state);
@@ -3883,6 +3896,8 @@
     chess.review.exploreState = null;
     chess.review.exploreSelected = -1;
     chess.review.exploreLast = null;
+    chess.review.dragFrom = -1;
+    chess.review.suppressClick = false;
     chess.viewPly = clamp(ply, 0, chess.moves.length);
     renderChessAll();
   }
@@ -3973,7 +3988,7 @@
 
   function animateChessPiecePath(from, to) {
     const board = chess.ui?.board;
-    if (!board || !board.animate || S.chess.animationStyle === 'minimal') return;
+    if (!board || S.chess.animationStyle === 'minimal') return;
     const target = chess.ui.squares[chessVisibleIndex(to)]?.querySelector('.ch-piece');
     if (!target) return;
     const size = board.getBoundingClientRect().width / 8;
@@ -3981,13 +3996,23 @@
     const dx = ((fromIndex & 7) - (toIndex & 7)) * size;
     const dy = (((fromIndex >> 3) - (toIndex >> 3)) * size);
     const arcade = S.chess.animationStyle === 'arcade';
-    target.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px) scale(${arcade ? 0.96 : 0.985})`, opacity: 0.86 },
-        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-      ],
-      { duration: arcade ? 240 : 180, easing: arcade ? 'cubic-bezier(.2,.8,.25,1)' : 'ease-out', fill: 'both' }
-    );
+    const duration = arcade ? 260 : 190;
+    target.style.animation = 'none';
+    target.style.transition = 'none';
+    target.style.transform = `translate(${dx}px, ${dy}px) scale(${arcade ? 0.96 : 0.985})`;
+    target.style.opacity = '0.86';
+    requestAnimationFrame(() => {
+      if (!target.isConnected) return;
+      target.style.transition = `transform ${duration}ms ${arcade ? 'cubic-bezier(.2,.8,.25,1)' : 'ease-out'}, opacity ${duration}ms ease-out`;
+      target.style.transform = 'translate(0, 0) scale(1)';
+      target.style.opacity = '1';
+      setTimeout(() => {
+        if (!target.isConnected) return;
+        target.style.transition = '';
+        target.style.transform = '';
+        target.style.opacity = '';
+      }, duration + 45);
+    });
   }
 
   function animateChessMove(move) {
@@ -4863,24 +4888,59 @@
     return chess.review.exploreState || getChessReviewState(chess.review.selectedPly);
   }
 
-  function selectChessReviewSquare(sq) {
+  function applyChessReviewMove(from, to) {
     const state = getChessReviewExploreState();
     const legal = chessLegalMoves(state);
+    const move = legal.find((m) => m.from === from && m.to === to && (!m.promo || m.promo === 'q'))
+      || legal.find((m) => m.from === from && m.to === to);
+    if (!move) return false;
+    const next = chessCloneState(state);
+    chessMakeInPlace(next, move);
+    chess.review.exploreState = next;
+    chess.review.exploreLast = { from: move.from, to: move.to };
+    chess.review.exploreSelected = -1;
+    renderChessAll();
+    animateReviewPiecePath(move.from, move.to);
+    return true;
+  }
+
+  function selectChessReviewSquare(sq) {
     const selected = chess.review.exploreSelected;
-    if (selected >= 0) {
-      const move = legal.find((m) => m.from === selected && m.to === sq);
-      if (move) {
-        const next = chessCloneState(state);
-        chessMakeInPlace(next, move);
-        chess.review.exploreState = next;
-        chess.review.exploreLast = { from: move.from, to: move.to };
-        chess.review.exploreSelected = -1;
-        renderChessAll();
-        return;
-      }
-    }
+    if (selected >= 0 && applyChessReviewMove(selected, sq)) return;
+    const state = getChessReviewExploreState();
     chess.review.exploreSelected = state.board[sq]?.c === state.turn ? sq : -1;
     renderChessAll();
+  }
+
+  function chessReviewSqFromPoint(event, board) {
+    const rect = board.getBoundingClientRect();
+    const col = clamp(Math.floor(((event.clientX - rect.left) / rect.width) * 8), 0, 7);
+    const row = clamp(Math.floor(((event.clientY - rect.top) / rect.height) * 8), 0, 7);
+    const r = chess.flipped ? 7 - row : row;
+    const c = chess.flipped ? 7 - col : col;
+    return r * 8 + c;
+  }
+
+  function animateReviewPiecePath(from, to) {
+    if (S.chess.animationStyle === 'minimal') return;
+    const board = chess.ui?.reviewOverlay?.querySelector('.ch-review-board');
+    const target = board?.children[chessVisibleIndex(to)]?.querySelector('.ch-review-piece');
+    if (!board || !target) return;
+    const size = board.getBoundingClientRect().width / 8;
+    const fromIndex = chessVisibleIndex(from), toIndex = chessVisibleIndex(to);
+    const dx = ((fromIndex & 7) - (toIndex & 7)) * size;
+    const dy = ((fromIndex >> 3) - (toIndex >> 3)) * size;
+    const duration = S.chess.animationStyle === 'arcade' ? 260 : 190;
+    target.style.transition = 'none';
+    target.style.transform = `translate(${dx}px, ${dy}px) scale(.97)`;
+    requestAnimationFrame(() => {
+      if (!target.isConnected) return;
+      target.style.transition = `transform ${duration}ms cubic-bezier(.2,.8,.25,1)`;
+      target.style.transform = 'translate(0, 0) scale(1)';
+      setTimeout(() => {
+        if (target.isConnected) { target.style.transition = ''; target.style.transform = ''; }
+      }, duration + 45);
+    });
   }
 
   function createChessReviewBoard(ply) {
@@ -4904,7 +4964,6 @@
         class: 'ch-review-sq ' + (((r + c) & 1) ? 'dark' : 'light')
           + (chess.review.exploreSelected === sq ? ' selected' : '')
           + (legalTargets.has(sq) ? ' legal-target' : ''),
-        onclick: () => selectChessReviewSquare(sq),
       });
       if (lastMove && (lastMove.from === sq || lastMove.to === sq)) cell.classList.add('last-move');
       if (vc === 0) cell.append(h('span', { class: 'ch-review-coord rank' }, CHESS_RANKS[r]));
@@ -4917,6 +4976,32 @@
       if (legalTargets.has(sq)) cell.append(h('span', { class: 'ch-review-legal-dot' }));
       board.append(cell);
     }
+
+    board.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const sq = chessReviewSqFromPoint(event, board);
+      const stateNow = getChessReviewExploreState();
+      if (stateNow.board[sq]?.c === stateNow.turn) {
+        chess.review.dragFrom = sq;
+        try { board.setPointerCapture(event.pointerId); } catch (_) {}
+        event.preventDefault();
+      }
+    });
+    board.addEventListener('pointerup', (event) => {
+      if (event.button !== 0 || chess.review.dragFrom < 0) return;
+      const from = chess.review.dragFrom;
+      const to = chessReviewSqFromPoint(event, board);
+      chess.review.dragFrom = -1;
+      chess.review.suppressClick = true;
+      if (!applyChessReviewMove(from, to)) selectChessReviewSquare(to);
+      setTimeout(() => { chess.review.suppressClick = false; }, 0);
+      event.preventDefault();
+    });
+    board.addEventListener('pointercancel', () => { chess.review.dragFrom = -1; });
+    board.addEventListener('click', (event) => {
+      if (chess.review.suppressClick) return;
+      selectChessReviewSquare(chessReviewSqFromPoint(event, board));
+    });
 
     if (reviewRow && !reviewRow.bestSame) {
       const arrowSvg = svgEl('svg', { viewBox: '0 0 800 800', class: 'ch-review-arrow' });
@@ -4996,6 +5081,7 @@
       ? h('div', { class: 'ch-review-loading' }, h('span', { class: 'ch-review-spinner' }), `Analyzing ${rows.length}/${chess.moves.length} moves…`)
       : h('div', { class: 'ch-review-coach' },
         h('div', { class: 'ch-review-coach-title' }, selected ? `Coach · Move ${selected.ply}` : 'Coach'),
+        selected ? h('div', { class: 'ch-review-live-grade ' + selected.label.toLowerCase() }, `${selected.label} · ${selected.accuracy}% accuracy`) : null,
         h('div', { class: 'ch-review-coach-text' }, selected ? selected.tip : 'Select a move to inspect the position.'),
         selected ? h('div', { class: 'ch-review-better' }, `${selected.bestSame ? 'Engine move' : 'Better move'}: ${selected.bestSan} · ${chessReviewEvalText(evalScore)}`) : null
       );
@@ -5021,6 +5107,7 @@
           createChessReviewBoard(selectedPly),
           h('div', { class: 'ch-review-side' },
             h('div', { class: 'ch-review-side-title' }, 'Evaluation'),
+            h('div', { class: 'ch-review-summary' }, `Overall accuracy · White ${chess.review.accuracy.w || 0}% · Black ${chess.review.accuracy.b || 0}%`),
             createChessReviewGraph(rows),
             coach
           )
@@ -6257,10 +6344,10 @@ select:focus { border-color: #67a646; }
 .ch-review-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 18px; overflow: auto; background: rgba(7,6,12,0.78); backdrop-filter: blur(6px); }
 .ch-review-overlay[hidden] { display: none; }
 .ch-review-card { width: min(860px, calc(100vw - 36px)); max-height: calc(100vh - 36px); display: flex; flex-direction: column; gap: 10px; padding: 16px; overflow: auto; color: #fff; background: rgba(19,17,28,0.99); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 13px; box-shadow: 0 18px 55px rgba(0,0,0,0.72); }
-.ch-review-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ch-review-head { position: sticky; top: -16px; z-index: 12; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-top: 16px; margin-top: -16px; background: rgba(19,17,28,0.99); }
 .ch-review-title { font-size: 19px; font-weight: 850; letter-spacing: 0.02em; }
 .ch-review-subtitle { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,0.5); }
-.ch-review-accuracy { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.ch-review-accuracy { position: sticky; top: 35px; z-index: 11; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 3px 0; background: rgba(19,17,28,0.99); }
 .ch-review-player { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); font-size: 11px; color: rgba(255,255,255,0.64); }
 .ch-review-player strong { font-size: 18px; color: #fff; }
 .ch-review-player.white strong { color: #f7f4e8; }
@@ -6295,6 +6382,7 @@ select:focus { border-color: #67a646; }
 .ch-review-sq.dark .ch-review-coord { color: var(--ch-coord-d, #eeeed2); }
 .ch-review-side { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 .ch-review-side-title { font-size: 10px; font-weight: 800; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: .08em; }
+.ch-review-summary { padding: 6px 7px; border-radius: 6px; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); font-size: 10px; font-weight: 800; }
 .ch-review-graph { position: relative; display: flex; align-items: center; gap: 2px; min-height: 92px; padding: 0 5px; overflow: hidden; border-radius: 7px; background: linear-gradient(#24232a 0 49.5%, #f2f2ef 49.5% 50.5%, #f2f2ef 50.5%); border: 1px solid rgba(255,255,255,0.12); }
 .ch-review-graph-zero { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid rgba(0,0,0,0.35); pointer-events: none; }
 .ch-review-graph-bar { position: relative; flex: 1; min-width: 2px; max-width: 9px; z-index: 1; border-radius: 2px; }
@@ -6304,6 +6392,12 @@ select:focus { border-color: #67a646; }
 .ch-review-coach-title { font-size: 11px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
 .ch-review-coach-text, .ch-review-better { margin-top: 4px; font-size: 12px; line-height: 1.35; color: rgba(255,255,255,0.78); }
 .ch-review-better { color: #ffd166; font-weight: 700; }
+.ch-review-live-grade { display: inline-flex; margin-top: 5px; padding: 3px 7px; border-radius: 999px; font-size: 10px; font-weight: 900; }
+.ch-review-live-grade.brilliant, .ch-review-live-grade.best, .ch-review-live-grade.excellent { color: #183229; background: #96e072; }
+.ch-review-live-grade.good { color: #eff7d2; background: #628f49; }
+.ch-review-live-grade.inaccuracy { color: #2f2510; background: #ffd166; }
+.ch-review-live-grade.mistake { color: #351f0c; background: #f59e0b; }
+.ch-review-live-grade.blunder { color: #fff; background: #ef476f; }
 .ch-review-loading { display: flex; align-items: center; gap: 8px; color: rgba(255,255,255,0.68); font-size: 12px; }
 .ch-review-spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.22); border-top-color: var(--accent); border-radius: 50%; animation: ch-review-spin 0.8s linear infinite; }
 @keyframes ch-review-spin { to { transform: rotate(360deg); } }
