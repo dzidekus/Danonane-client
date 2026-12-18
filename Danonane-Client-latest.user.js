@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.1.12
+// @version      2.1.13
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.1.12';
+  const VERSION = '2.1.13';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -2887,6 +2887,17 @@
     return inCheck ? -15 : -420;
   }
 
+  function chessFindMateInOne(st) {
+    for (const reply of chessLegalMoves(st)) {
+      const after = chessCloneState(st);
+      chessMakeInPlace(after, reply);
+      const replies = chessLegalMoves(after);
+      const enemy = after.turn === 'w' ? 'b' : 'w';
+      if (!replies.length && chessIsAttacked(after.board, after.kingSq[after.turn], enemy)) return reply;
+    }
+    return null;
+  }
+
   function chessQuiesce(st, alpha, beta, qDepth, deadline) {
     if (performance.now() > deadline) return chessEvaluate(st);
     const standPat = chessEvaluate(st);
@@ -2939,10 +2950,11 @@
       let timedOut = false;
       for (const m of chessOrderMoves(stWork.board, legal.slice())) {
         const u = chessMakeInPlace(stWork, m);
+        const allowsMate = !!chessFindMateInOne(stWork);
         const res = chessAlphaBeta(stWork, d - 1, 1, -200000, 200000, !!cfg.quiesce, deadline);
         chessUnmakeInPlace(stWork, u);
         if (res.timeout && bestScored) { timedOut = true; break; }
-        scored.push({ move: m, score: -res.score + chessMoveSafetyBias(stWork, m) });
+        scored.push({ move: m, score: -res.score + chessMoveSafetyBias(stWork, m) + (allowsMate ? -100000 : 0) });
       }
       if (!timedOut && scored.length) {
         scored.sort((a, b) => b.score - a.score);
@@ -3823,14 +3835,13 @@
       const played = legal.find((m) => m.from === recorded.from && m.to === recorded.to && (!m.promo || m.promo === (recorded.promo || 'q')));
       if (!played) break;
 
-      const priorSans = chess.moves.slice(0, i).map((move) => move.san);
-      const openingMove = chessOpeningBookMove(priorSans, recorded.san, played);
-      const best = openingMove || chessChooseBotMove(state, cfg) || played;
+      const best = chessChooseBotMove(state, cfg) || played;
       const bestScore = chessReviewMoveScore(state, best);
       const playedScore = chessReviewMoveScore(state, played);
       const afterPlayed = chessCloneState(state);
       chessMakeInPlace(afterPlayed, played);
-      const loss = Math.max(0, Math.round(bestScore - playedScore));
+      const allowsMate = !!chessFindMateInOne(afterPlayed);
+      const loss = Math.max(allowsMate ? 500 : 0, Math.round(bestScore - playedScore));
       const bestSame = best.from === played.from && best.to === played.to && (best.promo || null) === (played.promo || null);
       const tactical = !!(recorded.captured || recorded.isCheck || recorded.promo);
       const accuracy = Math.round(clamp(100 * Math.exp(-loss / 140), 0, 100));
@@ -3847,7 +3858,7 @@
         accuracy,
         bestSame,
         eval: Math.round(chessWhiteEvaluation(afterPlayed)),
-        label: chessReviewLabel(loss, tactical, bestSame),
+        label: allowsMate ? 'Blunder' : chessReviewLabel(loss, tactical, bestSame),
       };
       row.tip = chessReviewTip(row);
       rows.push(row);
@@ -3892,6 +3903,7 @@
   }
 
   function selectChessReviewMove(ply) {
+    const previousPly = chess.review.selectedPly;
     chess.review.selectedPly = ply;
     chess.review.exploreState = null;
     chess.review.exploreSelected = -1;
@@ -3900,6 +3912,8 @@
     chess.review.suppressClick = false;
     chess.viewPly = clamp(ply, 0, chess.moves.length);
     renderChessAll();
+    const step = ply === previousPly + 1 ? chess.moves[ply - 1] : ply === previousPly - 1 ? chess.moves[previousPly - 1] : null;
+    if (step) animateReviewPiecePath(ply === previousPly + 1 ? step.from : step.to, ply === previousPly + 1 ? step.to : step.from);
   }
 
   function buildVirtualPremoveBoard() {
@@ -3988,7 +4002,7 @@
 
   function animateChessPiecePath(from, to) {
     const board = chess.ui?.board;
-    if (!board || S.chess.animationStyle === 'minimal') return;
+    if (!board) return;
     const target = chess.ui.squares[chessVisibleIndex(to)]?.querySelector('.ch-piece');
     if (!target) return;
     const size = board.getBoundingClientRect().width / 8;
@@ -3996,7 +4010,7 @@
     const dx = ((fromIndex & 7) - (toIndex & 7)) * size;
     const dy = (((fromIndex >> 3) - (toIndex >> 3)) * size);
     const arcade = S.chess.animationStyle === 'arcade';
-    const duration = arcade ? 260 : 190;
+    const duration = arcade ? 330 : S.chess.animationStyle === 'classic' ? 240 : 150;
     target.style.animation = 'none';
     target.style.transition = 'none';
     target.style.transform = `translate(${dx}px, ${dy}px) scale(${arcade ? 0.96 : 0.985})`;
@@ -4922,7 +4936,6 @@
   }
 
   function animateReviewPiecePath(from, to) {
-    if (S.chess.animationStyle === 'minimal') return;
     const board = chess.ui?.reviewOverlay?.querySelector('.ch-review-board');
     const target = board?.children[chessVisibleIndex(to)]?.querySelector('.ch-review-piece');
     if (!board || !target) return;
@@ -4930,7 +4943,7 @@
     const fromIndex = chessVisibleIndex(from), toIndex = chessVisibleIndex(to);
     const dx = ((fromIndex & 7) - (toIndex & 7)) * size;
     const dy = ((fromIndex >> 3) - (toIndex >> 3)) * size;
-    const duration = S.chess.animationStyle === 'arcade' ? 260 : 190;
+    const duration = S.chess.animationStyle === 'arcade' ? 330 : S.chess.animationStyle === 'classic' ? 240 : 150;
     target.style.transition = 'none';
     target.style.transform = `translate(${dx}px, ${dy}px) scale(.97)`;
     requestAnimationFrame(() => {
