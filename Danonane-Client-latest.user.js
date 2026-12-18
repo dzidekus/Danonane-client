@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.1.6
-// @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, and Replay System. Menu: Right Shift.
+// @version      2.1.7
+// @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
 // @match        *://*.survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.1.6';
+  const VERSION = '2.1.7';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -221,6 +221,7 @@
       autoQueen: false,
       sound: true,
       showDots: true,
+      animationStyle: 'arcade',
       stayOnline: false,
       username: '',
       flipLocal: false,
@@ -2407,12 +2408,12 @@
     neon: { name: 'Danonane', light: '#2d2b3a', dark: 'color-mix(in srgb, var(--accent) 52%, #181622)', coordLight: '#b7b3cc', coordDark: '#eceaf8' },
   };
   const CHESS_BOTS = {
-    martin: { name: 'Martin', elo: 250, depth: 1, quiesce: false, blunderPct: 0.72, topPool: 6, delayMs: 260, desc: 'Very casual' },
-    beginner: { name: 'Ella', elo: 600, depth: 1, quiesce: false, blunderPct: 0.34, topPool: 3, noise: 60, delayMs: 300, desc: 'Beginner' },
-    casual: { name: 'Leo', elo: 950, depth: 2, quiesce: false, blunderPct: 0.12, topPool: 2, noise: 35, delayMs: 340, desc: 'Casual' },
-    intermediate: { name: 'Sven', elo: 1250, depth: 2, quiesce: true, noise: 15, delayMs: 380, desc: 'Intermediate' },
-    club: { name: 'Nelson', elo: 1550, depth: 3, quiesce: true, timeMs: 500, delayMs: 400, desc: 'Club player' },
-    master: { name: 'MasterBot', elo: 1900, depth: 4, quiesce: true, iterative: true, timeMs: 750, delayMs: 420, desc: 'Tactical' },
+    martin: { name: 'Martin', elo: 250, depth: 1, quiesce: false, blunderPct: 0.72, topPool: 6, delayMinMs: 900, delayMaxMs: 1600, desc: 'Very casual' },
+    beginner: { name: 'Ella', elo: 600, depth: 1, quiesce: false, blunderPct: 0.34, topPool: 3, noise: 60, delayMinMs: 1000, delayMaxMs: 1800, desc: 'Beginner' },
+    casual: { name: 'Leo', elo: 950, depth: 2, quiesce: false, blunderPct: 0.12, topPool: 2, noise: 35, delayMinMs: 1100, delayMaxMs: 2000, desc: 'Casual' },
+    intermediate: { name: 'Sven', elo: 1250, depth: 2, quiesce: true, noise: 15, delayMinMs: 1300, delayMaxMs: 2300, desc: 'Intermediate' },
+    club: { name: 'Nelson', elo: 1550, depth: 3, quiesce: true, timeMs: 500, delayMinMs: 1500, delayMaxMs: 2700, desc: 'Club player' },
+    master: { name: 'MasterBot', elo: 1900, depth: 4, quiesce: true, iterative: true, timeMs: 750, delayMinMs: 1700, delayMaxMs: 3100, desc: 'Tactical' },
   };
   const CHESS_PST_MG = {
     p: [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5, 0,0,0,22,22,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-22,-22,10,10,5, 0,0,0,0,0,0,0,0],
@@ -3122,6 +3123,7 @@
     rightDragFrom: -1,
     result: null, // { winner: 'w'|'b'|'draw', title, reason }
     resultDismissed: false,
+    review: { open: false, busy: false, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token: 0 },
     clocks: { w: 180000, b: 180000, lastTick: 0, lowTimeWarned: { w: false, b: false } },
     timeControl: '3+2',
     botTimer: 0,
@@ -3139,6 +3141,10 @@
     },
     ui: null,
   };
+
+  function chessClockEnabled() {
+    return chess.mode !== 'bot' && (CHESS_TIME_CONTROLS[chess.timeControl] || CHESS_TIME_CONTROLS['3+2']).baseMs > 0;
+  }
 
   function getChessUsername() {
     const custom = (S.chess.username || '').trim();
@@ -3630,7 +3636,10 @@
     chess.arrows = [];
     chess.result = null;
     chess.resultDismissed = false;
-    chess.clocks = { w: tcObj.baseMs, b: tcObj.baseMs, lastTick: performance.now(), lowTimeWarned: { w: false, b: false } };
+    chess.review.token++;
+    chess.review = { open: false, busy: false, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token: chess.review.token };
+    const clockMs = chess.mode === 'bot' ? 0 : tcObj.baseMs;
+    chess.clocks = { w: clockMs, b: clockMs, lastTick: performance.now(), lowTimeWarned: { w: false, b: false } };
     chessPublishPresence(false);
     renderChessAll();
     maybeScheduleBotMove();
@@ -3647,6 +3656,121 @@
     chess.resultDismissed = false;
     playChessSound('gameover');
     chessPublishPresence(false);
+    renderChessAll();
+  }
+
+  function chessReviewMoveScore(st, move) {
+    const after = chessCloneState(st);
+    chessMakeInPlace(after, move);
+    const replies = chessLegalMoves(after);
+    const opponent = after.turn === 'w' ? 'b' : 'w';
+    if (!replies.length) return chessIsAttacked(after.board, after.kingSq[after.turn], opponent) ? 100000 : 0;
+    return -chessEvaluate(after);
+  }
+
+  function chessReviewMoveSan(st, move, legal) {
+    const after = chessCloneState(st);
+    chessMakeInPlace(after, move);
+    return chessMoveSAN(st, move, legal, after);
+  }
+
+  function chessReviewLabel(loss, tactical, bestSame) {
+    if (loss <= 8 && tactical && !bestSame) return 'Brilliant';
+    if (loss <= 18) return 'Best';
+    if (loss <= 45) return 'Excellent';
+    if (loss <= 80) return 'Good';
+    if (loss <= 160) return 'Inaccuracy';
+    if (loss <= 300) return 'Mistake';
+    return 'Blunder';
+  }
+
+  function chessReviewTip(row) {
+    if (row.bestSame) return 'The coach agrees with your move.';
+    if (row.loss > 80) return `Try ${row.bestSan} instead — it keeps more of the position under control.`;
+    return `${row.bestSan} was the engine's preferred move here.`;
+  }
+
+  async function buildChessReview() {
+    if (!chess.result || !chess.moves.length) return;
+    const token = ++chess.review.token;
+    chess.review = { open: true, busy: true, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token };
+    renderChessAll();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    const state = chessCloneState(chess.startState);
+    const rows = [];
+    const totals = { w: [], b: [] };
+    const cfg = { depth: 2, timeMs: 120, quiesce: false, iterative: false, blunderPct: 0, noise: 0 };
+
+    for (let i = 0; i < chess.moves.length; i++) {
+      if (token !== chess.review.token) return;
+      const recorded = chess.moves[i];
+      const legal = chessLegalMoves(state);
+      const played = legal.find((m) => m.from === recorded.from && m.to === recorded.to && (!m.promo || m.promo === (recorded.promo || 'q')));
+      if (!played) break;
+
+      const best = chessChooseBotMove(state, cfg) || played;
+      const bestScore = chessReviewMoveScore(state, best);
+      const playedScore = chessReviewMoveScore(state, played);
+      const loss = Math.max(0, Math.round(bestScore - playedScore));
+      const bestSame = best.from === played.from && best.to === played.to && (best.promo || null) === (played.promo || null);
+      const tactical = !!(recorded.captured || recorded.isCheck || recorded.promo);
+      const accuracy = Math.round(clamp(100 * Math.exp(-loss / 140), 0, 100));
+      const row = {
+        ply: i + 1,
+        color: state.turn,
+        san: recorded.san,
+        bestSan: chessReviewMoveSan(state, best, legal),
+        loss,
+        accuracy,
+        bestSame,
+        label: chessReviewLabel(loss, tactical, bestSame),
+      };
+      row.tip = chessReviewTip(row);
+      rows.push(row);
+      totals[row.color].push(accuracy);
+      chessMakeInPlace(state, played);
+
+      if (i % 3 === 2) {
+        chess.review.moves = rows.slice();
+        chess.review.accuracy = {
+          w: totals.w.length ? Math.round(totals.w.reduce((a, b) => a + b, 0) / totals.w.length) : 0,
+          b: totals.b.length ? Math.round(totals.b.reduce((a, b) => a + b, 0) / totals.b.length) : 0,
+        };
+        renderChessAll();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+
+    if (token !== chess.review.token) return;
+    chess.review.moves = rows;
+    chess.review.accuracy = {
+      w: totals.w.length ? Math.round(totals.w.reduce((a, b) => a + b, 0) / totals.w.length) : 0,
+      b: totals.b.length ? Math.round(totals.b.reduce((a, b) => a + b, 0) / totals.b.length) : 0,
+    };
+    chess.review.busy = false;
+    chess.review.selectedPly = rows.length ? 1 : 0;
+    renderChessAll();
+  }
+
+  function openChessReview() {
+    if (!chess.result || !chess.moves.length) return;
+    if (chess.review.moves.length && !chess.review.busy) {
+      chess.review.open = true;
+      renderChessAll();
+      return;
+    }
+    buildChessReview();
+  }
+
+  function closeChessReview() {
+    chess.review.open = false;
+    renderChessAll();
+  }
+
+  function selectChessReviewMove(ply) {
+    chess.review.selectedPly = ply;
+    chess.viewPly = clamp(ply, 0, chess.moves.length);
     renderChessAll();
   }
 
@@ -3729,7 +3853,7 @@
     const legalBefore = chessLegalMoves(stBefore);
     const mover = stBefore.turn;
     const tcObj = CHESS_TIME_CONTROLS[chess.timeControl] || CHESS_TIME_CONTROLS['3+2'];
-    if (tcObj.baseMs > 0 && chess.moves.length >= 1) {
+    if (chessClockEnabled() && chess.moves.length >= 1) {
       const now = performance.now();
       const elapsed = Math.max(0, now - chess.clocks.lastTick);
       chess.clocks[mover] = Math.max(0, chess.clocks[mover] - elapsed);
@@ -3761,6 +3885,7 @@
       stateAfter: chessCloneState(chess.state),
       capturedByW: capW,
       capturedByB: capB,
+      captured: !!capturedPiece,
       isCheck,
     });
     chess.viewPly = chess.moves.length;
@@ -3832,13 +3957,16 @@
     const cfg = CHESS_BOTS[S.chess.botLevel] || CHESS_BOTS.casual;
     renderChessAll();
     clearTimeout(chess.botTimer);
+    const minDelay = cfg.delayMinMs || 900;
+    const maxDelay = cfg.delayMaxMs || Math.max(minDelay, 1600);
+    const thinkDelay = minDelay + Math.random() * Math.max(0, maxDelay - minDelay);
     chess.botTimer = setTimeout(() => {
       chess.botThinking = false;
       if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor) return;
       const move = chessChooseBotMove(chess.state, cfg);
       if (move) applyChessMove(move);
       else renderChessAll();
-    }, cfg.delayMs || 320);
+    }, thinkDelay);
   }
 
   function chessCanInteract() {
@@ -4162,9 +4290,10 @@
     const navBar = h('div', { class: 'ch-nav-bar' });
     const actionBar = h('div', { class: 'ch-action-bar' });
     const prefsBar = h('div', { class: 'ch-prefs-bar' });
+    const reviewOverlay = h('div', { class: 'ch-review-overlay', hidden: true });
 
     const rightCol = h('div', { class: 'ch-right' }, modeBar, setupBox, onlineBox, chatBox, movesBox, navBar, actionBar, prefsBar);
-    const arena = h('div', { class: 'ch-arena' }, leftCol, rightCol);
+    const arena = h('div', { class: 'ch-arena' }, leftCol, rightCol, reviewOverlay);
 
     modePlayBtn.addEventListener('click', () => {
       chess.mode = 'bot';
@@ -4184,14 +4313,14 @@
       root: arena,
       topBar, botBar, board: boardEl, squares, arrowSvg, promoPopup, resultBanner, premoveStrip,
       modePlayBtn, modeOnlineBtn, modeLocalBtn,
-      setupBox, onlineBox, chatBox, movesBox, navBar, actionBar, prefsBar,
+      setupBox, onlineBox, chatBox, movesBox, navBar, actionBar, prefsBar, reviewOverlay,
     };
     renderChessAll();
     return arena;
   }
 
   function chessRenderPlayerBar(barEl, color, isTop) {
-    const timed = (CHESS_TIME_CONTROLS[chess.timeControl] || CHESS_TIME_CONTROLS['3+2']).baseMs > 0;
+    const timed = chessClockEnabled();
     const isActiveTurn = !chess.result && chess.state.turn === color && (chess.moves.length >= 1 || color === 'w');
     const isBotSide = chess.mode === 'bot' && color !== chess.myColor;
     const botInfo = CHESS_BOTS[S.chess.botLevel] || CHESS_BOTS.casual;
@@ -4230,6 +4359,7 @@
     const clockEl = h('div', {
       class: 'ch-clock' + (isActiveTurn ? ' active' : '') + (timed && ms < 20000 ? ' low' : ''),
     }, fmtChessClock(ms, timed));
+    clockEl.hidden = !timed;
 
     const avatar = h('div', { class: 'ch-avatar ' + color }, isBotSide ? '🤖' : (color === 'w' ? '♔' : '♚'));
     barEl.replaceChildren(
@@ -4279,6 +4409,9 @@
     const u = chess.ui;
     if (!u) return;
     const theme = CHESS_BOARD_THEMES[S.chess.boardTheme] || CHESS_BOARD_THEMES.green;
+    const animationStyle = ['arcade', 'classic', 'minimal'].includes(S.chess.animationStyle) ? S.chess.animationStyle : 'arcade';
+    u.board.classList.remove('ch-anim-arcade', 'ch-anim-classic', 'ch-anim-minimal');
+    u.board.classList.add('ch-anim-' + animationStyle);
     u.board.style.setProperty('--ch-light', theme.light);
     u.board.style.setProperty('--ch-dark', theme.dark);
     u.board.style.setProperty('--ch-coord-l', theme.coordLight);
@@ -4314,6 +4447,7 @@
       const sqEl = u.squares[vis];
       const isLight = ((r + c) & 1) === 0;
       const isLast = viewEntry && (viewEntry.from === sq || viewEntry.to === sq);
+      const isLastTo = viewEntry && viewEntry.to === sq;
       const isSel = isLive && chess.selectedSq === sq;
       const isMark = chess.markedSquares.has(sq);
       const isPre = premoveSquares.has(sq);
@@ -4321,6 +4455,7 @@
 
       sqEl.className = 'ch-sq ' + (isLight ? 'light' : 'dark')
         + (isLast ? ' last' : '')
+        + (isLastTo ? ' last-to' + (viewEntry.captured ? ' capture' : '') : '')
         + (isSel ? ' sel' : '')
         + (isMark ? ' mark' : '')
         + (isPre ? ' premove' : '')
@@ -4385,6 +4520,10 @@
           h('div', { class: 'ch-res-title' }, chess.result.title),
           h('div', { class: 'ch-res-reason' }, chess.result.reason),
           h('div', { class: 'ch-res-btns' },
+            h('button', {
+              class: 'btn active',
+              onclick: openChessReview,
+            }, '📊 Review Game'),
             h('button', {
               class: 'btn active',
               onclick: () => triggerChessRematch(),
@@ -4545,6 +4684,55 @@
     else if (activeFocusId === 'roomcode') codeInput.focus();
   }
 
+  function renderChessReviewOverlay() {
+    const overlay = chess.ui?.reviewOverlay;
+    if (!overlay) return;
+    if (!chess.review.open) {
+      overlay.hidden = true;
+      overlay.replaceChildren();
+      return;
+    }
+
+    overlay.hidden = false;
+    const rows = chess.review.moves || [];
+    const selected = rows.find((row) => row.ply === chess.review.selectedPly) || rows[rows.length - 1];
+    const moveButtons = rows.map((row) => h('button', {
+      class: 'ch-review-move' + (selected && row.ply === selected.ply ? ' selected' : ''),
+      onclick: () => selectChessReviewMove(row.ply),
+    },
+      h('span', { class: 'ch-review-num' }, `${Math.ceil(row.ply / 2)}${row.color === 'w' ? '.' : '...'}`),
+      h('span', { class: 'ch-review-san' }, row.san),
+      h('span', { class: 'ch-review-label ' + row.label.toLowerCase() }, row.label),
+      h('span', { class: 'ch-review-acc' }, `${row.accuracy}%`)
+    ));
+
+    const summary = chess.review.busy
+      ? h('div', { class: 'ch-review-loading' }, h('span', { class: 'ch-review-spinner' }), `Analyzing ${rows.length}/${chess.moves.length} moves…`)
+      : h('div', { class: 'ch-review-coach' },
+        h('div', { class: 'ch-review-coach-title' }, selected ? `Coach · Move ${selected.ply}` : 'Coach'),
+        h('div', { class: 'ch-review-coach-text' }, selected ? selected.tip : 'Play a few moves to get a review.'),
+        selected && !selected.bestSame ? h('div', { class: 'ch-review-better' }, `Better move: ${selected.bestSan}`) : null
+      );
+
+    overlay.replaceChildren(
+      h('div', { class: 'ch-review-card' },
+        h('div', { class: 'ch-review-head' },
+          h('div', {},
+            h('div', { class: 'ch-review-title' }, 'Game Review'),
+            h('div', { class: 'ch-review-subtitle' }, chess.review.busy ? 'Your local chess coach is thinking…' : 'Move-by-move accuracy and coaching')
+          ),
+          h('button', { class: 'ch-res-x', onclick: closeChessReview }, '✕')
+        ),
+        h('div', { class: 'ch-review-accuracy' },
+          h('div', { class: 'ch-review-player white' }, h('span', {}, 'White'), h('strong', {}, `${chess.review.accuracy.w || 0}%`)),
+          h('div', { class: 'ch-review-player black' }, h('span', {}, 'Black'), h('strong', {}, `${chess.review.accuracy.b || 0}%`))
+        ),
+        summary,
+        h('div', { class: 'ch-review-list' }, moveButtons.length ? moveButtons : h('div', { class: 'ch-empty-note' }, 'The review will appear here after analysis starts.'))
+      )
+    );
+  }
+
   function renderChessAll() {
     const u = chess.ui;
     if (!u) return;
@@ -4565,16 +4753,6 @@
         resetChessGame({ mode: 'bot' });
       });
 
-      const tcSel = h('select', { style: 'padding:5px 6px; font-size:12px;' },
-        Object.entries(CHESS_TIME_CONTROLS).map(([k, v]) => h('option', { value: k }, v.label))
-      );
-      tcSel.value = S.chess.timeControl || '3+2';
-      tcSel.addEventListener('change', () => {
-        S.chess.timeControl = tcSel.value;
-        save();
-        resetChessGame({ mode: 'bot' });
-      });
-
       const colSel = h('select', { style: 'padding:5px 6px; font-size:12px;' },
         [['random', '🎲'], ['w', '♔ W'], ['b', '♚ B']].map(([k, v]) => h('option', { value: k }, v))
       );
@@ -4588,7 +4766,7 @@
       u.setupBox.replaceChildren(
         h('div', { class: 'ch-inline-row' }, botSel, colSel),
         h('div', { class: 'ch-inline-row' },
-          tcSel,
+          h('span', { class: 'ch-bot-clock-note' }, '⏱ Bot games are untimed'),
           h('button', { class: 'btn active ch-mini-btn', style: 'flex:1;', onclick: () => resetChessGame({ mode: 'bot' }) }, chess.botThinking ? 'Thinking…' : 'New Bot Game')
         )
       );
@@ -4710,6 +4888,7 @@
       }, chess.moves.length < 2 && chess.mode === 'online' ? '✖ Abort' : '🏳 Resign'));
     } else {
       actBtns.push(
+        h('button', { class: 'btn active ch-mini-btn', onclick: openChessReview }, '📊 Review'),
         h('button', { class: 'btn active ch-mini-btn', onclick: () => triggerChessRematch() }, chess.mode === 'online' && chess.online.rematchOfferedBy === 'opp' ? 'Accept Rematch' : '↻ Rematch'),
         h('button', { class: 'btn ch-mini-btn', onclick: () => resetChessGame({ mode: chess.mode }) }, 'New Game')
       );
@@ -4723,6 +4902,12 @@
     themeSel.value = S.chess.boardTheme || 'green';
     themeSel.addEventListener('change', () => { S.chess.boardTheme = themeSel.value; save(); renderChessBoard(); });
 
+    const animSel = h('select', { class: 'ch-animation-select', title: 'Piece animation style' },
+      [['arcade', 'Arcade motion'], ['classic', 'Classic motion'], ['minimal', 'Minimal motion']].map(([k, label]) => h('option', { value: k }, label))
+    );
+    animSel.value = S.chess.animationStyle || 'arcade';
+    animSel.addEventListener('change', () => { S.chess.animationStyle = animSel.value; save(); renderChessBoard(); });
+
     const togglePill = (key, label) => h('button', {
       class: 'btn ch-mini-btn' + (S.chess[key] ? ' active' : ''),
       onclick: () => { S.chess[key] = !S.chess[key]; save(); renderChessAll(); },
@@ -4730,6 +4915,7 @@
 
     u.prefsBar.replaceChildren(
       themeSel,
+      animSel,
       togglePill('premoves', 'Premove'),
       togglePill('autoQueen', 'Auto-Q'),
       togglePill('sound', '🔊'),
@@ -4748,10 +4934,11 @@
     );
 
     renderChessBoard();
+    renderChessReviewOverlay();
   }
 
   function tickChessClocks() {
-    if (!chess.ui || chess.result) return;
+    if (!chess.ui || chess.result || !chessClockEnabled()) return;
     const tcObj = CHESS_TIME_CONTROLS[chess.timeControl] || CHESS_TIME_CONTROLS['3+2'];
     if (!tcObj.baseMs || chess.moves.length < 1) {
       chess.clocks.lastTick = performance.now();
@@ -5625,7 +5812,7 @@ select:focus { border-color: #67a646; }
 
 .win.chess-mode { width: min(1040px, 96vw); height: min(690px, 94vh); }
 .win.chess-mode .content { overflow-y: auto; padding-top: 10px; }
-.ch-arena { display: grid; grid-template-columns: auto minmax(280px, 1fr); gap: 14px; align-items: start; }
+.ch-arena { position: relative; display: grid; grid-template-columns: auto minmax(280px, 1fr); gap: 14px; align-items: start; }
 @media (max-width: 820px) { .ch-arena { grid-template-columns: 1fr; } }
 
 .ch-left { display: flex; flex-direction: column; gap: 6px; align-items: center; }
@@ -5687,11 +5874,14 @@ select:focus { border-color: #67a646; }
 .ch-res-x:hover { color: #fff; }
 .ch-res-title { font-size: 20px; font-weight: 800; color: #fff; }
 .ch-res-reason { font-size: 12px; color: rgba(255,255,255,0.65); margin: 4px 0 14px; }
-.ch-res-btns { display: flex; gap: 8px; justify-content: center; }
+.ch-res-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ch-res-btns .btn { flex: 1 1 96px; min-width: 0; }
 
 .ch-premove-strip { width: min(456px, 50vh, 84vw); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border-radius: 5px; background: rgba(244, 67, 54, 0.22); border: 1px solid rgba(244, 67, 54, 0.45); font-size: 11px; color: #ffd6d2; }
 
 .ch-right { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ch-bot-clock-note { flex: 1; min-width: 135px; font-size: 11px; color: rgba(255,255,255,0.58); }
+.ch-animation-select { min-width: 112px; padding: 3px 6px; font-size: 11px; }
 .ch-mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .ch-mode-btn { padding: 6px 8px !important; font-size: 12px !important; }
 .ch-setup-box, .ch-online-box, .ch-chat-box { display: flex; flex-direction: column; gap: 7px; padding: 9px 10px; border-radius: 6px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); }
@@ -5731,6 +5921,61 @@ select:focus { border-color: #67a646; }
 .ch-nav-bar, .ch-action-bar, .ch-prefs-bar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .ch-nav-btn { flex: 1; padding: 5px 6px !important; font-size: 12px !important; }
 .ch-nav-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* Chess.com-inspired arcade landing effects. The style selector changes only presentation. */
+@keyframes ch-arcade-land {
+  0% { opacity: 0.2; transform: translateY(-9px) scale(0.72) rotate(-5deg); }
+  55% { opacity: 1; transform: translateY(2px) scale(1.08) rotate(2deg); }
+  78% { transform: translateY(-1px) scale(0.98) rotate(0deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); }
+}
+@keyframes ch-classic-land {
+  0% { opacity: 0; transform: translateY(-5px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes ch-capture-flash {
+  0% { opacity: 0.75; transform: scale(0.35); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+.ch-board.ch-anim-arcade .ch-sq.last-to .ch-piece { animation: ch-arcade-land 280ms cubic-bezier(.2,1.55,.45,1) both; }
+.ch-board.ch-anim-classic .ch-sq.last-to .ch-piece { animation: ch-classic-land 180ms ease-out both; }
+.ch-board.ch-anim-minimal .ch-sq.last-to .ch-piece { animation: none; }
+.ch-sq.last-to.capture::after { content: ''; position: absolute; z-index: 1; width: 52%; height: 52%; border: 3px solid rgba(255,255,255,0.75); border-radius: 50%; pointer-events: none; animation: ch-capture-flash 260ms ease-out both; }
+
+/* Post-game local coach / review panel. */
+.ch-review-overlay { position: absolute; inset: -5px; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(7,6,12,0.72); backdrop-filter: blur(5px); border-radius: 12px; }
+.ch-review-overlay[hidden] { display: none; }
+.ch-review-card { width: min(590px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: hidden; color: #fff; background: rgba(19,17,28,0.98); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 13px; box-shadow: 0 18px 55px rgba(0,0,0,0.72); }
+.ch-review-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ch-review-title { font-size: 19px; font-weight: 850; letter-spacing: 0.02em; }
+.ch-review-subtitle { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,0.5); }
+.ch-review-accuracy { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.ch-review-player { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); font-size: 11px; color: rgba(255,255,255,0.64); }
+.ch-review-player strong { font-size: 18px; color: #fff; }
+.ch-review-player.white strong { color: #f7f4e8; }
+.ch-review-player.black strong { color: #ff7ec1; }
+.ch-review-coach, .ch-review-loading { min-height: 48px; padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 13%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+.ch-review-coach-title { font-size: 11px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+.ch-review-coach-text, .ch-review-better { margin-top: 4px; font-size: 12px; line-height: 1.35; color: rgba(255,255,255,0.78); }
+.ch-review-better { color: #ffd166; font-weight: 700; }
+.ch-review-loading { display: flex; align-items: center; gap: 8px; color: rgba(255,255,255,0.68); font-size: 12px; }
+.ch-review-spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.22); border-top-color: var(--accent); border-radius: 50%; animation: ch-review-spin 0.8s linear infinite; }
+@keyframes ch-review-spin { to { transform: rotate(360deg); } }
+.ch-review-list { min-height: 0; max-height: 245px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding-right: 3px; }
+.ch-review-list::-webkit-scrollbar { width: 6px; }
+.ch-review-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+.ch-review-move { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 42px minmax(54px, 1fr) auto 48px; align-items: center; gap: 7px; width: 100%; padding: 6px 8px; border-radius: 6px; cursor: pointer; background: rgba(255,255,255,0.045); color: rgba(255,255,255,0.78); font-size: 11px; }
+.ch-review-move:hover, .ch-review-move.selected { background: color-mix(in srgb, var(--accent) 24%, transparent); color: #fff; }
+.ch-review-num { color: rgba(255,255,255,0.4); font-variant-numeric: tabular-nums; }
+.ch-review-san { font-weight: 800; }
+.ch-review-label { justify-self: start; padding: 2px 6px; border-radius: 999px; font-size: 9px; font-weight: 800; }
+.ch-review-label.brilliant { color: #1d2723; background: #54e39a; }
+.ch-review-label.best, .ch-review-label.excellent { color: #183229; background: #96e072; }
+.ch-review-label.good { color: #eff7d2; background: #628f49; }
+.ch-review-label.inaccuracy { color: #2f2510; background: #ffd166; }
+.ch-review-label.mistake { color: #351f0c; background: #f59e0b; }
+.ch-review-label.blunder { color: #fff; background: #ef476f; }
+.ch-review-acc { justify-self: end; color: rgba(255,255,255,0.56); font-variant-numeric: tabular-nums; }
 
 .ch-invite { position: fixed; top: 18px; right: 18px; z-index: 25; width: 270px; padding: 12px 14px; border-radius: 8px; background: #262522; border: 2px solid var(--accent); box-shadow: 0 14px 36px rgba(0,0,0,0.75); color: #fff; pointer-events: auto; animation: panel-in 0.22s ease; }
 .ch-inv-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 5px; }
