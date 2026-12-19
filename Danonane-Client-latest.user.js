@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.2.4
+// @version      2.2.5
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.2.4';
+  const VERSION = '2.2.5';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -2407,147 +2407,209 @@
     ice: { name: 'Icy Blue', light: '#dee3e6', dark: '#8ca2ad', coordLight: '#8ca2ad', coordDark: '#dee3e6' },
     neon: { name: 'Danonane', light: '#2d2b3a', dark: 'color-mix(in srgb, var(--accent) 52%, #181622)', coordLight: '#b7b3cc', coordDark: '#eceaf8' },
   };
-  // Common opening prefixes. The longest matching prefix wins, so the name
-  // becomes more specific as the game develops without needing a server.
+  // ECO-tagged opening lines compiled into a transposition-safe position map & weighted book.
   const CHESS_OPENINGS = [
-    ['e4', "King's Pawn Game"],
-    ['d4', "Queen's Pawn Game"],
-    ['c4', 'English Opening'],
-    ['Nf3', 'Réti Opening'],
-    ['b3', 'Larsen Attack'],
-    ['b4', 'Sokolsky Opening'],
-    ['g3', 'Zukertort Opening'],
-    ['e4 e5 Nf3 Nc6 Bb5', 'Ruy Lopez (Spanish)'],
-    ['e4 e5 Nf3 Nc6 Bc4', 'Italian Game'],
-    ['e4 e5 Nf3 Nc6 d4', 'Scotch Game'],
-    ['e4 e5 Nf3 Nc6 Nc3', 'Four Knights Game'],
-    ['e4 e5 Nc3', 'Vienna Game'],
-    ['e4 e5 f4', "King's Gambit"],
-    ['e4 e5 d4', 'Center Game'],
-    ['e4 e5 Nf3 Nf6', "Petrov's Defense"],
-    ['e4 e5 Nf3 d6', "Philidor Defense"],
-    ['e4 e6', 'French Defense'],
-    ['e4 c6', 'Caro-Kann Defense'],
-    ['e4 c5', 'Sicilian Defense'],
-    ['e4 d5', 'Scandinavian Defense'],
-    ['e4 Nf6', 'Alekhine Defense'],
-    ['e4 d6', 'Pirc Defense'],
-    ['e4 g6', 'Modern Defense'],
-    ['e4 a6', 'Nimzowitsch Defense'],
-    ['d4 d5 c4', "Queen's Gambit"],
-    ['d4 d5 c4 e6', "Queen's Gambit Declined"],
-    ['d4 d5 c4 c6', 'Slav Defense'],
-    ['d4 d5 c4 e6 Nc3 Nf6', 'Semi-Tarrasch Defense'],
-    ['d4 Nf6 c4 g6 Nc3 d5', 'Grünfeld Defense'],
-    ['d4 Nf6 c4 g6', "King's Indian Defense"],
-    ['d4 Nf6 c4 e6 Nc3 Bb4', 'Nimzo-Indian Defense'],
-    ['d4 Nf6 c4 e6 Nf3 b6', "Queen's Indian Defense"],
-    ['d4 Nf6 c4 e6 Nf3 Bb4', 'Bogo-Indian Defense'],
-    ['d4 Nf6 c4 c5 d5', 'Benoni Defense'],
-    ['d4 f5', 'Dutch Defense'],
-    ['d4 d5 Nf3 Nf6 Bf4', 'London System'],
-    ['d4 Nf6 Bg5', 'Trompowsky Attack'],
-    ['d4 Nf6 c4 e5', 'Budapest Gambit'],
-    ['d4 d5 Nc3', 'Veresov Attack'],
-    ['c4 e5 Nc3 Nf6', 'English Opening: Four Knights'],
-    ['c4 c5', 'English Opening: Symmetrical'],
-    ['c4 e5', 'English Opening: Reversed Sicilian'],
-    ['Nf3 d5 g3', "King's Indian Attack"],
-    ['Nf3 Nf6 g3', 'Réti Opening'],
-    ['Nf3 d5', 'Réti Opening'],
-    ['b3', 'Larsen Attack'],
-    ['b4', 'Sokolsky Opening'],
-    ['f3', 'Barnes Opening'],
-    ['g3', 'Zukertort Opening'],
-    ['a3', 'Anderssen Opening'],
-    ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O', 'Ruy Lopez: Morphy Defense'],
-    ['e4 e5 Nf3 Nc6 Bc4 Nf6', 'Italian Game: Two Knights Defense'],
-    ['e4 c5 Nf3 d6 d4', 'Sicilian Defense: Open'],
-    ['e4 c5 Nf3 Nc6 d4', 'Sicilian Defense: Accelerated'],
-    ['e4 c5 Nf3 e6 d4', 'Sicilian Defense: Taimanov'],
-    ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3', 'Sicilian Defense: Najdorf'],
-  ].map(([moves, name]) => ({ moves: moves.split(' '), name }));
+    ['A00','Anderssen Opening','a3'], ['A00','Sokolsky (Polish) Opening','b4'], ['A00','Sokolsky: Outflank','b4 c6'],
+    ['A00','Barnes Opening','f3'], ['A00','Grob Attack','g4'], ['A00','Van Geet Opening','Nc3'],
+    ['A00',"King's Fianchetto",'g3'], ['A01','Nimzo-Larsen Attack','b3'], ['A01','Nimzo-Larsen: Modern','b3 e5'],
+    ['A01','Nimzo-Larsen: Classical','b3 d5'], ['A02',"Bird's Opening",'f4'], ['A03',"Bird's: Dutch Variation",'f4 d5'],
+    ['A04','Réti Opening','Nf3'], ['A05','Réti: Zukertort','Nf3 Nf6'], ['A06','Réti: Main Line','Nf3 d5'],
+    ['A07',"King's Indian Attack",'Nf3 d5 g3'], ['A09','Réti Gambit','Nf3 d5 c4'], ['A10','English Opening','c4'],
+    ['A13','English: Agincourt','c4 e6'], ['A15','English: Anglo-Indian','c4 Nf6'], ['A20','English: Reversed Sicilian','c4 e5'],
+    ['A22','English: Two Knights','c4 e5 Nc3 Nf6'], ['A28','English: Four Knights','c4 e5 Nc3 Nf6 Nf3 Nc6'],
+    ['A30','English: Symmetrical','c4 c5'], ['A40',"Queen's Pawn Game",'d4'], ['A41','Wade / Old Indian','d4 d6'],
+    ['A43','Old Benoni Defense','d4 c5'], ['A45','Indian Defense','d4 Nf6'], ['A45','Trompowsky Attack','d4 Nf6 Bg5'],
+    ['A46','Torre Attack','d4 Nf6 Nf3 e6 Bg5'], ['A48','London System (Indian)','d4 Nf6 Nf3 g6 Bf4'],
+    ['A50','Indian Game','d4 Nf6 c4'], ['A51','Budapest Gambit','d4 Nf6 c4 e5'],
+    ['A52','Budapest Gambit Accepted','d4 Nf6 c4 e5 dxe5 Ng4'], ['A53','Old Indian Defense','d4 Nf6 c4 d6'],
+    ['A56','Benoni Defense','d4 Nf6 c4 c5 d5'], ['A57','Benko Gambit','d4 Nf6 c4 c5 d5 b5'],
+    ['A60','Modern Benoni Defense','d4 Nf6 c4 c5 d5 e6'], ['A80','Dutch Defense','d4 f5'],
+    ['A84','Dutch: Classical','d4 f5 c4 Nf6'], ['A87','Dutch: Leningrad','d4 f5 c4 Nf6 g3 g6 Bg2 Bg7'],
+    ['A90','Dutch: Stonewall','d4 f5 c4 Nf6 g3 e6 Bg2 d5'],
+    ['B00',"King's Pawn Game",'e4'], ['B00','St. George Defense','e4 a6'], ['B00',"Owen's Defense",'e4 b6'],
+    ['B00','Nimzowitsch Defense','e4 Nc6'], ['B01','Scandinavian Defense','e4 d5'],
+    ['B01','Scandinavian: Main Line','e4 d5 exd5 Qxd5 Nc3 Qa5'], ['B01','Scandinavian: Modern','e4 d5 exd5 Nf6'],
+    ['B02',"Alekhine's Defense",'e4 Nf6'], ['B03',"Alekhine's: Exchange",'e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 exd6'],
+    ['B03',"Alekhine's: Four Pawns",'e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4'], ['B06','Modern Defense','e4 g6'],
+    ['B07','Pirc Defense','e4 d6 d4 Nf6 Nc3'], ['B09','Pirc: Austrian Attack','e4 d6 d4 Nf6 Nc3 g6 f4'],
+    ['B10','Caro-Kann Defense','e4 c6'], ['B12','Caro-Kann: Advance','e4 c6 d4 d5 e5'],
+    ['B12','Caro-Kann: Fantasy','e4 c6 d4 d5 f3'], ['B13','Caro-Kann: Exchange','e4 c6 d4 d5 exd5 cxd5'],
+    ['B14','Caro-Kann: Panov-Botvinnik','e4 c6 d4 d5 exd5 cxd5 c4'],
+    ['B15','Caro-Kann: Main Line','e4 c6 d4 d5 Nc3 dxe4 Nxe4'],
+    ['B17','Caro-Kann: Karpov','e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nd7'],
+    ['B18','Caro-Kann: Classical','e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5'],
+    ['B20','Sicilian Defense','e4 c5'], ['B21','Sicilian: Smith-Morra Gambit','e4 c5 d4 cxd4 c3'],
+    ['B22','Sicilian: Alapin','e4 c5 c3'], ['B23','Sicilian: Closed','e4 c5 Nc3'],
+    ['B23','Sicilian: Grand Prix Attack','e4 c5 Nc3 Nc6 f4'], ['B27','Sicilian Defense (Nf3)','e4 c5 Nf3'],
+    ['B27','Sicilian: Hyperaccelerated Dragon','e4 c5 Nf3 g6'], ['B30','Sicilian: Old / Nc6','e4 c5 Nf3 Nc6'],
+    ['B30','Sicilian: Rossolimo','e4 c5 Nf3 Nc6 Bb5'], ['B32','Sicilian: Open (Nc6)','e4 c5 Nf3 Nc6 d4'],
+    ['B33','Sicilian: Sveshnikov','e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5'],
+    ['B35','Sicilian: Accelerated Dragon','e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6'],
+    ['B40','Sicilian: French Variation','e4 c5 Nf3 e6'], ['B40','Sicilian: Open (e6)','e4 c5 Nf3 e6 d4'],
+    ['B41','Sicilian: Kan','e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6'],
+    ['B46','Sicilian: Taimanov','e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6'],
+    ['B50','Sicilian: Modern / d6','e4 c5 Nf3 d6'], ['B50','Sicilian: Open (d6)','e4 c5 Nf3 d6 d4'],
+    ['B51','Sicilian: Moscow','e4 c5 Nf3 d6 Bb5+'],
+    ['B56','Sicilian: Classical','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6'],
+    ['B70','Sicilian: Dragon','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6'],
+    ['B80','Sicilian: Scheveningen','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 e6'],
+    ['B90','Sicilian: Najdorf','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6'],
+    ['C00','French Defense','e4 e6'], ['C01','French: Exchange','e4 e6 d4 d5 exd5 exd5'],
+    ['C02','French: Advance','e4 e6 d4 d5 e5'], ['C03','French: Tarrasch','e4 e6 d4 d5 Nd2'],
+    ['C11','French: Classical','e4 e6 d4 d5 Nc3 Nf6'], ['C15','French: Winawer','e4 e6 d4 d5 Nc3 Bb4'],
+    ['C20',"King's Pawn: Open Game",'e4 e5'], ['C20','Bongcloud Attack','e4 e5 Ke2'],
+    ['C21','Center Game','e4 e5 d4 exd4'], ['C21','Danish Gambit','e4 e5 d4 exd4 c3'],
+    ['C23',"Bishop's Opening",'e4 e5 Bc4'], ['C25','Vienna Game','e4 e5 Nc3'],
+    ['C29','Vienna Gambit','e4 e5 Nc3 Nf6 f4'], ['C30',"King's Gambit",'e4 e5 f4'],
+    ['C30',"King's Gambit Declined",'e4 e5 f4 Bc5'], ['C33',"King's Gambit Accepted",'e4 e5 f4 exf4'],
+    ['C40',"King's Knight Opening",'e4 e5 Nf3'], ['C41','Philidor Defense','e4 e5 Nf3 d6'],
+    ['C42',"Petrov's Defense",'e4 e5 Nf3 Nf6'], ['C42',"Petrov's: Stafford Gambit",'e4 e5 Nf3 Nf6 Nxe5 Nc6'],
+    ['C44',"King's Knight Opening (Nc6)",'e4 e5 Nf3 Nc6'], ['C44','Scotch Gambit','e4 e5 Nf3 Nc6 d4 exd4 Bc4'],
+    ['C45','Scotch Game','e4 e5 Nf3 Nc6 d4'], ['C46','Three Knights Game','e4 e5 Nf3 Nc6 Nc3'],
+    ['C47','Four Knights Game','e4 e5 Nf3 Nc6 Nc3 Nf6'], ['C47','Four Knights: Scotch','e4 e5 Nf3 Nc6 Nc3 Nf6 d4'],
+    ['C48','Four Knights: Spanish','e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5'], ['C50','Italian Game','e4 e5 Nf3 Nc6 Bc4'],
+    ['C50','Italian: Giuoco Pianissimo','e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6'],
+    ['C51','Italian: Evans Gambit','e4 e5 Nf3 Nc6 Bc4 Bc5 b4'],
+    ['C53','Italian: Giuoco Piano','e4 e5 Nf3 Nc6 Bc4 Bc5 c3'],
+    ['C55','Italian: Two Knights','e4 e5 Nf3 Nc6 Bc4 Nf6'],
+    ['C57','Italian: Fried Liver Attack','e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7'],
+    ['C60','Ruy Lopez (Spanish)','e4 e5 Nf3 Nc6 Bb5'], ['C63','Ruy Lopez: Schliemann','e4 e5 Nf3 Nc6 Bb5 f5'],
+    ['C64','Ruy Lopez: Classical','e4 e5 Nf3 Nc6 Bb5 Bc5'], ['C65','Ruy Lopez: Berlin','e4 e5 Nf3 Nc6 Bb5 Nf6'],
+    ['C68','Ruy Lopez: Exchange','e4 e5 Nf3 Nc6 Bb5 a6 Bxc6'], ['C70','Ruy Lopez: Morphy','e4 e5 Nf3 Nc6 Bb5 a6'],
+    ['C78','Ruy Lopez: Morphy (O-O)','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O'],
+    ['C84','Ruy Lopez: Closed','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7'],
+    ['C89','Ruy Lopez: Marshall Attack','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O c3 d5'],
+    ['D00',"Queen's Pawn: Double Pawn",'d4 d5'], ['D01','Richter-Veresov Attack','d4 d5 Nc3 Nf6 Bg5'],
+    ['D02',"Queen's Pawn: Zukertort",'d4 d5 Nf3'], ['D02',"Queen's Pawn: Nf3/Nf6",'d4 d5 Nf3 Nf6'],
+    ['D02','London System','d4 d5 Nf3 Nf6 Bf4'], ['D05','Colle System','d4 d5 Nf3 Nf6 e3'],
+    ['D06',"Queen's Gambit",'d4 d5 c4'], ['D07','Chigorin Defense','d4 d5 c4 Nc6'],
+    ['D08','Albin Countergambit','d4 d5 c4 e5'], ['D10','Slav Defense','d4 d5 c4 c6'],
+    ['D13','Slav: Exchange','d4 d5 c4 c6 cxd5 cxd5'], ['D15','Slav: Main Line','d4 d5 c4 c6 Nf3 Nf6 Nc3'],
+    ['D20',"Queen's Gambit Accepted",'d4 d5 c4 dxc4'], ['D30',"Queen's Gambit Declined",'d4 d5 c4 e6'],
+    ['D31',"QGD: Queen's Knight",'d4 d5 c4 e6 Nc3'], ['D31','QGD: Semi-Slav Setup','d4 d5 c4 e6 Nc3 c6'],
+    ['D35','QGD: Exchange','d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5'], ['D37','QGD: Three Knights','d4 d5 c4 e6 Nc3 Nf6'],
+    ['D37','QGD: Main Line (Nf3)','d4 d5 c4 e6 Nc3 Nf6 Nf3'],
+    ['D38','QGD: Ragozin','d4 d5 c4 e6 Nc3 Nf6 Nf3 Bb4'],
+    ['D41','QGD: Semi-Tarrasch','d4 d5 c4 e6 Nc3 Nf6 Nf3 c5'],
+    ['D43','Semi-Slav Defense','d4 d5 c4 c6 Nf3 Nf6 Nc3 e6'],
+    ['D53','QGD: Orthodox Defense','d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7'],
+    ['D70','Grünfeld Defense','d4 Nf6 c4 g6 Nc3 d5'], ['D80','Grünfeld: Three Knights','d4 Nf6 c4 g6 Nc3'],
+    ['D85','Grünfeld: Exchange','d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3'],
+    ['E00','East Indian','d4 Nf6 c4 e6'], ['E00','Catalan Opening','d4 Nf6 c4 e6 g3'],
+    ['E04','Catalan: Open','d4 Nf6 c4 e6 g3 d5 Bg2 dxc4'], ['E10','Indian: Nf3 Setup','d4 Nf6 c4 e6 Nf3'],
+    ['E11','Bogo-Indian Defense','d4 Nf6 c4 e6 Nf3 Bb4+'], ['E12',"Queen's Indian Defense",'d4 Nf6 c4 e6 Nf3 b6'],
+    ['E20','Indian: Nc3 Setup','d4 Nf6 c4 e6 Nc3'], ['E20','Nimzo-Indian Defense','d4 Nf6 c4 e6 Nc3 Bb4'],
+    ['E32','Nimzo-Indian: Classical','d4 Nf6 c4 e6 Nc3 Bb4 Qc2'],
+    ['E41','Nimzo-Indian: Rubinstein','d4 Nf6 c4 e6 Nc3 Bb4 e3'],
+    ['E60',"King's Indian Defense",'d4 Nf6 c4 g6'], ['E70',"King's Indian: Main Line",'d4 Nf6 c4 g6 Nc3 Bg7 e4 d6'],
+    ['E76',"King's Indian: Four Pawns",'d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f4'],
+    ['E80',"King's Indian: Sämisch",'d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3'],
+    ['E91',"King's Indian: Classical",'d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2'],
+  ].map(([eco, name, line]) => ({ eco, name, moves: line.split(' ') }));
+
+  const CHESS_BOOK_SKIP_STRONG = new Set([
+    'Bongcloud Attack', 'Barnes Opening', 'Grob Attack', 'Anderssen Opening',
+    "Petrov's: Stafford Gambit", 'Italian: Fried Liver Attack',
+  ]);
+
   const CHESS_BOTS = {
-    martin: { name: 'Martin', elo: 250, depth: 1, quiesce: false, blunderPct: 0.72, topPool: 6, delayMinMs: 900, delayMaxMs: 1600, desc: 'Very casual' },
-    beginner: { name: 'Ella', elo: 600, depth: 1, quiesce: false, blunderPct: 0.34, topPool: 3, noise: 60, delayMinMs: 1000, delayMaxMs: 1800, desc: 'Beginner' },
-    casual: { name: 'Leo', elo: 950, depth: 2, quiesce: false, blunderPct: 0.12, topPool: 2, noise: 35, delayMinMs: 1100, delayMaxMs: 2000, desc: 'Casual' },
-    intermediate: { name: 'Sven', elo: 1250, depth: 2, quiesce: true, noise: 15, delayMinMs: 1300, delayMaxMs: 2300, desc: 'Intermediate' },
-    club: { name: 'Nelson', elo: 1550, depth: 3, quiesce: true, timeMs: 500, delayMinMs: 1500, delayMaxMs: 2700, desc: 'Club player' },
-    master: { name: 'MasterBot', elo: 1900, depth: 4, quiesce: true, iterative: true, timeMs: 750, delayMinMs: 1700, delayMaxMs: 3100, desc: 'Tactical' },
+    martin:       { name:'Martin',    icon:'🤪', elo:250,  style:'Chaos',       desc:'Randomly pushes pieces',       depth:1,  timeMs:60,  bookDepth:0,  noise:140, blunderPct:0.72, topPool:8, contempt:0,   delayMinMs:700,  delayMaxMs:1200, repertoire:[] },
+    caleb:        { name:'Caleb',     icon:'🐣', elo:450,  style:'Novice',      desc:'Sees captures, misses defense', depth:1,  timeMs:70,  bookDepth:0,  noise:95,  blunderPct:0.50, topPool:5, contempt:0,   delayMinMs:750,  delayMaxMs:1300, repertoire:[] },
+    beginner:     { name:'Ella',      icon:'🙂', elo:650,  style:'Beginner',    desc:'Basic captures & development',  depth:2,  timeMs:80,  bookDepth:2,  noise:75,  blunderPct:0.36, topPool:4, contempt:0,   delayMinMs:800,  delayMaxMs:1400, repertoire:['Italian',"Queen's Gambit"] },
+    bram:         { name:'Bram',      icon:'🔥', elo:850,  style:'Gambiteer',   desc:'Reckless gambits & attacks',    depth:2,  timeMs:100, bookDepth:4,  noise:55,  blunderPct:0.25, topPool:3, contempt:35,  delayMinMs:850,  delayMaxMs:1500, repertoire:['Danish',"King's Gambit",'Evans','Stafford','Smith-Morra'] },
+    casual:       { name:'Leo',       icon:'😎', elo:1050, style:'Casual',      desc:'Solid basics, rare blunders',   depth:3,  timeMs:120, bookDepth:4,  noise:42,  blunderPct:0.14, topPool:3, contempt:0,   delayMinMs:900,  delayMaxMs:1550, repertoire:['Italian','Scotch','QGD','Sicilian'] },
+    nora:         { name:'Nora',      icon:'🛡️', elo:1200, style:'Solid',       desc:'Safe king & London/Caro-Kann',  depth:3,  timeMs:150, bookDepth:6,  noise:30,  blunderPct:0.08, topPool:2, contempt:-10, delayMinMs:950,  delayMaxMs:1650, repertoire:['London','Caro-Kann','Slav','QGD'] },
+    intermediate: { name:'Sven',      icon:'🎯', elo:1350, style:'Balanced',    desc:'Sound tactics & middlegame',    depth:4,  timeMs:180, bookDepth:6,  noise:22,  blunderPct:0.04, topPool:2, contempt:5,   delayMinMs:1000, delayMaxMs:1750, repertoire:['Ruy Lopez','Italian','Sicilian',"Queen's Gambit"] },
+    mila:         { name:'Mila',      icon:'⚡', elo:1500, style:'Attacker',    desc:'Sharp Sicilians & KID storms',  depth:4,  timeMs:220, bookDepth:8,  noise:16,  blunderPct:0.02, topPool:2, contempt:30,  delayMinMs:1050, delayMaxMs:1850, repertoire:['Sicilian',"King's Indian",'Evans','Vienna'] },
+    club:         { name:'Nelson',    icon:'🎩', elo:1650, style:'Club',        desc:'Sharp tactics, active pieces',  depth:5,  timeMs:260, bookDepth:8,  noise:12,  blunderPct:0,    topPool:1, contempt:15,  delayMinMs:1100, delayMaxMs:1950, repertoire:['Ruy Lopez','Sicilian','Nimzo-Indian','QGD'] },
+    viktor:       { name:'Viktor',    icon:'🏛️', elo:1800, style:'Positional',  desc:'Endgames, files & bishop pair', depth:5,  timeMs:320, bookDepth:10, noise:8,   blunderPct:0,    topPool:1, contempt:-5,  delayMinMs:1150, delayMaxMs:2050, repertoire:['Catalan','English','Réti','QGD','Caro-Kann','Berlin'] },
+    anya:         { name:'Anya',      icon:'🗡️', elo:1950, style:'Tactician',   desc:'Punishes every loose piece',    depth:6,  timeMs:380, bookDepth:10, noise:4,   blunderPct:0,    topPool:1, contempt:15,  delayMinMs:1200, delayMaxMs:2150, repertoire:['Najdorf','Ruy Lopez','Grünfeld','Nimzo-Indian'] },
+    master:       { name:'MasterBot', icon:'👑', elo:2100, style:'Master',      desc:'Full search + deep theory',     depth:7,  timeMs:480, bookDepth:12, noise:0,   blunderPct:0,    topPool:1, contempt:10,  delayMinMs:1250, delayMaxMs:2250, repertoire:[] },
+    kaspar:       { name:'Kaspar',    icon:'🐉', elo:2250, style:'Grandmaster', desc:'Aggressive GM repertoire',      depth:8,  timeMs:620, bookDepth:14, noise:0,   blunderPct:0,    topPool:1, contempt:28,  delayMinMs:1350, delayMaxMs:2400, repertoire:['Najdorf',"King's Indian",'Grünfeld','Scotch','Ruy Lopez'] },
+    stockmini:    { name:'StockMini', icon:'🧠', elo:2400, style:'Engine',      desc:'Maximum Danonane strength',     depth:10, timeMs:800, bookDepth:16, noise:0,   blunderPct:0,    topPool:1, contempt:0,   delayMinMs:1400, delayMaxMs:2500, repertoire:[] },
   };
+
+  // PeSTO-tuned tapered middlegame & endgame values/PSTs (White perspective, a8=0..h1=63)
+  const CHESS_MG_VAL = { p: 82, n: 337, b: 365, r: 477, q: 1025, k: 0 };
+  const CHESS_EG_VAL = { p: 94, n: 281, b: 297, r: 512, q: 936, k: 0 };
+  const CHESS_PHASE_W = { p: 0, n: 1, b: 1, r: 2, q: 4, k: 0 };
   const CHESS_PST_MG = {
-    p: [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5, 0,0,0,22,22,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-22,-22,10,10,5, 0,0,0,0,0,0,0,0],
-    n: [-50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40, -30,0,10,15,15,10,0,-30, -30,5,15,20,20,15,5,-30, -30,0,15,20,20,15,0,-30, -30,5,10,15,15,10,5,-30, -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50],
-    b: [-20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10, -10,0,10,10,10,10,0,-10, -10,10,10,10,10,10,10,-10, -10,5,0,0,0,0,5,-10, -20,-10,-10,-10,-10,-10,-10,-20],
-    r: [0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0],
-    q: [-20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5, 0,0,5,5,5,5,0,-5, -10,5,5,5,5,5,0,-10, -10,0,5,0,0,0,0,-10, -20,-10,-10,-5,-5,-10,-10,-20],
-    k: [-30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -20,-30,-30,-40,-40,-30,-30,-20, -10,-20,-20,-20,-20,-20,-20,-10, 20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20],
+    p:[0,0,0,0,0,0,0,0,98,134,61,95,68,126,34,-11,-6,7,26,31,65,56,25,-20,-14,13,6,21,23,12,17,-23,-27,-2,-5,12,17,6,10,-25,-26,-4,-4,-10,3,3,33,-12,-35,-1,-20,-23,-15,24,38,-22,0,0,0,0,0,0,0,0],
+    n:[-167,-89,-34,-49,61,-97,-15,-107,-73,-41,72,36,23,62,7,-17,-47,60,37,65,84,129,73,44,-9,17,19,53,37,69,18,22,-13,4,16,13,28,19,21,-8,-23,-9,12,10,19,17,25,-16,-29,-53,-12,-3,-1,18,-14,-19,-105,-21,-58,-33,-17,-28,-19,-23],
+    b:[-29,4,-82,-37,-25,-42,7,-8,-26,16,-18,-13,30,59,18,-47,-16,37,43,40,35,50,37,-2,-4,5,19,50,37,37,7,-2,-6,13,13,26,34,12,10,4,0,15,15,15,14,27,18,10,4,15,16,0,7,21,33,1,-33,-3,-14,-21,-13,-12,-39,-21],
+    r:[32,42,32,51,63,9,31,43,27,32,58,62,80,67,26,44,-5,19,26,36,17,45,61,16,-24,-11,7,26,24,35,-8,-20,-36,-26,-12,-1,9,-7,6,-23,-45,-25,-16,-17,3,0,-5,-33,-44,-16,-20,-9,-1,11,-6,-71,-19,-13,1,17,16,7,-37,-26],
+    q:[-28,0,29,12,59,44,43,45,-24,-39,-5,1,-16,57,28,54,-13,-17,7,8,29,56,47,57,-27,-27,-16,-16,-1,17,-2,1,-9,-26,-9,-10,-2,-4,3,-3,-14,2,-11,-2,-5,2,14,5,-35,-8,11,2,8,15,-3,1,-1,-18,-9,10,-15,-25,-31,-50],
+    k:[-65,23,16,-15,-56,-34,2,13,29,-1,-20,-7,-8,-4,-38,-29,-9,24,2,-16,-20,6,22,-22,-17,-20,-12,-27,-30,-25,-14,-36,-49,-1,-27,-39,-46,-44,-33,-51,-14,-14,-22,-46,-44,-30,-15,-27,1,7,-8,-64,-43,-16,9,8,-15,36,12,-54,8,-28,24,14],
   };
-  const CHESS_PST_K_EG = [-50,-40,-30,-20,-20,-30,-40,-50, -30,-20,-10,0,0,-10,-20,-30, -30,-10,20,30,30,20,-10,-30, -30,-10,30,40,40,30,-10,-30, -30,-10,30,40,40,30,-10,-30, -30,-10,20,30,30,20,-10,-30, -30,-30,0,0,0,0,-30,-30, -50,-30,-30,-30,-30,-30,-30,-50];
+  const CHESS_PST_EG = {
+    p:[0,0,0,0,0,0,0,0,178,173,158,134,147,132,165,187,94,100,85,67,56,53,82,84,32,24,13,5,-2,4,17,17,13,9,-3,-7,-7,-8,3,-1,4,7,-6,1,0,-5,-1,-8,13,8,8,10,13,0,2,-7,0,0,0,0,0,0,0,0],
+    n:[-58,-38,-13,-28,-31,-27,-63,-99,-25,-8,-25,-2,-9,-25,-24,-52,-24,-20,10,9,-1,-9,-19,-41,-17,3,22,22,22,11,8,-18,-18,-6,16,25,16,17,4,-18,-23,-3,-1,15,10,-3,-20,-22,-42,-20,-10,-5,-2,-20,-23,-44,-29,-51,-23,-15,-22,-18,-50,-64],
+    b:[-14,-21,-11,-8,-7,-9,-17,-24,-8,-4,7,-12,-3,-13,-4,-14,2,-8,0,-1,-2,6,0,4,-3,9,12,9,14,10,3,2,-6,3,13,19,7,10,-3,-9,-12,-3,8,10,13,3,-7,-15,-14,-18,-7,-1,4,-9,-15,-27,-23,-9,-23,-5,-9,-16,-5,-17],
+    r:[13,10,18,15,12,12,8,5,11,13,13,11,-3,3,8,3,7,7,7,5,4,-3,-5,-3,4,3,13,1,2,1,-1,2,3,5,8,4,-5,-6,-8,-11,-4,0,-5,-1,-7,-12,-8,-16,-6,-6,0,2,-9,-9,-11,-3,-9,2,3,-1,-5,-13,4,-20],
+    q:[-9,22,22,27,27,19,10,20,-17,20,32,41,58,25,30,0,-20,6,9,49,47,35,19,9,3,22,24,45,57,40,57,36,-18,28,19,47,31,34,39,23,-16,-27,15,6,9,17,10,5,-22,-23,-30,-16,-16,-23,-36,-32,-33,-28,-22,-43,-5,-32,-20,-41],
+    k:[-74,-35,-18,-18,-11,15,4,-17,-12,17,14,17,17,38,23,11,10,17,23,15,20,45,44,13,-8,22,24,27,26,33,26,3,-18,-4,21,24,27,23,9,-11,-19,-3,11,21,23,16,7,-9,-27,-11,4,13,14,4,-5,-17,-53,-34,-21,-11,-28,-14,-24,-43],
+  };
+  const CHESS_PST_K_EG = CHESS_PST_EG.k;
   const CHESS_KNIGHT_DIRS = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
   const CHESS_BISHOP_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
   const CHESS_ROOK_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const CHESS_KING_DIRS = [...CHESS_BISHOP_DIRS, ...CHESS_ROOK_DIRS];
 
+  const CHESS_PIECE_IDX = { wp:0, wn:1, wb:2, wr:3, wq:4, wk:5, bp:6, bn:7, bb:8, br:9, bq:10, bk:11 };
+  const CHESS_ZOBRIST = (() => {
+    let seed = 0x9e3779b9;
+    const next = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) >>> 0; };
+    const pHi = new Uint32Array(768), pLo = new Uint32Array(768), cHi = new Uint32Array(16), cLo = new Uint32Array(16), epHi = new Uint32Array(9), epLo = new Uint32Array(9);
+    for (let i = 0; i < 768; i++) { pHi[i] = next(); pLo[i] = next(); }
+    for (let i = 0; i < 16; i++) { cHi[i] = next(); cLo[i] = next(); }
+    for (let i = 0; i < 9; i++) { epHi[i] = next(); epLo[i] = next(); }
+    return { pHi, pLo, cHi, cLo, epHi, epLo, sHi: next(), sLo: next() };
+  })();
+  const chessCastleMask = (c) => (c.wK ? 1 : 0) | (c.wQ ? 2 : 0) | (c.bK ? 4 : 0) | (c.bQ ? 8 : 0);
+  const chessPIdx = (p) => CHESS_PIECE_IDX[p.c + p.t];
+  function chessHasEpCapture(st) {
+    if (st.ep < 0) return false;
+    const r = st.ep >> 3, c = st.ep & 7, pr = st.turn === 'w' ? r + 1 : r - 1;
+    if (pr < 0 || pr >= 8) return false;
+    for (const dc of [-1, 1]) { const nc = c + dc; if (nc >= 0 && nc < 8) { const p = st.board[pr * 8 + nc]; if (p && p.c === st.turn && p.t === 'p') return true; } }
+    return false;
+  }
+  function chessComputeHash(st) {
+    let hi = 0, lo = 0;
+    for (let sq = 0; sq < 64; sq++) { const p = st.board[sq]; if (!p) continue; const idx = chessPIdx(p) * 64 + sq; hi ^= CHESS_ZOBRIST.pHi[idx]; lo ^= CHESS_ZOBRIST.pLo[idx]; }
+    const cm = chessCastleMask(st.castling); hi ^= CHESS_ZOBRIST.cHi[cm]; lo ^= CHESS_ZOBRIST.cLo[cm];
+    if (st.ep >= 0) { const f = st.ep & 7; hi ^= CHESS_ZOBRIST.epHi[f]; lo ^= CHESS_ZOBRIST.epLo[f]; }
+    if (st.turn === 'b') { hi ^= CHESS_ZOBRIST.sHi; lo ^= CHESS_ZOBRIST.sLo; }
+    st.hashHi = hi >>> 0; st.hashLo = lo >>> 0; return [st.hashHi, st.hashLo];
+  }
+  const CHESS_TT_SIZE = 1 << 17, CHESS_TT_MASK = CHESS_TT_SIZE - 1, CHESS_TT_EXACT = 1, CHESS_TT_LOWER = 2, CHESS_TT_UPPER = 3, CHESS_MATE = 100000, CHESS_MATE_BOUND = 90000;
+  const CHESS_PROMO_DECODE = [null, 'q', 'r', 'b', 'n'], CHESS_PROMO_ENCODE = { q: 1, r: 2, b: 3, n: 4 };
+  const chessPackMove = (m) => ((m.from & 63) | ((m.to & 63) << 6) | (((m.promo ? CHESS_PROMO_ENCODE[m.promo] : 0) & 7) << 12));
+  const chessTT = {
+    kHi: new Uint32Array(CHESS_TT_SIZE), kLo: new Uint32Array(CHESS_TT_SIZE), depth: new Int8Array(CHESS_TT_SIZE), flag: new Uint8Array(CHESS_TT_SIZE), age: new Uint8Array(CHESS_TT_SIZE), score: new Int32Array(CHESS_TT_SIZE), move: new Uint16Array(CHESS_TT_SIZE), gen: 1,
+    clear() { this.flag.fill(0); this.gen = 1; },
+    probe(hi, lo) { const i = hi & CHESS_TT_MASK; return this.flag[i] && this.kHi[i] === hi && this.kLo[i] === lo ? i : -1; },
+    store(hi, lo, depth, flag, score, pk) {
+      const i = hi & CHESS_TT_MASK, same = this.flag[i] && this.kHi[i] === hi && this.kLo[i] === lo;
+      if (!this.flag[i] || this.age[i] !== this.gen || depth >= this.depth[i] || (same && flag === CHESS_TT_EXACT)) { this.kHi[i] = hi; this.kLo[i] = lo; this.depth[i] = depth; this.flag[i] = flag; this.age[i] = this.gen; this.score[i] = score; if (pk || !same) this.move[i] = pk; }
+    },
+  };
   const chessSqName = (sq) => CHESS_FILES[sq & 7] + CHESS_RANKS[sq >> 3];
-  function chessParseSq(s) {
-    if (!s || s.length < 2) return -1;
-    const c = CHESS_FILES.indexOf(s[0]);
-    const r = CHESS_RANKS.indexOf(s[1]);
-    return r < 0 || c < 0 ? -1 : r * 8 + c;
-  }
-
-  function chessPosKey(st) {
-    let b = '';
-    for (let i = 0; i < 64; i++) {
-      const p = st.board[i];
-      b += p ? (p.c === 'w' ? p.t.toUpperCase() : p.t) : '.';
-    }
-    const c = (st.castling.wK ? 'K' : '') + (st.castling.wQ ? 'Q' : '') + (st.castling.bK ? 'k' : '') + (st.castling.bQ ? 'q' : '');
-    return `${b}|${st.turn}|${c || '-'}|${st.ep}`;
-  }
-
+  function chessParseSq(s) { if (!s || s.length < 2) return -1; const c = CHESS_FILES.indexOf(s[0]), r = CHESS_RANKS.indexOf(s[1]); return r < 0 || c < 0 ? -1 : r * 8 + c; }
+  function chessPosKey(st) { let b = ''; for (let i = 0; i < 64; i++) { const p = st.board[i]; b += p ? (p.c === 'w' ? p.t.toUpperCase() : p.t) : '.'; } const c = (st.castling.wK ? 'K' : '') + (st.castling.wQ ? 'Q' : '') + (st.castling.bK ? 'k' : '') + (st.castling.bQ ? 'q' : ''); return `${b}|${st.turn}|${c || '-'}|${chessHasEpCapture(st) ? st.ep : -1}`; }
   function chessParseFEN(fen) {
-    const parts = fen.trim().split(/\s+/);
-    const board = new Array(64).fill(null);
-    const rows = parts[0].split('/');
-    const kingSq = { w: -1, b: -1 };
-    for (let r = 0; r < 8; r++) {
-      let c = 0;
-      for (const ch of rows[r]) {
-        if (ch >= '1' && ch <= '8') c += Number(ch);
-        else {
-          const color = ch === ch.toUpperCase() ? 'w' : 'b';
-          const type = ch.toLowerCase();
-          const sq = r * 8 + c;
-          board[sq] = { c: color, t: type };
-          if (type === 'k') kingSq[color] = sq;
-          c++;
-        }
-      }
-    }
-    const turn = parts[1] === 'b' ? 'b' : 'w';
-    const castStr = parts[2] || '-';
-    const castling = { wK: castStr.includes('K'), wQ: castStr.includes('Q'), bK: castStr.includes('k'), bQ: castStr.includes('q') };
+    const parts = fen.trim().split(/\s+/), board = new Array(64).fill(null), rows = parts[0].split('/'), kingSq = { w: -1, b: -1 };
+    for (let r = 0; r < 8; r++) { let c = 0; for (const ch of rows[r]) { if (ch >= '1' && ch <= '8') c += Number(ch); else { const color = ch === ch.toUpperCase() ? 'w' : 'b', type = ch.toLowerCase(), sq = r * 8 + c; board[sq] = { c: color, t: type }; if (type === 'k') kingSq[color] = sq; c++; } } }
+    const turn = parts[1] === 'b' ? 'b' : 'w', castStr = parts[2] || '-', castling = { wK: castStr.includes('K'), wQ: castStr.includes('Q'), bK: castStr.includes('k'), bQ: castStr.includes('q') };
     const ep = parts[3] && parts[3] !== '-' ? chessParseSq(parts[3]) : -1;
-    const state = { board, turn, castling, ep, halfmove: Number(parts[4] || 0), fullmove: Number(parts[5] || 1), kingSq, posCounts: Object.create(null) };
-    state.posCounts[chessPosKey(state)] = 1;
-    return state;
+    const state = { board, turn, castling, ep, halfmove: Number(parts[4] || 0), fullmove: Number(parts[5] || 1), kingSq, hashHi: 0, hashLo: 0, posCounts: Object.create(null) };
+    chessComputeHash(state); state.posCounts[chessPosKey(state)] = 1; return state;
   }
-
   function chessCloneState(st) {
-    return {
-      board: st.board.map((p) => (p ? { c: p.c, t: p.t } : null)),
-      turn: st.turn,
-      castling: { ...st.castling },
-      ep: st.ep,
-      halfmove: st.halfmove,
-      fullmove: st.fullmove,
-      kingSq: { ...st.kingSq },
-      posCounts: { ...st.posCounts },
-    };
+    const clone = { board: st.board.map((p) => (p ? { c: p.c, t: p.t } : null)), turn: st.turn, castling: { ...st.castling }, ep: st.ep, halfmove: st.halfmove, fullmove: st.fullmove, kingSq: { ...st.kingSq }, hashHi: st.hashHi >>> 0, hashLo: st.hashLo >>> 0, posCounts: { ...st.posCounts } };
+    if (!clone.hashHi && !clone.hashLo) chessComputeHash(clone);
+    return clone;
   }
-
   function chessIsAttacked(board, sq, byColor) {
     if (sq < 0) return false;
     const r = sq >> 3, c = sq & 7;
@@ -2687,27 +2749,19 @@
   }
 
   function chessMakeInPlace(st, move) {
-    const us = st.turn, them = us === 'w' ? 'b' : 'w';
-    const piece = st.board[move.from], captured = st.board[move.to];
+    const us = st.turn, them = us === 'w' ? 'b' : 'w', piece = st.board[move.from], captured = st.board[move.to];
     let epCapSq = -1, epCapPiece = null;
-    const undo = {
-      from: move.from, to: move.to, piece, captured, epCapSq: -1, epCapPiece: null,
-      prevCastling: { ...st.castling }, prevEp: st.ep, prevHalfmove: st.halfmove,
-      prevFullmove: st.fullmove, prevKingSq: { ...st.kingSq }, castle: move.castle || null,
-    };
-    st.board[move.to] = move.promo ? { c: us, t: move.promo } : piece;
-    st.board[move.from] = null;
-    if (move.ep) {
-      epCapSq = us === 'w' ? move.to + 8 : move.to - 8;
-      epCapPiece = st.board[epCapSq];
-      st.board[epCapSq] = null;
-      undo.epCapSq = epCapSq;
-      undo.epCapPiece = epCapPiece;
-    }
-    if (move.castle === 'K') { st.board[61] = st.board[63]; st.board[63] = null; }
-    else if (move.castle === 'Q') { st.board[59] = st.board[56]; st.board[56] = null; }
-    else if (move.castle === 'k') { st.board[5] = st.board[7]; st.board[7] = null; }
-    else if (move.castle === 'q') { st.board[3] = st.board[0]; st.board[0] = null; }
+    const prevHashHi = st.hashHi >>> 0, prevHashLo = st.hashLo >>> 0, prevCM = chessCastleMask(st.castling);
+    const undo = { from: move.from, to: move.to, piece, captured, epCapSq: -1, epCapPiece: null, prevCastling: { ...st.castling }, prevEp: st.ep, prevHalfmove: st.halfmove, prevFullmove: st.fullmove, prevKingSq: { ...st.kingSq }, castle: move.castle || null, prevHashHi, prevHashLo };
+    let hi = prevHashHi ^ CHESS_ZOBRIST.cHi[prevCM], lo = prevHashLo ^ CHESS_ZOBRIST.cLo[prevCM];
+    if (st.ep >= 0) { const f = st.ep & 7; hi ^= CHESS_ZOBRIST.epHi[f]; lo ^= CHESS_ZOBRIST.epLo[f]; }
+    const fIdx = chessPIdx(piece) * 64 + move.from; hi ^= CHESS_ZOBRIST.pHi[fIdx]; lo ^= CHESS_ZOBRIST.pLo[fIdx];
+    if (captured) { const cIdx = chessPIdx(captured) * 64 + move.to; hi ^= CHESS_ZOBRIST.pHi[cIdx]; lo ^= CHESS_ZOBRIST.pLo[cIdx]; }
+    const placed = move.promo ? { c: us, t: move.promo } : piece;
+    st.board[move.to] = placed; st.board[move.from] = null;
+    const tIdx = chessPIdx(placed) * 64 + move.to; hi ^= CHESS_ZOBRIST.pHi[tIdx]; lo ^= CHESS_ZOBRIST.pLo[tIdx];
+    if (move.ep) { epCapSq = us === 'w' ? move.to + 8 : move.to - 8; epCapPiece = st.board[epCapSq]; st.board[epCapSq] = null; undo.epCapSq = epCapSq; undo.epCapPiece = epCapPiece; const eIdx = chessPIdx(epCapPiece) * 64 + epCapSq; hi ^= CHESS_ZOBRIST.pHi[eIdx]; lo ^= CHESS_ZOBRIST.pLo[eIdx]; }
+    if (move.castle) { const rFrom = move.castle === 'K' ? 63 : move.castle === 'Q' ? 56 : move.castle === 'k' ? 7 : 0, rTo = move.castle === 'K' ? 61 : move.castle === 'Q' ? 59 : move.castle === 'k' ? 5 : 3, rook = st.board[rFrom]; st.board[rTo] = rook; st.board[rFrom] = null; const rf = chessPIdx(rook) * 64 + rFrom, rt = chessPIdx(rook) * 64 + rTo; hi ^= CHESS_ZOBRIST.pHi[rf] ^ CHESS_ZOBRIST.pHi[rt]; lo ^= CHESS_ZOBRIST.pLo[rf] ^ CHESS_ZOBRIST.pLo[rt]; }
     if (piece.t === 'k') st.kingSq[us] = move.to;
     if (move.from === 60 || move.to === 60) { st.castling.wK = false; st.castling.wQ = false; }
     if (move.from === 4 || move.to === 4) { st.castling.bK = false; st.castling.bQ = false; }
@@ -2715,30 +2769,33 @@
     if (move.from === 56 || move.to === 56) st.castling.wQ = false;
     if (move.from === 7 || move.to === 7) st.castling.bK = false;
     if (move.from === 0 || move.to === 0) st.castling.bQ = false;
+    const newCM = chessCastleMask(st.castling); hi ^= CHESS_ZOBRIST.cHi[newCM]; lo ^= CHESS_ZOBRIST.cLo[newCM];
     st.ep = move.dbl ? (us === 'w' ? move.to + 8 : move.to - 8) : -1;
+    if (st.ep >= 0) { const f = st.ep & 7; hi ^= CHESS_ZOBRIST.epHi[f]; lo ^= CHESS_ZOBRIST.epLo[f]; }
     st.halfmove = (piece.t === 'p' || captured || move.ep) ? 0 : st.halfmove + 1;
     if (us === 'b') st.fullmove++;
-    st.turn = them;
+    st.turn = them; st.hashHi = (hi ^ CHESS_ZOBRIST.sHi) >>> 0; st.hashLo = (lo ^ CHESS_ZOBRIST.sLo) >>> 0;
     return undo;
   }
-
   function chessUnmakeInPlace(st, undo) {
     const us = st.turn === 'w' ? 'b' : 'w';
-    st.turn = us;
-    st.castling = undo.prevCastling;
-    st.ep = undo.prevEp;
-    st.halfmove = undo.prevHalfmove;
-    st.fullmove = undo.prevFullmove;
-    st.kingSq = undo.prevKingSq;
-    st.board[undo.from] = undo.piece;
-    st.board[undo.to] = undo.captured;
+    st.turn = us; st.castling = undo.prevCastling; st.ep = undo.prevEp; st.halfmove = undo.prevHalfmove; st.fullmove = undo.prevFullmove; st.kingSq = undo.prevKingSq; st.hashHi = undo.prevHashHi; st.hashLo = undo.prevHashLo;
+    st.board[undo.from] = undo.piece; st.board[undo.to] = undo.captured;
     if (undo.epCapSq !== -1) st.board[undo.epCapSq] = undo.epCapPiece;
     if (undo.castle === 'K') { st.board[63] = st.board[61]; st.board[61] = null; }
     else if (undo.castle === 'Q') { st.board[56] = st.board[59]; st.board[59] = null; }
     else if (undo.castle === 'k') { st.board[7] = st.board[5]; st.board[5] = null; }
     else if (undo.castle === 'q') { st.board[0] = st.board[3]; st.board[3] = null; }
   }
-
+  function chessMakeNullMove(st) {
+    const undo = { prevEp: st.ep, prevHalfmove: st.halfmove, prevHashHi: st.hashHi >>> 0, prevHashLo: st.hashLo >>> 0 };
+    let hi = undo.prevHashHi, lo = undo.prevHashLo;
+    if (st.ep >= 0) { const f = st.ep & 7; hi ^= CHESS_ZOBRIST.epHi[f]; lo ^= CHESS_ZOBRIST.epLo[f]; }
+    st.ep = -1; st.halfmove++; st.turn = st.turn === 'w' ? 'b' : 'w';
+    st.hashHi = (hi ^ CHESS_ZOBRIST.sHi) >>> 0; st.hashLo = (lo ^ CHESS_ZOBRIST.sLo) >>> 0;
+    return undo;
+  }
+  function chessUnmakeNullMove(st, undo) { st.turn = st.turn === 'w' ? 'b' : 'w'; st.ep = undo.prevEp; st.halfmove = undo.prevHalfmove; st.hashHi = undo.prevHashHi; st.hashLo = undo.prevHashLo; }
   function chessLegalMoves(st, onlyCaptures = false) {
     const pseudo = chessPseudoMoves(st, onlyCaptures);
     const legal = [];
@@ -2815,166 +2872,420 @@
     return san + suffix;
   }
 
-  function chessOpeningInfo() {
-    const played = chess.moves.map((move) => move.san);
-    let best = { name: played.length ? 'Opening position' : 'Starting position', ply: 0 };
-    for (const opening of CHESS_OPENINGS) {
-      if (opening.moves.length > played.length || opening.moves.length <= best.ply) continue;
-      let matches = true;
-      for (let i = 0; i < opening.moves.length; i++) {
-        if (played[i] !== opening.moves[i]) { matches = false; break; }
+  const CHESS_OPENING_POS_MAP = new Map(), CHESS_OPENING_BOOK = new Map();
+  const chessOpeningBoardKey = (st) => chessPosKey(st);
+  function chessMatchSanMove(st, legal, sanRaw) {
+    const san = sanRaw.replace(/[+#?!]+$/g, '');
+    if (san === 'O-O' || san === '0-0') return legal.find((m) => m.castle === 'K' || m.castle === 'k') || null;
+    if (san === 'O-O-O' || san === '0-0-0') return legal.find((m) => m.castle === 'Q' || m.castle === 'q') || null;
+    const promoM = san.match(/=([QRBN])/i), promo = promoM ? promoM[1].toLowerCase() : null;
+    const clean = san.replace(/=([QRBN])/i, '').replace(/x/g, '');
+    let pieceType = 'p', disambig = '', destStr = '';
+    if (/^[NBRQK]/.test(clean)) { pieceType = clean[0].toLowerCase(); destStr = clean.slice(-2); disambig = clean.slice(1, -2); }
+    else { destStr = clean.slice(-2); disambig = clean.slice(0, -2); }
+    const to = chessParseSq(destStr); if (to < 0) return null;
+    return legal.find((m) => {
+      if (m.to !== to) return false;
+      const p = st.board[m.from];
+      if (!p || p.t !== pieceType || (m.promo || null) !== promo) return false;
+      if (disambig) { const f = CHESS_FILES[m.from & 7], r = CHESS_RANKS[m.from >> 3]; if (disambig.length === 1) { if (f !== disambig && r !== disambig) return false; } else if (f + r !== disambig) return false; }
+      return true;
+    }) || null;
+  }
+  function chessInitOpenings() {
+    for (const op of CHESS_OPENINGS) {
+      const st = chessParseFEN(CHESS_START_FEN);
+      for (let i = 0; i < op.moves.length; i++) {
+        const san = op.moves[i], mv = chessMatchSanMove(st, chessLegalMoves(st), san); if (!mv) break;
+        const bk = chessOpeningBoardKey(st); let entries = CHESS_OPENING_BOOK.get(bk);
+        if (!entries) { entries = []; CHESS_OPENING_BOOK.set(bk, entries); }
+        const packed = chessPackMove(mv); let ex = entries.find((e) => e.packed === packed);
+        if (!ex) { ex = { from: mv.from, to: mv.to, promo: mv.promo || null, packed, san, weight: 0, names: [] }; entries.push(ex); }
+        ex.weight++; if (!ex.names.includes(op.name)) ex.names.push(op.name);
+        chessMakeInPlace(st, mv);
+        if (i === op.moves.length - 1) CHESS_OPENING_POS_MAP.set(chessOpeningBoardKey(st), { eco: op.eco, name: op.name, ply: i + 1 });
       }
-      if (matches) best = { name: opening.name, ply: opening.moves.length };
     }
-    return best;
   }
-
-  function chessOpeningPrefixMatches(sequence, opening) {
-    if (sequence.length > opening.moves.length) return false;
-    return sequence.every((san, i) => san === opening.moves[i]);
+  chessInitOpenings();
+  function chessOpeningInfo(targetPly = null) {
+    const maxPly = targetPly == null ? chess.viewPly : clamp(targetPly, 0, chess.moves.length);
+    for (let ply = maxPly; ply >= 1; ply--) { const st = chess.moves[ply - 1]?.stateAfter; if (!st) continue; const found = CHESS_OPENING_POS_MAP.get(chessOpeningBoardKey(st)); if (found) return { eco: found.eco, name: found.name, ply }; }
+    return { eco: '', name: maxPly ? 'Opening position' : 'Starting position', ply: 0 };
   }
-
-  function chessOpeningBookMove(priorSans, recordedSan, playedMove) {
-    const extended = [...priorSans, recordedSan];
-    const followsBook = CHESS_OPENINGS.some((opening) => chessOpeningPrefixMatches(extended, opening));
-    return followsBook ? playedMove : null;
+  const chessOpeningBookEntryAt = (st) => CHESS_OPENING_POS_MAP.get(chessOpeningBoardKey(st)) || null;
+  const chessOpeningPrefixMatches = (seq, op) => seq.length <= op.moves.length && seq.every((s, i) => s === op.moves[i]);
+  const chessOpeningBookMove = (prior, san, mv) => CHESS_OPENINGS.some((op) => chessOpeningPrefixMatches([...prior, san], op)) ? mv : null;
+  function chessPickBookMove(st, cfg) {
+    const maxBookPly = cfg.bookDepth || 0; if (maxBookPly <= 0 || (st.fullmove - 1) * 2 + (st.turn === 'b' ? 1 : 0) >= maxBookPly) return null;
+    const entries = CHESS_OPENING_BOOK.get(chessOpeningBoardKey(st)); if (!entries || !entries.length) return null;
+    const legal = chessLegalMoves(st), isStrong = (cfg.elo || 0) >= 1300, cands = [];
+    for (const e of entries) {
+      const mv = legal.find((m) => m.from === e.from && m.to === e.to && (m.promo || null) === (e.promo || null)); if (!mv) continue;
+      if (isStrong && e.names.every((n) => CHESS_BOOK_SKIP_STRONG.has(n))) continue;
+      let w = e.weight;
+      if (cfg.repertoire?.length && e.names.some((n) => cfg.repertoire.some((tag) => n.toLowerCase().includes(tag.toLowerCase())))) w = w * 4 + 3;
+      cands.push({ mv, w });
+    }
+    if (!cands.length) return null;
+    let r = Math.random() * cands.reduce((s, x) => s + x.w, 0);
+    for (const x of cands) { r -= x.w; if (r <= 0) return x.mv; }
+    return cands[0].mv;
   }
-
-  /* ---------- Chess Bot Evaluation & Alpha-Beta Search ---------- */
+  function chessSmallestAttacker(board, sq, byColor) {
+    const r = sq >> 3, c = sq & 7, pr = byColor === 'w' ? r + 1 : r - 1;
+    if (pr >= 0 && pr < 8) { for (const dc of [-1, 1]) { const nc = c + dc; if (nc >= 0 && nc < 8) { const i = pr * 8 + nc, p = board[i]; if (p && p.c === byColor && p.t === 'p') return i; } } }
+    for (const [dr, dc] of CHESS_KNIGHT_DIRS) { const nr = r + dr, nc = c + dc; if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const i = nr * 8 + nc, p = board[i]; if (p && p.c === byColor && p.t === 'n') return i; } }
+    let queenSq = -1;
+    for (const [dr, dc] of CHESS_BISHOP_DIRS) { let nr = r + dr, nc = c + dc; while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const i = nr * 8 + nc, p = board[i]; if (p) { if (p.c === byColor) { if (p.t === 'b') return i; if (p.t === 'q' && queenSq < 0) queenSq = i; } break; } nr += dr; nc += dc; } }
+    for (const [dr, dc] of CHESS_ROOK_DIRS) { let nr = r + dr, nc = c + dc; while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const i = nr * 8 + nc, p = board[i]; if (p) { if (p.c === byColor) { if (p.t === 'r') return i; if (p.t === 'q' && queenSq < 0) queenSq = i; } break; } nr += dr; nc += dc; } }
+    if (queenSq >= 0) return queenSq;
+    for (const [dr, dc] of CHESS_KING_DIRS) { const nr = r + dr, nc = c + dc; if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const i = nr * 8 + nc, p = board[i]; if (p && p.c === byColor && p.t === 'k') return i; } }
+    return -1;
+  }
+  function chessSEE(st, move) {
+    const val = (t) => (t === 'k' ? 20000 : CHESS_PIECE_VAL[t] || 0);
+    const board = st.board.slice(), to = move.to, moving = board[move.from]; if (!moving) return 0;
+    const gains = [(move.ep ? 100 : (board[to] ? val(board[to].t) : 0)) + (move.promo ? val(move.promo) - 100 : 0)];
+    let side = st.turn === 'w' ? 'b' : 'w';
+    const placed = move.promo ? { c: st.turn, t: move.promo } : moving;
+    board[move.from] = null; if (move.ep) board[st.turn === 'w' ? to + 8 : to - 8] = null; board[to] = placed;
+    let curVal = val(placed.t), depth = 1;
+    while (depth < 16) {
+      const attSq = chessSmallestAttacker(board, to, side); if (attSq < 0) break;
+      const att = board[attSq]; gains.push(curVal - gains[depth - 1]);
+      if (Math.max(-gains[depth - 1], gains[depth]) < 0) break;
+      board[attSq] = null; board[to] = att; curVal = val(att.t); side = side === 'w' ? 'b' : 'w'; depth++;
+    }
+    while (--depth > 0) gains[depth - 1] = -Math.max(-gains[depth - 1], gains[depth]);
+    return gains[0];
+  }
+  function chessHasNonPawnMaterial(st, color) { for (let i = 0; i < 64; i++) { const p = st.board[i]; if (p && p.c === color && p.t !== 'p' && p.t !== 'k') return true; } return false; }
+  const _evWPf = new Int8Array(8), _evBPf = new Int8Array(8), _evWP = new Int8Array(8), _evBP = new Int8Array(8), _evWR = new Int8Array(10), _evBR = new Int8Array(10);
+  const _evPassMG = [0, 5, 10, 20, 38, 68, 115, 0], _evPassEG = [0, 8, 16, 34, 65, 115, 190, 0];
   function chessEvaluate(st) {
-    let scoreW = 0, nonKingMat = 0, wb = 0, bb = 0;
+    let mgW = 0, egW = 0, phase = 0, wb = 0, bb = 0, wm = 0, bm = 0, wPc = 0, bPc = 0, wRc = 0, bRc = 0, wMinorsHome = 0, bMinorsHome = 0, wQMoved = false, bQMoved = false;
+    _evWPf.fill(0); _evBPf.fill(0); const board = st.board;
     for (let sq = 0; sq < 64; sq++) {
-      const p = st.board[sq];
-      if (!p) continue;
-      const val = CHESS_PIECE_VAL[p.t];
-      if (p.t !== 'k') nonKingMat += val;
-      if (p.t === 'b') { if (p.c === 'w') wb++; else bb++; }
-      const idx = p.c === 'w' ? sq : ((7 - (sq >> 3)) * 8 + (sq & 7));
-      const pst = p.t === 'k' ? 0 : CHESS_PST_MG[p.t][idx];
-      if (p.c === 'w') scoreW += val + pst; else scoreW -= val + pst;
+      const p = board[sq]; if (!p) continue;
+      const r = sq >> 3, c = sq & 7, t = p.t, isW = p.c === 'w', idx = isW ? sq : ((7 - r) * 8 + c);
+      const mg = CHESS_MG_VAL[t] + CHESS_PST_MG[t][idx], eg = CHESS_EG_VAL[t] + CHESS_PST_EG[t][idx];
+      if (isW) { mgW += mg; egW += eg; wm += CHESS_MG_VAL[t]; } else { mgW -= mg; egW -= eg; bm += CHESS_MG_VAL[t]; }
+      phase += CHESS_PHASE_W[t];
+      if (t === 'p') { if (isW) { _evWPf[c]++; if (wPc < 8) _evWP[wPc++] = sq; } else { _evBPf[c]++; if (bPc < 8) _evBP[bPc++] = sq; } }
+      else if (t === 'b') { if (isW) { wb++; if (sq === 58 || sq === 61) wMinorsHome++; } else { bb++; if (sq === 2 || sq === 5) bMinorsHome++; } }
+      else if (t === 'n') { if (isW) { if (sq === 57 || sq === 62) wMinorsHome++; } else { if (sq === 1 || sq === 6) bMinorsHome++; } }
+      else if (t === 'r') { if (isW) { if (wRc < 10) _evWR[wRc++] = sq; } else { if (bRc < 10) _evBR[bRc++] = sq; } }
+      else if (t === 'q') { if (isW && sq !== 59) wQMoved = true; if (!isW && sq !== 3) bQMoved = true; }
     }
-    const eg = Math.max(0, Math.min(1, 1 - nonKingMat / 5600));
-    for (const c of ['w', 'b']) {
-      const ksq = st.kingSq[c];
-      if (ksq < 0) continue;
-      const idx = c === 'w' ? ksq : ((7 - (ksq >> 3)) * 8 + (ksq & 7));
-      const ks = CHESS_PST_MG.k[idx] * (1 - eg) + CHESS_PST_K_EG[idx] * eg;
-      if (c === 'w') scoreW += ks; else scoreW -= ks;
+    if (wb >= 2) { mgW += 30; egW += 50; } if (bb >= 2) { mgW -= 30; egW -= 50; }
+    for (let f = 0; f < 8; f++) {
+      const wf = _evWPf[f], bf = _evBPf[f];
+      if (wf > 1) { mgW -= 12 * (wf - 1); egW -= 20 * (wf - 1); } if (bf > 1) { mgW += 12 * (bf - 1); egW += 20 * (bf - 1); }
+      if (wf > 0 && (f === 0 || !_evWPf[f - 1]) && (f === 7 || !_evWPf[f + 1])) { mgW -= 14 * wf; egW -= 18 * wf; }
+      if (bf > 0 && (f === 0 || !_evBPf[f - 1]) && (f === 7 || !_evBPf[f + 1])) { mgW += 14 * bf; egW += 18 * bf; }
     }
-    if (wb >= 2) scoreW += 30;
-    if (bb >= 2) scoreW -= 30;
-    return st.turn === 'w' ? scoreW : -scoreW;
+    let wOn2nd = false, bOn7th = false;
+    for (let i = 0; i < wPc; i++) {
+      const sq = _evWP[i], r = sq >> 3, c = sq & 7; if (r === 6) wOn2nd = true;
+      let passed = true; for (let j = 0; j < bPc; j++) { const o = _evBP[j]; if ((o >> 3) < r && Math.abs((o & 7) - c) <= 1) { passed = false; break; } }
+      if (passed) { const a = 7 - r; mgW += _evPassMG[a]; egW += _evPassEG[a] + (r > 0 && !board[sq - 8] ? a * 4 : 0); }
+      if (r < 7) { const l = c > 0 ? board[sq + 7] : null, rt = c < 7 ? board[sq + 9] : null; if ((l && l.c === 'w' && l.t === 'p') || (rt && rt.c === 'w' && rt.t === 'p')) { mgW += 6; egW += 10; } }
+    }
+    for (let i = 0; i < bPc; i++) {
+      const sq = _evBP[i], r = sq >> 3, c = sq & 7; if (r === 1) bOn7th = true;
+      let passed = true; for (let j = 0; j < wPc; j++) { const o = _evWP[j]; if ((o >> 3) > r && Math.abs((o & 7) - c) <= 1) { passed = false; break; } }
+      if (passed) { const a = r; mgW -= _evPassMG[a]; egW -= _evPassEG[a] + (r < 7 && !board[sq + 8] ? a * 4 : 0); }
+      if (r > 0) { const l = c > 0 ? board[sq - 9] : null, rt = c < 7 ? board[sq - 7] : null; if ((l && l.c === 'b' && l.t === 'p') || (rt && rt.c === 'b' && rt.t === 'p')) { mgW -= 6; egW -= 10; } }
+    }
+    const wk = st.kingSq.w, bk = st.kingSq.b;
+    for (let i = 0; i < wRc; i++) { const sq = _evWR[i], r = sq >> 3, c = sq & 7; if (!_evWPf[c]) { mgW += _evBPf[c] ? 12 : 22; egW += _evBPf[c] ? 6 : 12; } if (r === 1 && ((bk >> 3) === 0 || bOn7th)) { mgW += 18; egW += 28; } }
+    for (let i = 0; i < bRc; i++) { const sq = _evBR[i], r = sq >> 3, c = sq & 7; if (!_evBPf[c]) { mgW -= _evWPf[c] ? 12 : 22; egW -= _evWPf[c] ? 6 : 12; } if (r === 6 && ((wk >> 3) === 7 || wOn2nd)) { mgW -= 18; egW -= 28; } }
+    if (wk >= 0 && (wk >> 3) >= 6) { for (let df = -1; df <= 1; df++) { const f = (wk & 7) + df; if (f < 0 || f > 7) continue; const p1 = board[48 + f], p2 = board[40 + f]; if (p1 && p1.c === 'w' && p1.t === 'p') mgW += 12; else if (p2 && p2.c === 'w' && p2.t === 'p') mgW += 6; else if (!_evWPf[f]) mgW -= _evBPf[f] ? 12 : 22; } }
+    if (bk >= 0 && (bk >> 3) <= 1) { for (let df = -1; df <= 1; df++) { const f = (bk & 7) + df; if (f < 0 || f > 7) continue; const p1 = board[8 + f], p2 = board[16 + f]; if (p1 && p1.c === 'b' && p1.t === 'p') mgW -= 12; else if (p2 && p2.c === 'b' && p2.t === 'p') mgW -= 6; else if (!_evBPf[f]) mgW += _evWPf[f] ? 12 : 22; } }
+    if (phase >= 18) { if (wQMoved && wMinorsHome >= 3) mgW -= 18; if (bQMoved && bMinorsHome >= 3) mgW += 18; if (st.castling.wK || st.castling.wQ) mgW += 12; if (st.castling.bK || st.castling.bQ) mgW -= 12; }
+    const pC = Math.min(24, phase);
+    if (pC <= 6 && wk >= 0 && bk >= 0 && Math.abs(wm - bm) >= 400) {
+      const wr = wk >> 3, wc = wk & 7, br = bk >> 3, bc = bk & 7, dist = Math.abs(wr - br) + Math.abs(wc - bc);
+      if (wm > bm) egW += Math.max(Math.abs(br - 3.5), Math.abs(bc - 3.5)) * 14 + (14 - dist) * 5;
+      else egW -= Math.max(Math.abs(wr - 3.5), Math.abs(wc - 3.5)) * 14 + (14 - dist) * 5;
+    }
+    const scoreW = ((mgW * pC + egW * (24 - pC)) / 24) | 0;
+    return (st.turn === 'w' ? scoreW : -scoreW) + 10;
   }
-
+  const _emptyHist = new Int32Array(4096);
+  const chessCreateSearchCtx = (timeMs, contempt = 0) => ({ deadline: performance.now() + Math.max(20, timeMs || 250), nodes: 0, aborted: false, contempt, killers: Array.from({ length: 64 }, () => [0, 0]), history: [new Int32Array(4096), new Int32Array(4096)], repStack: [] });
+  function chessScoreMove(st, m, ttPacked, killers, histArr) {
+    const packed = chessPackMove(m);
+    if (packed === ttPacked) return 2000000;
+    if (m.promo) return 1500000 + (CHESS_PIECE_VAL[m.promo] || 0) + (m.cap ? 500 : 0);
+    if (m.cap) {
+      const vic = m.ep ? 100 : (CHESS_PIECE_VAL[st.board[m.to]?.t || 'p'] || 0), att = CHESS_PIECE_VAL[st.board[m.from]?.t || 'p'] || 0;
+      if (vic >= att) return 1000000 + vic * 10 - att;
+      const see = chessSEE(st, m); return see >= 0 ? 900000 + see + vic : -200000 + see;
+    }
+    if (packed === killers[0]) return 500000; if (packed === killers[1]) return 480000;
+    if (m.castle) return 200000;
+    return histArr[(m.from << 6) | m.to];
+  }
+  function chessOrderMovesCtx(st, moves, ttPacked, ply, ctx) {
+    if (moves.length <= 1) return moves;
+    const killers = (ctx && ctx.killers[ply]) || [0, 0], histArr = (ctx && ctx.history[st.turn === 'w' ? 0 : 1]) || _emptyHist;
+    const scores = new Int32Array(moves.length);
+    for (let i = 0; i < moves.length; i++) scores[i] = chessScoreMove(st, moves[i], ttPacked, killers, histArr);
+    const idxs = moves.map((_, i) => i); idxs.sort((a, b) => scores[b] - scores[a]); return idxs.map((i) => moves[i]);
+  }
   function chessOrderMoves(board, moves) {
     return moves.sort((a, b) => {
-      const sa = (a.cap ? 10 * CHESS_PIECE_VAL[board[a.to]?.t || 'p'] - CHESS_PIECE_VAL[board[a.from]?.t || 'p'] + 1000 : 0) + (a.promo ? CHESS_PIECE_VAL[a.promo] + 900 : 0) + (a.castle ? 60 : 0);
-      const sb = (b.cap ? 10 * CHESS_PIECE_VAL[board[b.to]?.t || 'p'] - CHESS_PIECE_VAL[board[b.from]?.t || 'p'] + 1000 : 0) + (b.promo ? CHESS_PIECE_VAL[b.promo] + 900 : 0) + (b.castle ? 60 : 0);
+      const sa = (a.cap ? 10 * (CHESS_PIECE_VAL[board[a.to]?.t || 'p'] || 0) - (CHESS_PIECE_VAL[board[a.from]?.t || 'p'] || 0) + 1000 : 0) + (a.promo ? (CHESS_PIECE_VAL[a.promo] || 0) + 900 : 0) + (a.castle ? 60 : 0);
+      const sb = (b.cap ? 10 * (CHESS_PIECE_VAL[board[b.to]?.t || 'p'] || 0) - (CHESS_PIECE_VAL[board[b.from]?.t || 'p'] || 0) + 1000 : 0) + (b.promo ? (CHESS_PIECE_VAL[b.promo] || 0) + 900 : 0) + (b.castle ? 60 : 0);
       return sb - sa;
     });
   }
-
-  function chessMoveSafetyBias(st, move) {
-    if (move.castle) return 55;
-    const piece = st.board[move.from];
-    if (piece?.t !== 'k') return 0;
-    const hasCastlingRights = st.turn === 'w' ? (st.castling.wK || st.castling.wQ) : (st.castling.bK || st.castling.bQ);
-    if (!hasCastlingRights) return 0;
-    const enemy = st.turn === 'w' ? 'b' : 'w';
-    const inCheck = chessIsAttacked(st.board, st.kingSq[st.turn], enemy);
-    // Keep castling available during the opening unless moving the king is
-    // actually necessary to answer check.
-    return inCheck ? -15 : -420;
-  }
-
   function chessFindMateInOne(st) {
-    for (const reply of chessLegalMoves(st)) {
-      const after = chessCloneState(st);
-      chessMakeInPlace(after, reply);
-      const replies = chessLegalMoves(after);
-      const enemy = after.turn === 'w' ? 'b' : 'w';
-      if (!replies.length && chessIsAttacked(after.board, after.kingSq[after.turn], enemy)) return reply;
-    }
+    const us = st.turn, them = us === 'w' ? 'b' : 'w', legal = chessLegalMoves(st);
+    for (let i = 0; i < legal.length; i++) { const m = legal[i], u = chessMakeInPlace(st, m); const mate = chessIsAttacked(st.board, st.kingSq[them], us) && !chessLegalMoves(st).length; chessUnmakeInPlace(st, u); if (mate) return m; }
     return null;
   }
-
-  function chessQuiesce(st, alpha, beta, qDepth, deadline) {
-    if (performance.now() > deadline) return chessEvaluate(st);
-    const standPat = chessEvaluate(st);
-    if (standPat >= beta) return beta;
-    if (alpha < standPat) alpha = standPat;
-    if (qDepth <= 0) return alpha;
-    const caps = chessOrderMoves(st.board, chessLegalMoves(st, true));
-    for (const m of caps) {
-      const u = chessMakeInPlace(st, m);
-      const score = -chessQuiesce(st, -beta, -alpha, qDepth - 1, deadline);
-      chessUnmakeInPlace(st, u);
-      if (score >= beta) return beta;
-      if (score > alpha) alpha = score;
+  function chessIsRepetition(st, ctx) {
+    const hi = st.hashHi >>> 0, lo = st.hashLo >>> 0, stack = ctx.repStack;
+    for (let i = stack.length - 4; i >= 0; i -= 2) { if (stack[i] === hi && stack[i + 1] === lo) return true; if ((stack.length - 2 - i) >= st.halfmove * 2) break; }
+    return false;
+  }
+  function chessQuiesce(st, alpha, beta, ply, qDepth, ctx) {
+    if ((++ctx.nodes & 1023) === 0 && performance.now() > ctx.deadline) { ctx.aborted = true; return 0; }
+    if (ctx.aborted) return 0;
+    const us = st.turn, them = us === 'w' ? 'b' : 'w', inCheck = chessIsAttacked(st.board, st.kingSq[us], them);
+    let standPat = -CHESS_MATE;
+    if (!inCheck) { standPat = chessEvaluate(st); if (standPat >= beta) return beta; if (standPat > alpha) alpha = standPat; if (qDepth <= 0) return alpha; }
+    else if (ply >= 56) return chessEvaluate(st);
+    const moves = chessOrderMovesCtx(st, chessLegalMoves(st, !inCheck), 0, ply, ctx);
+    if (inCheck && !moves.length) return -CHESS_MATE + ply;
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i];
+      if (!inCheck && !m.promo) { const vic = m.ep ? 100 : (CHESS_PIECE_VAL[st.board[m.to]?.t || 'p'] || 0); if (standPat + vic + 200 < alpha || chessSEE(st, m) < 0) continue; }
+      const u = chessMakeInPlace(st, m), score = -chessQuiesce(st, -beta, -alpha, ply + 1, qDepth - 1, ctx); chessUnmakeInPlace(st, u);
+      if (ctx.aborted) return 0; if (score >= beta) return beta; if (score > alpha) alpha = score;
     }
     return alpha;
   }
-
-  function chessAlphaBeta(st, depth, ply, alpha, beta, useQuiesce, deadline) {
-    if (performance.now() > deadline) return { score: chessEvaluate(st), timeout: true };
-    if (depth <= 0) return { score: useQuiesce ? chessQuiesce(st, alpha, beta, 3, deadline) : chessEvaluate(st) };
-    const moves = chessOrderMoves(st.board, chessLegalMoves(st));
-    if (!moves.length) {
-      const them = st.turn === 'w' ? 'b' : 'w';
-      return { score: chessIsAttacked(st.board, st.kingSq[st.turn], them) ? (-100000 + ply) : 0 };
+  const chessScoreToTT = (s, ply) => (s > CHESS_MATE_BOUND ? s + ply : s < -CHESS_MATE_BOUND ? s - ply : s);
+  const chessScoreFromTT = (s, ply) => (s > CHESS_MATE_BOUND ? s - ply : s < -CHESS_MATE_BOUND ? s + ply : s);
+  function chessAlphaBeta(st, depth, ply, alpha, beta, useQuiesce, ctx, allowNull = true) {
+    if ((++ctx.nodes & 1023) === 0 && performance.now() > ctx.deadline) { ctx.aborted = true; return 0; }
+    if (ctx.aborted) return 0;
+    if (ply > 0) { if (st.halfmove >= 100 || chessIsRepetition(st, ctx)) return (ply & 1) ? ctx.contempt : -ctx.contempt; if (chessInsufficient(st.board)) return 0; }
+    const us = st.turn, them = us === 'w' ? 'b' : 'w', inCheck = chessIsAttacked(st.board, st.kingSq[us], them);
+    if (inCheck && ply < 40) depth++;
+    if (depth <= 0) return useQuiesce ? chessQuiesce(st, alpha, beta, ply, 6, ctx) : chessEvaluate(st);
+    const origAlpha = alpha, isPV = (beta - alpha) > 1, hi = st.hashHi >>> 0, lo = st.hashLo >>> 0, ttIdx = chessTT.probe(hi, lo);
+    let ttMove = 0;
+    if (ttIdx >= 0) {
+      ttMove = chessTT.move[ttIdx];
+      if (!isPV && ply > 0 && chessTT.depth[ttIdx] >= depth) {
+        const ts = chessScoreFromTT(chessTT.score[ttIdx], ply), flag = chessTT.flag[ttIdx];
+        if (flag === CHESS_TT_EXACT || (flag === CHESS_TT_LOWER && ts >= beta) || (flag === CHESS_TT_UPPER && ts <= alpha)) return ts;
+      }
     }
-    let bestMove = moves[0];
-    for (const m of moves) {
-      const u = chessMakeInPlace(st, m);
-      const res = chessAlphaBeta(st, depth - 1, ply + 1, -beta, -alpha, useQuiesce, deadline);
-      chessUnmakeInPlace(st, u);
-      if (res.timeout) return { score: alpha, move: bestMove, timeout: true };
-      const score = -res.score;
-      if (score >= beta) return { score: beta, move: m };
-      if (score > alpha) { alpha = score; bestMove = m; }
+    if (!inCheck && !isPV && ply > 0 && Math.abs(beta) < CHESS_MATE_BOUND) {
+      const se = chessEvaluate(st);
+      if (depth <= 2 && se - 95 * depth >= beta) return se;
+      if (allowNull && depth >= 3 && se >= beta && chessHasNonPawnMaterial(st, us)) {
+        const R = depth >= 6 ? 3 : 2, nu = chessMakeNullMove(st); ctx.repStack.push(st.hashHi >>> 0, st.hashLo >>> 0);
+        const ns = -chessAlphaBeta(st, depth - 1 - R, ply + 1, -beta, -beta + 1, useQuiesce, ctx, false);
+        ctx.repStack.pop(); ctx.repStack.pop(); chessUnmakeNullMove(st, nu);
+        if (ctx.aborted) return 0; if (ns >= beta && ns < CHESS_MATE_BOUND) return beta;
+      }
     }
-    return { score: alpha, move: bestMove };
+    const legal = chessLegalMoves(st); if (!legal.length) return inCheck ? (-CHESS_MATE + ply) : 0;
+    const ordered = chessOrderMovesCtx(st, legal, ttMove, ply, ctx);
+    let bestScore = -CHESS_MATE - 1, bestPacked = 0; const histIdx = us === 'w' ? 0 : 1;
+    for (let i = 0; i < ordered.length; i++) {
+      const m = ordered[i], packed = chessPackMove(m), isQuiet = !m.cap && !m.promo;
+      const u = chessMakeInPlace(st, m); ctx.repStack.push(st.hashHi >>> 0, st.hashLo >>> 0);
+      const givesCheck = chessIsAttacked(st.board, st.kingSq[them], us);
+      let score;
+      if (i === 0) score = -chessAlphaBeta(st, depth - 1, ply + 1, -beta, -alpha, useQuiesce, ctx, true);
+      else {
+        let red = (depth >= 3 && i >= 3 && isQuiet && !inCheck && !givesCheck && packed !== ctx.killers[ply][0] && packed !== ctx.killers[ply][1]) ? ((i >= 10 && depth >= 5) ? 2 : 1) : 0;
+        score = -chessAlphaBeta(st, depth - 1 - red, ply + 1, -alpha - 1, -alpha, useQuiesce, ctx, true);
+        if (red > 0 && score > alpha && !ctx.aborted) score = -chessAlphaBeta(st, depth - 1, ply + 1, -alpha - 1, -alpha, useQuiesce, ctx, true);
+        if (score > alpha && score < beta && !ctx.aborted) score = -chessAlphaBeta(st, depth - 1, ply + 1, -beta, -alpha, useQuiesce, ctx, true);
+      }
+      ctx.repStack.pop(); ctx.repStack.pop(); chessUnmakeInPlace(st, u);
+      if (ctx.aborted) return 0;
+      if (score > bestScore) {
+        bestScore = score; bestPacked = packed;
+        if (score > alpha) {
+          alpha = score;
+          if (alpha >= beta) {
+            if (isQuiet) { if (ctx.killers[ply][0] !== packed) { ctx.killers[ply][1] = ctx.killers[ply][0]; ctx.killers[ply][0] = packed; } const hk = (m.from << 6) | m.to; ctx.history[histIdx][hk] = Math.min(300000, ctx.history[histIdx][hk] + depth * depth); }
+            break;
+          }
+        }
+      }
+    }
+    chessTT.store(hi, lo, depth, bestScore <= origAlpha ? CHESS_TT_UPPER : bestScore >= beta ? CHESS_TT_LOWER : CHESS_TT_EXACT, chessScoreToTT(bestScore, ply), bestPacked);
+    return bestScore;
   }
-
-  function chessChooseBotMove(st, cfg) {
-    const legal = chessLegalMoves(st);
-    if (!legal.length) return null;
-    if (legal.length === 1) return legal[0];
-    const stWork = chessCloneState(st);
-    const deadline = performance.now() + (cfg.timeMs || 550);
-    const maxDepth = cfg.depth || 2;
-    let bestScored = null;
-    const startDepth = cfg.iterative ? 2 : maxDepth;
-    for (let d = startDepth; d <= maxDepth; d++) {
-      const scored = [];
-      let timedOut = false;
-      for (const m of chessOrderMoves(stWork.board, legal.slice())) {
-        const u = chessMakeInPlace(stWork, m);
-        const allowsMate = !!chessFindMateInOne(stWork);
-        const res = chessAlphaBeta(stWork, d - 1, 1, -200000, 200000, !!cfg.quiesce, deadline);
-        chessUnmakeInPlace(stWork, u);
-        if (res.timeout && bestScored) { timedOut = true; break; }
-        scored.push({ move: m, score: -res.score + chessMoveSafetyBias(stWork, m) + (allowsMate ? -100000 : 0) });
-      }
-      if (!timedOut && scored.length) {
-        scored.sort((a, b) => b.score - a.score);
-        bestScored = scored;
-      }
-      if (performance.now() > deadline) break;
+  function chessExtractPV(st, maxLen = 6) {
+    const work = chessCloneState(st), seen = new Set(), pv = [];
+    for (let i = 0; i < maxLen; i++) {
+      const key = `${work.hashHi}:${work.hashLo}`; if (seen.has(key)) break; seen.add(key);
+      const idx = chessTT.probe(work.hashHi >>> 0, work.hashLo >>> 0); if (idx < 0 || !chessTT.move[idx]) break;
+      const pk = chessTT.move[idx], from = pk & 63, to = (pk >> 6) & 63, promo = CHESS_PROMO_DECODE[(pk >> 12) & 7];
+      const legal = chessLegalMoves(work), mv = legal.find((m) => m.from === from && m.to === to && (m.promo || null) === (promo || null)); if (!mv) break;
+      const before = chessCloneState(work); chessMakeInPlace(work, mv);
+      pv.push({ from: mv.from, to: mv.to, promo: mv.promo || null, san: chessMoveSAN(before, mv, legal, work) });
     }
-    if (!bestScored || !bestScored.length) return legal[0];
+    return pv;
+  }
+  function chessSeedRepStack(st, historyStates = null) {
+    const stack = [];
+    if (historyStates?.length) {
+      for (let i = 0; i < historyStates.length; i++) {
+        const hs = historyStates[i]; if (hs.hashHi == null) chessComputeHash(hs);
+        if (i === historyStates.length - 1 && (hs.hashHi >>> 0) === (st.hashHi >>> 0) && (hs.hashLo >>> 0) === (st.hashLo >>> 0)) continue;
+        stack.push(hs.hashHi >>> 0, hs.hashLo >>> 0);
+      }
+    }
+    stack.push(st.hashHi >>> 0, st.hashLo >>> 0); return stack;
+  }
+  function chessAnalyzePosition(st, opts = {}) {
+    const legal = chessLegalMoves(st); if (!legal.length) return { best: null, moves: [], depth: 0, nodes: 0 };
+    const work = chessCloneState(st), maxDepth = opts.depth || 4, multiPV = Math.min(opts.multiPV || 1, legal.length), useQuiesce = opts.quiesce !== false;
+    const ctx = chessCreateSearchCtx(opts.timeMs || 200, opts.contempt || 0); ctx.repStack = chessSeedRepStack(work, opts.historyStates);
+    chessTT.gen = ((chessTT.gen + 1) & 255) || 1;
+    let lastComplete = null, lastDepth = 0;
+    const ttRoot = chessTT.probe(work.hashHi >>> 0, work.hashLo >>> 0);
+    let ordered = chessOrderMovesCtx(work, legal.slice(), ttRoot >= 0 ? chessTT.move[ttRoot] : 0, 0, ctx);
+    for (let d = 1; d <= maxDepth; d++) {
+      const scored = []; let alpha = -CHESS_MATE - 1;
+      for (let i = 0; i < ordered.length; i++) {
+        const m = ordered[i], u = chessMakeInPlace(work, m); ctx.repStack.push(work.hashHi >>> 0, work.hashLo >>> 0);
+        let score;
+        if (i < multiPV || d <= 1) score = -chessAlphaBeta(work, d - 1, 1, -CHESS_MATE - 1, CHESS_MATE + 1, useQuiesce, ctx, true);
+        else {
+          const bound = scored.length >= multiPV ? scored[multiPV - 1].score : alpha;
+          score = -chessAlphaBeta(work, d - 1, 1, -bound - 1, -bound, useQuiesce, ctx, true);
+          if (score > bound && !ctx.aborted) score = -chessAlphaBeta(work, d - 1, 1, -CHESS_MATE - 1, -bound, useQuiesce, ctx, true);
+        }
+        ctx.repStack.pop(); ctx.repStack.pop(); chessUnmakeInPlace(work, u); if (ctx.aborted) break;
+        scored.push({ move: m, score });
+        if (score > alpha) { alpha = score; if (multiPV > 1 && scored.length > 1) scored.sort((a, b) => b.score - a.score); }
+        else if (multiPV > 1 && scored.length >= multiPV && score > scored[multiPV - 1].score) scored.sort((a, b) => b.score - a.score);
+      }
+      if (!ctx.aborted && scored.length === ordered.length) {
+        scored.sort((a, b) => b.score - a.score); lastComplete = scored; lastDepth = d; ordered = scored.map((x) => x.move);
+        chessTT.store(work.hashHi >>> 0, work.hashLo >>> 0, d, CHESS_TT_EXACT, chessScoreToTT(scored[0].score, 0), chessPackMove(scored[0].move));
+        if (multiPV === 1 && (scored[0].score === CHESS_MATE - 1 || (scored[0].score > CHESS_MATE_BOUND && d >= 2))) break;
+      } else break;
+      if (performance.now() > ctx.deadline) break;
+    }
+    if (!lastComplete) lastComplete = ordered.map((m) => ({ move: m, score: 0 }));
+    const pvLine = lastComplete.length ? chessExtractPV(work, 6) : [];
+    const results = lastComplete.map((x, idx) => {
+      if (idx === 0) return { move: x.move, score: x.score, pv: pvLine };
+      if (idx >= multiPV) return { move: x.move, score: x.score, pv: [] };
+      const tmp = chessCloneState(st); chessMakeInPlace(tmp, x.move);
+      const u = chessMakeInPlace(work, x.move), tail = chessExtractPV(work, 5); chessUnmakeInPlace(work, u);
+      return { move: x.move, score: x.score, pv: [{ from: x.move.from, to: x.move.to, promo: x.move.promo || null, san: chessMoveSAN(st, x.move, legal, tmp) }, ...tail] };
+    });
+    return { best: results[0] || null, moves: results, depth: lastDepth, nodes: ctx.nodes };
+  }
+  function chessChooseBotMove(st, cfg, historyStates = null) {
+    const legal = chessLegalMoves(st); if (!legal.length) return null; if (legal.length === 1) return legal[0];
+    const bookMv = chessPickBookMove(st, cfg); if (bookMv) return bookMv;
+    const res = chessAnalyzePosition(st, { depth: cfg.depth || 4, timeMs: cfg.timeMs || 260, multiPV: Math.max(1, Math.min(legal.length, cfg.topPool || 1)), quiesce: cfg.quiesce !== false, contempt: cfg.contempt || 0, historyStates });
+    const scored = res.moves; if (!scored?.length) return legal[0];
     if (cfg.blunderPct && Math.random() < cfg.blunderPct) {
-      const pool = bestScored.slice(0, Math.min(bestScored.length, cfg.topPool || 4));
-      return pool[Math.floor(Math.random() * pool.length)].move;
+      const safe = scored.filter((x) => x.score > -CHESS_MATE_BOUND), src = safe.length >= 2 ? safe : scored;
+      if ((cfg.elo || 0) <= 500 && src.length > 2 && Math.random() < 0.55) { const half = src.slice(Math.min(1, src.length - 1), Math.min(src.length, 10)); return half[Math.floor(Math.random() * half.length)].move; }
+      const pool = src.slice(0, Math.min(src.length, cfg.topPool || 4)); return pool[Math.floor(Math.random() * pool.length)].move;
     }
-    if (cfg.noise) {
-      const top = bestScored[0].score;
-      const close = bestScored.filter((x) => top - x.score <= cfg.noise);
-      if (close.length > 1) return close[Math.floor(Math.random() * close.length)].move;
-    }
-    return bestScored[0].move;
+    if (cfg.noise) { const close = scored.filter((x) => scored[0].score - x.score <= cfg.noise); if (close.length > 1) return close[Math.floor(Math.random() * close.length)].move; }
+    return scored[0].move;
   }
-
+  const CHESS_REVIEW_LABELS = ['Brilliant', 'Great', 'Best', 'Excellent', 'Good', 'Book', 'Forced', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder'];
+  const chessCpToWinPct = (s) => s >= CHESS_MATE_BOUND ? 100 : s <= -CHESS_MATE_BOUND ? 0 : 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamp(s, -2500, 2500))) - 1);
+  const chessMoveAccuracyFromWinLoss = (wl) => Math.round(clamp(103.1668 * Math.exp(-0.04354 * Math.max(0, wl)) - 3.1669, 0, 100));
+  const chessEstimatePerfElo = (acc, acpl) => {
+    if (acc >= 98 && acpl <= 10) return 2600;
+    const fromAcc = 150 + Math.pow(clamp(acc, 0, 100) / 100, 2.5) * 2400;
+    const fromCp = 2550 - Math.min(2150, Math.sqrt(Math.max(0, acpl)) * 118);
+    return Math.round(clamp(Math.min(fromAcc, fromCp + 350) * 0.45 + fromCp * 0.55, 250, 2700) / 25) * 25;
+  };
+  const chessMateDistance = (s) => s >= CHESS_MATE_BOUND ? Math.max(1, Math.ceil((CHESS_MATE - s) / 2)) : s <= -CHESS_MATE_BOUND ? -Math.max(1, Math.ceil((CHESS_MATE + s) / 2)) : 0;
+  const chessReviewEvalText = (s) => { const md = chessMateDistance(s); if (md > 0) return `M${md}`; if (md < 0) return `−M${-md}`; const p = s / 100; return `${p >= 0 ? '+' : ''}${p.toFixed(1)}`; };
+  const chessSquareNamePiece = (t) => ({ p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' })[t] || 'piece';
+  const chessReviewIcon = (l) => ({ Brilliant: '!!', Great: '!', Best: '★', Excellent: '✓', Good: '·', Book: '📖', Forced: '→', Inaccuracy: '?!', Mistake: '?', Miss: '×', Blunder: '??' })[l] || '·';
+  function chessReviewMoveSan(st, move, legal) { const after = chessCloneState(st); chessMakeInPlace(after, move); return chessMoveSAN(st, move, legal, after); }
+  function chessDetectFork(stateAfter, sq, color) {
+    const piece = stateAfter.board[sq]; if (!piece || piece.c !== color) return [];
+    const opp = color === 'w' ? 'b' : 'w', r = sq >> 3, c = sq & 7, hit = [];
+    const check = (tr, tc) => {
+      if (tr < 0 || tr >= 8 || tc < 0 || tc >= 8) return;
+      const tsq = tr * 8 + tc, tp = stateAfter.board[tsq]; if (!tp || tp.c !== opp) return;
+      if (tp.t === 'k' || tp.t === 'q' || tp.t === 'r' || (CHESS_PIECE_VAL[tp.t] || 0) > (CHESS_PIECE_VAL[piece.t] || 0) || (tp.t !== 'p' && !chessIsAttacked(stateAfter.board, tsq, opp))) hit.push({ sq: tsq, t: tp.t });
+    };
+    if (piece.t === 'n') { for (const [dr, dc] of CHESS_KNIGHT_DIRS) check(r + dr, c + dc); }
+    else if (piece.t === 'p') { const d = color === 'w' ? -1 : 1; check(r + d, c - 1); check(r + d, c + 1); }
+    else { const dirs = piece.t === 'b' ? CHESS_BISHOP_DIRS : piece.t === 'r' ? CHESS_ROOK_DIRS : CHESS_KING_DIRS; for (const [dr, dc] of dirs) { let nr = r + dr, nc = c + dc; while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const tp = stateAfter.board[nr * 8 + nc]; if (tp) { if (tp.c === opp) check(nr, nc); break; } nr += dr; nc += dc; } } }
+    return hit.length >= 2 ? hit : [];
+  }
+  function chessFindHangingAfter(stateAfter, color) {
+    const worst = { sq: -1, t: null, loss: 0, bySan: '' }, legalOpp = chessLegalMoves(stateAfter, true); let fullLegal = null;
+    for (let i = 0; i < legalOpp.length; i++) {
+      const m = legalOpp[i], victim = m.ep ? 'p' : stateAfter.board[m.to]?.t; if (!victim || victim === 'p') continue;
+      const gain = chessSEE(stateAfter, m);
+      if (gain >= 220 && gain > worst.loss) { if (!fullLegal) fullLegal = chessLegalMoves(stateAfter); worst.sq = m.to; worst.t = victim; worst.loss = gain; worst.bySan = chessReviewMoveSan(stateAfter, m, fullLegal); }
+    }
+    return worst.sq >= 0 ? worst : null;
+  }
+  function chessIsTrueSacrifice(before, played, after, winLoss, winAfter, isForcedRecap) {
+    if (isForcedRecap || winAfter < 42 || winLoss > 2.2) return null;
+    const moving = before.board[played.from]; if (!moving || moving.t === 'p' || moving.t === 'k') return null;
+    const replies = chessLegalMoves(after); if (!replies.length) return null;
+    const oppTakes = replies.filter((m) => m.to === played.to);
+    if (oppTakes.length) { const capVal = played.ep ? 100 : (CHESS_PIECE_VAL[before.board[played.to]?.t] || 0); if (Math.max(...oppTakes.map((m) => chessSEE(after, m))) - capVal >= 180) return { kind: 'direct', piece: moving.t, sq: played.to }; }
+    const h = chessFindHangingAfter(after, moving.c);
+    return h && h.loss >= 260 ? { kind: 'counter', piece: h.t, sq: h.sq, bySan: h.bySan } : null;
+  }
+  function chessBuildCoachCommentary(ctx) {
+    const { label, color, san, bestSan, beforeState, afterState, played, best, scoreAfter, winLoss, bestGapWin, mateBefore, mateAfter, openingName, openingEco, sacInfo } = ctx;
+    const opp = color === 'w' ? 'b' : 'w';
+    if (label === 'Forced') return `Only legal move — ${san} is forced here.`;
+    if (label === 'Book') return `Book move in the ${openingEco ? `${openingName} [${openingEco}]` : openingName}. Keep developing smoothly and fighting for the center.`;
+    if (!chessLegalMoves(afterState).length && chessIsAttacked(afterState.board, afterState.kingSq[opp], color)) return `Checkmate! ${san} ends the game.`;
+    if (mateAfter > 0 && label === 'Best') return `Forced mate in ${mateAfter}! ${san} keeps up a decisive attack.`;
+    if (mateAfter < 0) return mateBefore < 0 ? `Still facing mate in ${-mateAfter}; ${bestSan} held out longer.` : `Allows a forced checkmate in ${-mateAfter}! ${bestSan} kept the king alive.`;
+    if (mateBefore > 0 && mateAfter <= 0) return `Missed a forced mate in ${mateBefore} with ${bestSan}!`;
+    if (label === 'Brilliant') return sacInfo?.kind === 'counter' ? `Brilliant counter-attack! ${san} ignores the hanging ${chessSquareNamePiece(sacInfo.piece)} on ${chessSqName(sacInfo.sq)} to seize control.` : `Brilliant ${chessSquareNamePiece(sacInfo?.piece || beforeState.board[played.from]?.t)} sacrifice! ${san} gives up material to keep a crushing position.`;
+    if (label === 'Great') return `Great find! ${san} was the only move keeping your advantage (next best lost ${Math.round(bestGapWin)}% win chance).`;
+    if (label === 'Best' || label === 'Excellent') {
+      const fk = chessDetectFork(afterState, played.to, color); if (fk.length >= 2) return `${san} is a strong fork attacking the ${fk.slice(0, 2).map((x) => chessSquareNamePiece(x.t)).join(' and ')}!`;
+      if (played.castle) return `${san} tucks your king away safely and connects the rooks.`;
+      if (played.promo) return `Promotes a pawn into a ${chessSquareNamePiece(played.promo)}!`;
+      if (played.cap && chessSEE(beforeState, played) >= 250) return `Sharp capture! ${san} wins clean material.`;
+      if (label === 'Best') return scoreAfter <= -250 ? `Top defensive choice — ${san} puts up the best resistance here.` : `Top engine choice — ${san} keeps maximum pressure in this position.`;
+      return `Strong move. ${san} keeps almost the exact same evaluation as ${bestSan}.`;
+    }
+    if (label === 'Miss' || label === 'Blunder' || label === 'Mistake' || label === 'Inaccuracy') {
+      const hanging = chessFindHangingAfter(afterState, color), bAfter = chessCloneState(beforeState); chessMakeInPlace(bAfter, best);
+      const bFork = chessDetectFork(bAfter, best.to, color);
+      if (bFork.length >= 2) return `${label === 'Miss' ? 'You missed' : 'There was'} a fork with ${bestSan}, attacking the ${bFork.slice(0, 2).map((x) => chessSquareNamePiece(x.t)).join(' and ')}!`;
+      if (hanging && (label === 'Blunder' || label === 'Mistake')) return `Leaves your ${chessSquareNamePiece(hanging.t)} on ${chessSqName(hanging.sq)} vulnerable to ${hanging.bySan}. ${bestSan} was much safer.`;
+      if (best.cap) { const tgt = beforeState.board[best.to]?.t || (best.ep ? 'p' : ''); if (tgt && chessSEE(beforeState, best) >= 100) return `${label === 'Miss' ? 'Missed' : 'Overlooked'} winning the ${chessSquareNamePiece(tgt)} on ${chessSqName(best.to)} with ${bestSan}.`; }
+      const mp = beforeState.board[played.from];
+      if (mp?.t === 'k' && !played.castle && (color === 'w' ? (beforeState.castling.wK || beforeState.castling.wQ) : (beforeState.castling.bK || beforeState.castling.bQ))) return `Moving the king gave up castling rights. ${bestSan} kept your king safer.`;
+      if (best.castle) return `Castling (${bestSan}) would have secured your king and brought the rook into play.`;
+      if (label === 'Miss') return `Your opponent gave you a chance, and ${bestSan} punished it best.`;
+      if (label === 'Blunder') return `Big swing (−${Math.round(winLoss)}% win chance). ${bestSan} keeps things far more solid.`;
+      if (label === 'Mistake') return `Gives up ground (−${Math.round(winLoss)}% win chance). Prefer ${bestSan} here.`;
+      return `Slightly imprecise. ${bestSan} fights more actively for the position.`;
+    }
+    return `${san} is solid and keeps the game moving in the right direction.`;
+  }
   /* ---------- Chess.com Audio Synthesizer ---------- */
   function playChessSound(kind) {
     if (!S.chess.sound) return;
@@ -3233,11 +3544,13 @@
     rightDragFrom: -1,
     result: null, // { winner: 'w'|'b'|'draw', title, reason }
     resultDismissed: false,
-    review: { open: false, busy: false, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token: 0, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false },
+    review: { open: false, busy: false, mode: 'fast', progress: 0, moves: [], selectedPly: 0, viewMode: 'after', pvIndex: 0, accuracy: { w: 0, b: 0 }, acpl: { w: 0, b: 0 }, perfElo: { w: 0, b: 0 }, counts: { w: {}, b: {} }, token: 0, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false },
     clocks: { w: 180000, b: 180000, lastTick: 0, lowTimeWarned: { w: false, b: false } },
     timeControl: '3+2',
     botTimer: 0,
     botThinking: false,
+    premoveTimer: 0,
+    premoveFiring: false,
     online: {
       active: false,
       gameId: '',
@@ -3245,9 +3558,11 @@
       oppName: 'Opponent',
       seqOut: 0,
       seqIn: 0,
-      drawOfferedBy: null, // 'me' | 'opp' | null
+      drawOfferedBy: null,
       rematchOfferedBy: null,
       lastChat: '',
+      flagCheckSentAt: 0,
+      flagCheckDeadline: 0,
     },
     ui: null,
   };
@@ -3655,6 +3970,8 @@
       drawOfferedBy: null,
       rematchOfferedBy: null,
       lastChat: '',
+      flagCheckSentAt: 0,
+      flagCheckDeadline: 0,
     };
     resetChessGame({ mode: 'online', myColor, tc: tc || S.chess.timeControl || '3+2', keepOnline: true });
     chessPublishPresence(false);
@@ -3662,6 +3979,7 @@
 
   function handleOnlineGamePacket(msg) {
     if (msg.gameId !== chess.online.gameId) return;
+    const remoteColor = chess.myColor === 'w' ? 'b' : 'w';
     if (msg.type === 'move') {
       if (typeof msg.seq === 'number' && msg.seq <= chess.online.seqIn) return;
       if (chess.result) return;
@@ -3670,10 +3988,44 @@
       const match = legal.find((m) => m.from === msg.from && m.to === msg.to && (!m.promo || m.promo === (msg.promo || 'q')));
       if (!match) return;
       chess.online.seqIn = msg.seq || (chess.online.seqIn + 1);
-      if (typeof msg.whiteMs === 'number') chess.clocks.w = Math.max(0, msg.whiteMs);
-      if (typeof msg.blackMs === 'number') chess.clocks.b = Math.max(0, msg.blackMs);
+      chess.online.flagCheckSentAt = 0;
+      chess.online.flagCheckDeadline = 0;
+      // Trust ONLY the sender's authoritative clock for themselves — never overwrite our own clock with stale remote time.
+      if (typeof msg.moverMs === 'number') {
+        chess.clocks[remoteColor] = Math.max(0, msg.moverMs);
+      } else {
+        const legacyKey = remoteColor === 'w' ? 'whiteMs' : 'blackMs';
+        if (typeof msg[legacyKey] === 'number') chess.clocks[remoteColor] = Math.max(0, msg[legacyKey]);
+      }
       chess.online.drawOfferedBy = null;
       applyChessMove(match, { fromRemote: true });
+    } else if (msg.type === 'flag_check') {
+      if (chess.result) return;
+      if (typeof msg.ply === 'number' && msg.ply !== chess.moves.length) return;
+      if (chess.state.turn !== chess.myColor) return;
+      if (chess.clocks[chess.myColor] <= 0 && !chess.premoveFiring) {
+        const winner = remoteColor;
+        chessPublish(chessNet.gameSub, { type: 'timeout', gameId: chess.online.gameId, senderId: chessNet.id, loser: chess.myColor, ply: chess.moves.length });
+        if (chessTimeoutDraw(chess.state.board, winner)) finishChessGame('draw', 'Draw', 'Timeout vs Insufficient Material');
+        else finishChessGame(winner, `${winner === 'w' ? 'White' : 'Black'} Won`, 'on Time');
+      } else {
+        chessPublish(chessNet.gameSub, { type: 'flag_deny', gameId: chess.online.gameId, senderId: chessNet.id, ply: chess.moves.length, moverMs: Math.max(50, Math.round(chess.clocks[chess.myColor])) });
+      }
+    } else if (msg.type === 'flag_deny') {
+      if (chess.result) return;
+      if (typeof msg.ply === 'number' && msg.ply !== chess.moves.length) return;
+      if (chess.state.turn !== remoteColor) return;
+      if (typeof msg.moverMs === 'number') chess.clocks[remoteColor] = Math.max(50, msg.moverMs);
+      chess.online.flagCheckSentAt = 0;
+      chess.online.flagCheckDeadline = 0;
+      chess.clocks.lastTick = performance.now();
+    } else if (msg.type === 'timeout') {
+      if (chess.result) return;
+      if (typeof msg.ply === 'number' && msg.ply < chess.moves.length) return;
+      if (msg.loser !== 'w' && msg.loser !== 'b') return;
+      const winner = msg.loser === 'w' ? 'b' : 'w';
+      if (chessTimeoutDraw(chess.state.board, winner)) finishChessGame('draw', 'Draw', 'Timeout vs Insufficient Material');
+      else finishChessGame(winner, `${winner === 'w' ? 'White' : 'Black'} Won`, 'on Time');
     } else if (msg.type === 'resign') {
       if (chess.result) return;
       const winner = chess.myColor;
@@ -3695,7 +4047,6 @@
       renderChessAll();
     } else if (msg.type === 'rematch_offer') {
       if (chess.online.rematchOfferedBy === 'me') {
-        // Simultaneous rematch offer: host (White in prev) or lower ID picks swapped colors
         const nextMyColor = chess.myColor === 'w' ? 'b' : 'w';
         const nextId = msg.nextGameId || ('g_' + Date.now().toString(36));
         startOnlineChessMatch({ gameId: nextId, myColor: nextMyColor, oppId: chess.online.oppId, oppName: chess.online.oppName, tc: chess.timeControl });
@@ -3712,17 +4063,21 @@
       renderChessAll();
     }
   }
-
   /* ---------- Chess Game Loop, Premoves & Board Interactions ---------- */
   function resetChessGame(opts = {}) {
     clearTimeout(chess.botTimer);
+    clearTimeout(chess.premoveTimer);
+    chess.premoveTimer = 0;
+    chess.premoveFiring = false;
+    if (chess.drag?.ghost) chess.drag.ghost.remove();
+    chess.drag = null;
     chess.botThinking = false;
     if (!opts.keepOnline) {
       if (chess.online.active && !chess.result && chessNet.gameSub) {
         chessPublish(chessNet.gameSub, { type: chess.moves.length < 2 ? 'abort' : 'resign', gameId: chess.online.gameId, senderId: chessNet.id });
       }
       if (chessNet.gameSub) { chessUnsubscribe(chessNet.gameSub); chessNet.gameSub = ''; }
-      chess.online = { active: false, gameId: '', oppId: '', oppName: 'Opponent', seqOut: 0, seqIn: 0, drawOfferedBy: null, rematchOfferedBy: null, lastChat: '' };
+      chess.online = { active: false, gameId: '', oppId: '', oppName: 'Opponent', seqOut: 0, seqIn: 0, drawOfferedBy: null, rematchOfferedBy: null, lastChat: '', flagCheckSentAt: 0, flagCheckDeadline: 0 };
     }
     chess.mode = opts.mode || chess.mode || 'bot';
     chess.timeControl = opts.tc || S.chess.timeControl || '3+2';
@@ -3747,7 +4102,7 @@
     chess.result = null;
     chess.resultDismissed = false;
     chess.review.token++;
-    chess.review = { open: false, busy: false, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token: chess.review.token, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false };
+    chess.review = { open: false, busy: false, mode: chess.review.mode || 'fast', progress: 0, moves: [], selectedPly: 0, viewMode: 'after', pvIndex: 0, accuracy: { w: 0, b: 0 }, acpl: { w: 0, b: 0 }, perfElo: { w: 0, b: 0 }, counts: { w: {}, b: {} }, token: chess.review.token, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false };
     const clockMs = chess.mode === 'bot' ? 0 : tcObj.baseMs;
     chess.clocks = { w: clockMs, b: clockMs, lastTick: performance.now(), lowTimeWarned: { w: false, b: false } };
     chessPublishPresence(false);
@@ -3757,169 +4112,120 @@
 
   function finishChessGame(winner, title, reason) {
     clearTimeout(chess.botTimer);
+    clearTimeout(chess.premoveTimer);
+    chess.premoveTimer = 0;
+    chess.premoveFiring = false;
+    if (chess.drag?.ghost) chess.drag.ghost.remove();
+    chess.drag = null;
     chess.botThinking = false;
     chess.premoveQueue = [];
     chess.pendingPromo = null;
     chess.selectedSq = -1;
     chess.legalFromSelected = [];
+    chess.online.flagCheckSentAt = 0;
+    chess.online.flagCheckDeadline = 0;
     chess.result = { winner, title, reason };
     chess.resultDismissed = false;
     playChessSound('gameover');
     chessPublishPresence(false);
     renderChessAll();
   }
-
-  function chessReviewMoveScore(st, move) {
-    const after = chessCloneState(st);
-    chessMakeInPlace(after, move);
-    const replies = chessLegalMoves(after);
-    const opponent = after.turn === 'w' ? 'b' : 'w';
-    if (!replies.length) return chessIsAttacked(after.board, after.kingSq[after.turn], opponent) ? 100000 : 0;
-    // Compare candidates using the same reply search and score perspective.
-    const result = chessAlphaBeta(after, 2, 1, -200000, 200000, false, performance.now() + 150);
-    return -result.score;
+  function chessReviewStats(rows) {
+    const out = { accuracy: { w: 0, b: 0 }, acpl: { w: 0, b: 0 }, perfElo: { w: 0, b: 0 }, counts: { w: {}, b: {} } };
+    for (const c of ['w', 'b']) {
+      const side = rows.filter((r) => r.color === c), counts = {};
+      for (const lbl of CHESS_REVIEW_LABELS) counts[lbl] = 0;
+      let lossSum = 0, accSum = 0, accCount = 0;
+      for (const r of side) { counts[r.label] = (counts[r.label] || 0) + 1; if (r.label !== 'Forced') { accSum += r.accuracy; accCount++; lossSum += Math.min(r.cpLoss, 600); } }
+      const avgAcc = accCount ? accSum / accCount : 100, acpl = accCount ? Math.round(lossSum / accCount) : 0;
+      const variance = accCount ? side.filter((r) => r.label !== 'Forced').reduce((s, r) => s + Math.pow(r.accuracy - avgAcc, 2), 0) / accCount : 0;
+      const acc = accCount ? Math.round(clamp(avgAcc - Math.min(8, Math.sqrt(variance) * 0.08), 0, 100)) : 0;
+      out.counts[c] = counts; out.accuracy[c] = acc; out.acpl[c] = acpl; out.perfElo[c] = accCount ? chessEstimatePerfElo(acc, acpl) : 0;
+    }
+    return out;
   }
-
-  function chessWhiteEvaluation(st) {
-    const score = chessEvaluate(st);
-    return st.turn === 'w' ? score : -score;
-  }
-
-  function chessReviewEvalText(score) {
-    if (score >= 99900) return 'MATE';
-    if (score <= -99900) return '−MATE';
-    const pawns = score / 100;
-    return `${pawns >= 0 ? '+' : ''}${pawns.toFixed(1)}`;
-  }
-
-  function chessReviewMoveSan(st, move, legal) {
-    const after = chessCloneState(st);
-    chessMakeInPlace(after, move);
-    return chessMoveSAN(st, move, legal, after);
-  }
-
-  function chessReviewLabel(loss, tactical, bestSame) {
-    // A capture or check alone does not establish a brilliant sacrifice.
-    // Reserve that label until a deeper sacrifice analysis is available.
-    if (loss <= 18) return 'Best';
-    if (loss <= 45) return 'Excellent';
-    if (loss <= 80) return 'Good';
-    if (loss <= 160) return 'Inaccuracy';
-    if (loss <= 300) return 'Mistake';
-    return 'Blunder';
-  }
-
-  function chessReviewTip(row) {
-    if (row.label === 'Brilliant') return 'An exceptional move.';
-    if (!row.showAlternative) return 'This move is close to the engine’s preferred choice.';
-    if (row.bestSame) return 'The coach agrees with your move.';
-    if (row.loss > 80) return `Try ${row.bestSan} instead — it keeps more of the position under control.`;
-    return `${row.bestSan} was the engine's preferred move here.`;
-  }
-
-  function chessReviewIcon(label) {
-    return ({ Brilliant: '✨', Best: '✓', Excellent: '★', Good: '·', Inaccuracy: '?!', Mistake: '?', Blunder: '??' })[label] || '·';
-  }
-
-  async function buildChessReview() {
+  async function buildChessReview(modeOverride = null) {
     if (!chess.result || !chess.moves.length) return;
-    const token = ++chess.review.token;
-    chess.review = { open: true, busy: true, moves: [], selectedPly: 0, accuracy: { w: 0, b: 0 }, token, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false };
-    renderChessAll();
-    await new Promise((resolve) => setTimeout(resolve, 40));
-
-    const state = chessCloneState(chess.startState);
-    const rows = [];
-    const totals = { w: [], b: [] };
-    const cfg = { depth: 2, timeMs: 120, quiesce: false, iterative: false, blunderPct: 0, noise: 0 };
-
-    for (let i = 0; i < chess.moves.length; i++) {
+    const mode = modeOverride || chess.review.mode || 'fast', token = ++chess.review.token;
+    chess.review = { open: true, busy: true, mode, progress: 0, moves: [], selectedPly: 0, viewMode: 'after', pvIndex: 0, accuracy: { w: 0, b: 0 }, acpl: { w: 0, b: 0 }, perfElo: { w: 0, b: 0 }, counts: { w: {}, b: {} }, token, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false };
+    renderChessAll(); await new Promise((resolve) => setTimeout(resolve, 25));
+    const cfg = mode === 'deep' ? { depth: 6, timeMs: 185, multiPV: 2, quiesce: true } : { depth: 4, timeMs: 85, multiPV: 2, quiesce: true };
+    const historyStates = [chessCloneState(chess.startState)], preEvals = [], totalPlies = chess.moves.length;
+    let state = chessCloneState(chess.startState);
+    for (let i = 0; i < totalPlies; i++) {
       if (token !== chess.review.token) return;
       const recorded = chess.moves[i];
-      const legal = chessLegalMoves(state);
-      const played = legal.find((m) => m.from === recorded.from && m.to === recorded.to && (!m.promo || m.promo === (recorded.promo || 'q')));
+      preEvals.push(chessAnalyzePosition(state, { ...cfg, historyStates }));
+      chess.review.progress = Math.round(((i + 1) / (totalPlies + 1)) * 100);
+      const legal = chessLegalMoves(state), played = legal.find((m) => m.from === recorded.from && m.to === recorded.to && (!m.promo || m.promo === (recorded.promo || 'q')));
       if (!played) break;
-
-      const best = chessChooseBotMove(state, cfg) || played;
-      const bestScore = chessReviewMoveScore(state, best);
-      const playedScore = chessReviewMoveScore(state, played);
-      const afterPlayed = chessCloneState(state);
-      chessMakeInPlace(afterPlayed, played);
-      const allowsMate = !!chessFindMateInOne(afterPlayed);
-      const loss = Math.max(allowsMate ? 500 : 0, Math.round(bestScore - playedScore));
-      const bestSame = best.from === played.from && best.to === played.to && (best.promo || null) === (played.promo || null);
-      const tactical = !!(recorded.captured || recorded.isCheck || recorded.promo);
-      const accuracy = Math.round(clamp(100 * Math.exp(-loss / 140), 0, 100));
-      const row = {
-        ply: i + 1,
-        color: state.turn,
-        san: recorded.san,
-        bestSan: chessReviewMoveSan(state, best, legal),
-        bestFrom: best.from,
-        bestTo: best.to,
-        playedFrom: played.from,
-        playedTo: played.to,
-        loss,
-        accuracy,
-        bestSame,
-        showAlternative: !bestSame && loss > 80,
-        eval: Math.round(chessWhiteEvaluation(afterPlayed)),
-        label: allowsMate ? 'Blunder' : chessReviewLabel(loss, tactical, bestSame),
-      };
-      row.tip = chessReviewTip(row);
-      rows.push(row);
-      totals[row.color].push(accuracy);
-      chessMakeInPlace(state, played);
-
-      if (i % 3 === 2) {
-        chess.review.moves = rows.slice();
-        chess.review.accuracy = {
-          w: totals.w.length ? Math.round(totals.w.reduce((a, b) => a + b, 0) / totals.w.length) : 0,
-          b: totals.b.length ? Math.round(totals.b.reduce((a, b) => a + b, 0) / totals.b.length) : 0,
-        };
-        renderChessAll();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
+      chessMakeInPlace(state, played); historyStates.push(chessCloneState(state));
+      if (i % 2 === 1 || i === totalPlies - 1) { renderChessReviewOverlay(); await new Promise((resolve) => setTimeout(resolve, 0)); }
     }
-
     if (token !== chess.review.token) return;
-    chess.review.moves = rows;
-    chess.review.accuracy = {
-      w: totals.w.length ? Math.round(totals.w.reduce((a, b) => a + b, 0) / totals.w.length) : 0,
-      b: totals.b.length ? Math.round(totals.b.reduce((a, b) => a + b, 0) / totals.b.length) : 0,
-    };
-    chess.review.busy = false;
-    chess.review.selectedPly = rows.length ? 1 : 0;
-    renderChessAll();
-  }
-
-  function openChessReview() {
-    if (!chess.result || !chess.moves.length) return;
-    if (chess.review.moves.length && !chess.review.busy) {
-      chess.review.open = true;
-      renderChessAll();
-      return;
+    const finalLegal = chessLegalMoves(state);
+    const afterFinal = finalLegal.length ? chessAnalyzePosition(state, { depth: cfg.depth, timeMs: cfg.timeMs, multiPV: 1, quiesce: true, historyStates }) : null;
+    const rows = []; state = chessCloneState(chess.startState); let prevOppDropWin = 0;
+    for (let i = 0; i < preEvals.length; i++) {
+      if (token !== chess.review.token) return;
+      const recorded = chess.moves[i], legal = chessLegalMoves(state), played = legal.find((m) => m.from === recorded.from && m.to === recorded.to && (!m.promo || m.promo === (recorded.promo || 'q')));
+      if (!played) break;
+      const beforeState = chessCloneState(state), mover = beforeState.turn, opp = mover === 'w' ? 'b' : 'w', afterState = chessCloneState(state); chessMakeInPlace(afterState, played);
+      const rBefore = preEvals[i], bestEntry = rBefore.best || { move: played, score: 0, pv: [] }, bestMv = bestEntry.move;
+      const bestSan = chessReviewMoveSan(beforeState, bestMv, legal), bestSame = bestMv.from === played.from && bestMv.to === played.to && (bestMv.promo || null) === (played.promo || null);
+      const scoreBefore = bestEntry.score, nextLegal = chessLegalMoves(afterState);
+      const isMate = !nextLegal.length && chessIsAttacked(afterState.board, afterState.kingSq[opp], mover), isStalemate = !nextLegal.length && !isMate;
+      const scoreAfter = isMate ? CHESS_MATE - 1 : (isStalemate || afterState.halfmove >= 100 || chessInsufficient(afterState.board)) ? 0 : (i + 1 < preEvals.length && preEvals[i + 1].best) ? -preEvals[i + 1].best.score : -(afterFinal?.best?.score || 0);
+      const evalWhite = mover === 'w' ? scoreAfter : -scoreAfter, winBefore = chessCpToWinPct(scoreBefore), winAfter = chessCpToWinPct(scoreAfter);
+      const winLoss = bestSame ? 0 : Math.max(0, winBefore - winAfter), cpLoss = bestSame ? 0 : Math.max(0, Math.round(scoreBefore - scoreAfter));
+      const bestGapWin = rBefore.moves[1] ? Math.max(0, chessCpToWinPct(rBefore.moves[0].score) - chessCpToWinPct(rBefore.moves[1].score)) : 0;
+      const mateBefore = chessMateDistance(scoreBefore), mateAfter = chessMateDistance(scoreAfter), book = chessOpeningBookEntryAt(afterState);
+      const prevRec = i > 0 ? chess.moves[i - 1] : null, isForcedRecapture = !!(prevRec && prevRec.captured && played.cap && played.to === prevRec.to && rBefore.moves.length > 1 && bestGapWin > 25);
+      const sacInfo = !isMate && !book ? chessIsTrueSacrifice(beforeState, played, afterState, winLoss, winAfter, isForcedRecapture) : null;
+      let label;
+      if (legal.length === 1) label = 'Forced';
+      else if (isMate) label = 'Best';
+      else if (book && winLoss <= 8 && !CHESS_BOOK_SKIP_STRONG.has(book.name)) label = 'Book';
+      else if (mateAfter < 0) label = 'Blunder';
+      else if (sacInfo) label = 'Brilliant';
+      else if (bestSame && bestGapWin >= 15 && winAfter >= 45) label = 'Great';
+      else if (prevOppDropWin >= 14 && !bestSame && winLoss >= 8) label = 'Miss';
+      else if (bestSame || winLoss <= 0.6) label = 'Best';
+      else if (winLoss <= 2.5) label = 'Excellent';
+      else if (winLoss <= 6.0) label = 'Good';
+      else if (winLoss <= 12.0) label = 'Inaccuracy';
+      else if (winLoss <= 22.0) label = 'Mistake';
+      else label = 'Blunder';
+      const accuracy = (label === 'Book' && winLoss <= 6) || isMate || label === 'Forced' || bestSame ? 100 : (mateAfter < 0 && mateBefore >= 0 ? Math.min(15, chessMoveAccuracyFromWinLoss(winLoss)) : chessMoveAccuracyFromWinLoss(winLoss));
+      const pv = Array.isArray(bestEntry.pv) ? bestEntry.pv : [], showAlternative = !bestSame && label !== 'Book' && label !== 'Forced' && label !== 'Brilliant' && winLoss > 2.5;
+      const row = { ply: i + 1, color: mover, san: recorded.san, bestSan, bestFrom: bestMv.from, bestTo: bestMv.to, bestPromo: bestMv.promo || null, bestPieceType: beforeState.board[bestMv.from]?.t || null, playedFrom: played.from, playedTo: played.to, cpLoss, winLoss, accuracy, bestSame, showAlternative, eval: Math.round(evalWhite), label, pv, openingName: book?.name || '', openingEco: book?.eco || '', sacInfo };
+      row.tip = chessBuildCoachCommentary({ label, color: mover, san: recorded.san, bestSan, beforeState, afterState, played, best: bestMv, scoreBefore, scoreAfter, winLoss, bestGapWin, mateBefore, mateAfter, openingName: row.openingName, openingEco: row.openingEco, pv, sacInfo });
+      rows.push(row); prevOppDropWin = (label === 'Mistake' || label === 'Blunder' || label === 'Miss') ? winLoss : 0; chessMakeInPlace(state, played);
     }
-    buildChessReview();
+    const stats = chessReviewStats(rows);
+    Object.assign(chess.review, { moves: rows, accuracy: stats.accuracy, acpl: stats.acpl, perfElo: stats.perfElo, counts: stats.counts, busy: false, progress: 100, selectedPly: rows.length ? 1 : 0, viewMode: 'after', pvIndex: 0 });
+    chess.viewPly = rows.length ? 1 : 0; renderChessAll();
   }
-
-  function closeChessReview() {
-    chess.review.open = false;
-    renderChessAll();
+  function openChessReview() { if (!chess.result || !chess.moves.length) return; if (chess.review.moves.length && !chess.review.busy) { chess.review.open = true; renderChessAll(); return; } buildChessReview(); }
+  function closeChessReview() { chess.review.open = false; renderChessAll(); }
+  function selectChessReviewMove(ply, opts = {}) {
+    const clamped = clamp(ply, 0, chess.moves.length), prev = chess.review.selectedPly;
+    Object.assign(chess.review, { selectedPly: clamped, viewMode: opts.viewMode || 'after', pvIndex: 0, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false });
+    chess.viewPly = clamped; renderChessAll();
+    const activeBtn = chess.ui?.reviewOverlay?.querySelector('.ch-review-move.selected'); if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest' });
+    if (chess.review.viewMode === 'after') { const step = clamped === prev + 1 ? chess.moves[clamped - 1] : clamped === prev - 1 ? chess.moves[prev - 1] : null; if (step) animateReviewPiecePath(clamped === prev + 1 ? step.from : step.to, clamped === prev + 1 ? step.to : step.from); }
   }
-
-  function selectChessReviewMove(ply) {
-    const previousPly = chess.review.selectedPly;
-    chess.review.selectedPly = ply;
-    chess.review.exploreState = null;
-    chess.review.exploreSelected = -1;
-    chess.review.exploreLast = null;
-    chess.review.dragFrom = -1;
-    chess.review.suppressClick = false;
-    chess.viewPly = clamp(ply, 0, chess.moves.length);
-    renderChessAll();
-    const step = ply === previousPly + 1 ? chess.moves[ply - 1] : ply === previousPly - 1 ? chess.moves[previousPly - 1] : null;
-    if (step) animateReviewPiecePath(ply === previousPly + 1 ? step.from : step.to, ply === previousPly + 1 ? step.to : step.from);
+  function toggleChessReviewBest(mode) { const row = chess.review.moves.find((r) => r.ply === chess.review.selectedPly); if (!row) return; Object.assign(chess.review, { exploreState: null, exploreSelected: -1, exploreLast: null, viewMode: mode || (chess.review.viewMode === 'best' ? 'after' : 'best') }); chess.review.pvIndex = chess.review.viewMode === 'best' ? 1 : 0; renderChessReviewOverlay(); }
+  function stepChessReviewPV(dir) { const row = chess.review.moves.find((r) => r.ply === chess.review.selectedPly); if (!row?.pv?.length) return; Object.assign(chess.review, { exploreState: null, exploreSelected: -1, exploreLast: null, viewMode: 'pv', pvIndex: clamp((chess.review.pvIndex || 0) + dir, 0, row.pv.length) }); renderChessReviewOverlay(); }
+  function retryChessReviewMove() { const ply = chess.review.selectedPly; if (ply <= 0) return; Object.assign(chess.review, { exploreState: chessCloneState(getChessReviewState(ply - 1)), exploreSelected: -1, exploreLast: null, viewMode: 'after' }); renderChessReviewOverlay(); }
+  function clearChessPremoves() {
+    clearTimeout(chess.premoveTimer);
+    chess.premoveTimer = 0;
+    chess.premoveFiring = false;
+    chess.premoveQueue = [];
+    if (chess.pendingPromo?.isPremove) chess.pendingPromo = null;
+    chess.selectedSq = -1;
+    chess.legalFromSelected = [];
   }
 
   function buildVirtualPremoveBoard() {
@@ -3927,7 +4233,7 @@
     const castling = { ...chess.state.castling };
     for (const pm of chess.premoveQueue) {
       const p = board[pm.from];
-      if (!p) continue;
+      if (!p || p.c !== chess.myColor) continue;
       board[pm.to] = pm.promo ? { c: p.c, t: pm.promo } : p;
       board[pm.from] = null;
       if (p.t === 'k' && Math.abs((pm.to & 7) - (pm.from & 7)) === 2) {
@@ -3936,12 +4242,15 @@
         else if (pm.to === 6) { board[5] = board[7]; board[7] = null; }
         else if (pm.to === 2) { board[3] = board[0]; board[0] = null; }
       }
-      if (pm.from === 60) { castling.wK = false; castling.wQ = false; }
-      if (pm.from === 4) { castling.bK = false; castling.bQ = false; }
+      if (pm.from === 60 || pm.to === 60) { castling.wK = false; castling.wQ = false; }
+      if (pm.from === 4 || pm.to === 4) { castling.bK = false; castling.bQ = false; }
+      if (pm.from === 63 || pm.to === 63) castling.wK = false;
+      if (pm.from === 56 || pm.to === 56) castling.wQ = false;
+      if (pm.from === 7 || pm.to === 7) castling.bK = false;
+      if (pm.from === 0 || pm.to === 0) castling.bQ = false;
     }
     return { board, castling };
   }
-
   function getPremoveTargets(vBoard, castling, sq, myColor) {
     const p = vBoard[sq];
     if (!p || p.c !== myColor) return [];
@@ -4046,17 +4355,25 @@
 
   function applyChessMove(move, opts = {}) {
     if (chess.result) return;
+    clearTimeout(chess.premoveTimer);
+    chess.premoveTimer = 0;
     const stBefore = chessCloneState(chess.state);
     const legalBefore = chessLegalMoves(stBefore);
     const mover = stBefore.turn;
     const tcObj = CHESS_TIME_CONTROLS[chess.timeControl] || CHESS_TIME_CONTROLS['3+2'];
     if (chessClockEnabled() && chess.moves.length >= 1) {
-      const now = performance.now();
-      const elapsed = Math.max(0, now - chess.clocks.lastTick);
-      chess.clocks[mover] = Math.max(0, chess.clocks[mover] - elapsed);
-      chess.clocks[mover] += tcObj.incMs;
+      if (!opts.fromRemote && !opts.isPremove) {
+        const elapsed = Math.max(0, performance.now() - chess.clocks.lastTick);
+        chess.clocks[mover] = Math.max(0, chess.clocks[mover] - elapsed);
+      }
+      if (!opts.fromRemote) chess.clocks[mover] += tcObj.incMs;
     }
     chess.clocks.lastTick = performance.now();
+    chess.premoveFiring = false;
+    if (chess.online) {
+      chess.online.flagCheckSentAt = 0;
+      chess.online.flagCheckDeadline = 0;
+    }
 
     const capturedPiece = move.ep ? { c: mover === 'w' ? 'b' : 'w', t: 'p' } : stBefore.board[move.to];
     chessMakeInPlace(chess.state, move);
@@ -4075,20 +4392,18 @@
     const opp = chess.state.turn === 'w' ? 'b' : 'w';
     const isCheck = chessIsAttacked(chess.state.board, chess.state.kingSq[chess.state.turn], opp);
     chess.moves.push({
-      from: move.from,
-      to: move.to,
-      promo: move.promo || null,
-      san,
+      from: move.from, to: move.to, promo: move.promo || null, san,
       stateAfter: chessCloneState(chess.state),
-      capturedByW: capW,
-      capturedByB: capB,
-      captured: !!capturedPiece,
-      isCheck,
+      capturedByW: capW, capturedByB: capB, captured: !!capturedPiece, isCheck,
     });
     chess.viewPly = chess.moves.length;
     chess.selectedSq = -1;
     chess.legalFromSelected = [];
-    chess.pendingPromo = null;
+    if (!opts.fromRemote || !chess.pendingPromo?.isPremove) chess.pendingPromo = null;
+    if (chess.drag && opts.fromRemote) {
+      if (chess.drag.ghost) chess.drag.ghost.remove();
+      chess.drag = null;
+    }
     if (chess.mode === 'local' && S.chess.flipLocal) chess.flipped = chess.state.turn === 'b';
 
     if (opts.isPremove) playChessSound('premove');
@@ -4105,25 +4420,18 @@
         gameId: chess.online.gameId,
         senderId: chessNet.id,
         seq: chess.online.seqOut,
+        ply: chess.moves.length,
         from: move.from,
         to: move.to,
         promo: move.promo || null,
-        whiteMs: Math.round(chess.clocks.w),
-        blackMs: Math.round(chess.clocks.b),
+        moverMs: Math.max(0, Math.round(chess.clocks[mover])),
       });
     }
 
-    // Check game end conditions
     const nextLegal = chessLegalMoves(chess.state);
     if (nextLegal.length === 0) {
-      if (isCheck) {
-        finishChessGame(mover, `${mover === 'w' ? 'White' : 'Black'} Won`, 'by Checkmate');
-        animateChessMove(move);
-        return;
-      }
-      finishChessGame('draw', 'Draw', 'by Stalemate');
-      animateChessMove(move);
-      return;
+      if (isCheck) { finishChessGame(mover, `${mover === 'w' ? 'White' : 'Black'} Won`, 'by Checkmate'); animateChessMove(move); return; }
+      finishChessGame('draw', 'Draw', 'by Stalemate'); animateChessMove(move); return;
     }
     if (chess.state.halfmove >= 100) { finishChessGame('draw', 'Draw', 'by 50-Move Rule'); animateChessMove(move); return; }
     if (chess.state.posCounts[pk] >= 3) { finishChessGame('draw', 'Draw', 'by Threefold Repetition'); animateChessMove(move); return; }
@@ -4132,43 +4440,42 @@
     renderChessAll();
     animateChessMove(move);
 
-    // Execute queued premove if it's now my turn
+    // Execute queued premove with 0ms clock cost and tracked timer so it can always be cancelled cleanly
     if ((chess.mode === 'bot' || chess.mode === 'online') && chess.state.turn === chess.myColor && chess.premoveQueue.length > 0) {
       const nextPm = chess.premoveQueue.shift();
-      const legalNow = chessLegalMoves(chess.state);
-      const pmMatch = legalNow.find((m) => m.from === nextPm.from && m.to === nextPm.to && (!m.promo || m.promo === (nextPm.promo || 'q')));
+      const pmMatch = nextLegal.find((m) => m.from === nextPm.from && m.to === nextPm.to && (!m.promo || m.promo === (nextPm.promo || 'q')));
       if (pmMatch) {
-        setTimeout(() => {
-          if (!chess.result && chess.state.turn === chess.myColor) applyChessMove(pmMatch, { isPremove: true });
-        }, 40);
+        chess.premoveFiring = true;
+        chess.premoveTimer = setTimeout(() => {
+          chess.premoveTimer = 0;
+          if (!chess.result && chess.state.turn === chess.myColor) {
+            applyChessMove(pmMatch, { isPremove: true });
+          } else {
+            chess.premoveFiring = false;
+          }
+        }, 12);
         return;
       }
-      chess.premoveQueue = [];
+      clearChessPremoves();
       renderChessAll();
     }
 
     maybeScheduleBotMove();
   }
-
   function maybeScheduleBotMove() {
-    if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor) return;
-    if (chess.botThinking) return;
-    chess.botThinking = true;
-    const cfg = CHESS_BOTS[S.chess.botLevel] || CHESS_BOTS.casual;
-    renderChessAll();
-    clearTimeout(chess.botTimer);
-    const minDelay = cfg.delayMinMs || 900;
-    const maxDelay = cfg.delayMaxMs || Math.max(minDelay, 1600);
-    const thinkDelay = minDelay + Math.random() * Math.max(0, maxDelay - minDelay);
+    if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor || chess.botThinking) return;
+    chess.botThinking = true; const cfg = CHESS_BOTS[S.chess.botLevel] || CHESS_BOTS.casual; renderChessAll(); clearTimeout(chess.botTimer);
+    const minD = cfg.delayMinMs || 700, maxD = cfg.delayMaxMs || Math.max(minD, 1400), targetDelay = minD + Math.random() * Math.max(0, maxD - minD);
     chess.botTimer = setTimeout(() => {
-      chess.botThinking = false;
-      if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor) return;
-      const move = chessChooseBotMove(chess.state, cfg);
-      if (move) applyChessMove(move);
-      else renderChessAll();
-    }, thinkDelay);
+      if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor) { chess.botThinking = false; return; }
+      const t0 = performance.now(), historyStates = [chess.startState, ...chess.moves.map((m) => m.stateAfter)];
+      const move = chessChooseBotMove(chess.state, cfg, historyStates);
+      chess.botTimer = setTimeout(() => {
+        chess.botThinking = false; if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor) return;
+        if (move) applyChessMove(move); else renderChessAll();
+      }, Math.max(0, targetDelay - (performance.now() - t0)));
+    }, 35);
   }
-
   function chessCanInteract() {
     if (chess.result) return false;
     if (chess.viewPly !== chess.moves.length) return false;
@@ -4393,9 +4700,7 @@
 
       if (e.button === 2) {
         if (chess.premoveQueue.length > 0) {
-          chess.premoveQueue = [];
-          chess.selectedSq = -1;
-          chess.legalFromSelected = [];
+          clearChessPremoves();
           renderChessAll();
           return;
         }
@@ -4507,16 +4812,23 @@
     const actionBar = h('div', { class: 'ch-action-bar' });
     const prefsBar = h('div', { class: 'ch-prefs-bar' });
     const reviewOverlay = h('div', { class: 'ch-review-overlay', hidden: true });
+    reviewOverlay.addEventListener('click', (event) => { if (event.target === reviewOverlay) closeChessReview(); });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && chess.review.open) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        closeChessReview();
-      }
+      if (!chess.review.open || isTypingTarget(event)) return;
+      if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); closeChessReview(); }
+      else if (chess.review.busy) return;
+      else if (event.code === 'ArrowLeft') { event.preventDefault(); event.stopImmediatePropagation(); if (chess.review.viewMode === 'pv' && chess.review.pvIndex > 0) stepChessReviewPV(-1); else selectChessReviewMove(chess.review.selectedPly - 1); }
+      else if (event.code === 'ArrowRight') { event.preventDefault(); event.stopImmediatePropagation(); if (chess.review.viewMode === 'pv') stepChessReviewPV(1); else selectChessReviewMove(chess.review.selectedPly + 1); }
+      else if (event.code === 'Home') { event.preventDefault(); event.stopImmediatePropagation(); selectChessReviewMove(0); }
+      else if (event.code === 'End') { event.preventDefault(); event.stopImmediatePropagation(); selectChessReviewMove(chess.review.moves.length); }
+      else if (event.code === 'KeyF' && !event.repeat) { event.preventDefault(); event.stopImmediatePropagation(); chess.flipped = !chess.flipped; renderChessReviewOverlay(); }
+      else if (event.code === 'KeyB' && !event.repeat) { event.preventDefault(); event.stopImmediatePropagation(); toggleChessReviewBest(); }
     }, true);
-
     const rightCol = h('div', { class: 'ch-right' }, modeBar, setupBox, onlineBox, chatBox, movesBox, navBar, actionBar, prefsBar);
-    const arena = h('div', { class: 'ch-arena' }, leftCol, rightCol, reviewOverlay);
+    const arena = h('div', { class: 'ch-arena' }, leftCol, rightCol);
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'keypress'].forEach((ev) => reviewOverlay.addEventListener(ev, (e) => e.stopPropagation()));
+    reviewOverlay.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    if (shadow && !reviewOverlay.isConnected) shadow.append(reviewOverlay);
 
     modePlayBtn.addEventListener('click', () => {
       chess.mode = 'bot';
@@ -4551,7 +4863,7 @@
     let name = color === 'w' ? 'White' : 'Black';
     let badge = '';
     if (chess.mode === 'bot') {
-      if (isBotSide) { name = `${botInfo.name}`; badge = `${botInfo.elo}`; }
+      if (isBotSide) { name = `${botInfo.name}`; badge = `${botInfo.elo} · ${botInfo.style}`; }
       else { name = getChessUsername(); badge = 'You'; }
     } else if (chess.mode === 'online') {
       if (color === chess.myColor) { name = getChessUsername(); badge = 'You'; }
@@ -4584,7 +4896,7 @@
     }, fmtChessClock(ms, timed));
     clockEl.hidden = !timed;
 
-    const avatar = h('div', { class: 'ch-avatar ' + color }, isBotSide ? '🤖' : (color === 'w' ? '♔' : '♚'));
+    const avatar = h('div', { class: 'ch-avatar ' + color, title: isBotSide ? botInfo.desc : '' }, isBotSide ? (botInfo.icon || '🤖') : (color === 'w' ? '♔' : '♚'));
     barEl.replaceChildren(
       avatar,
       h('div', { class: 'ch-pinfo' },
@@ -4767,7 +5079,7 @@
     if (chess.premoveQueue.length > 0 && !chess.result) {
       u.premoveStrip.replaceChildren(
         h('span', {}, `${chess.premoveQueue.length} premove${chess.premoveQueue.length > 1 ? 's' : ''} queued · Right-click board to cancel`),
-        h('button', { class: 'btn ch-mini-btn', onclick: () => { chess.premoveQueue = []; chess.selectedSq = -1; renderChessAll(); } }, 'Clear')
+        h('button', { class: 'btn ch-mini-btn', onclick: () => { clearChessPremoves(); renderChessAll(); } }, 'Clear')
       );
       u.premoveStrip.hidden = false;
     } else {
@@ -4907,253 +5219,157 @@
     else if (activeFocusId === 'roomcode') codeInput.focus();
   }
 
-  function getChessReviewState(ply) {
-    if (!ply) return chess.startState;
-    return chess.moves[ply - 1]?.stateAfter || chess.state;
+  function getChessReviewState(ply) { return !ply ? chess.startState : (chess.moves[ply - 1]?.stateAfter || chess.state); }
+  function getChessReviewPVState(row, steps) {
+    const base = chessCloneState(getChessReviewState(row.ply - 1)); let last = null;
+    for (let i = 0; i < Math.min(steps, (row.pv || []).length); i++) {
+      const pvMv = row.pv[i], mv = chessLegalMoves(base).find((m) => m.from === pvMv.from && m.to === pvMv.to && (m.promo || null) === (pvMv.promo || null));
+      if (!mv) break; chessMakeInPlace(base, mv); last = { from: mv.from, to: mv.to };
+    }
+    return { state: base, lastMove: last };
   }
-
   function getChessReviewExploreState() {
-    return chess.review.exploreState || getChessReviewState(chess.review.selectedPly);
+    if (chess.review.exploreState) return chess.review.exploreState;
+    const row = chess.review.moves.find((r) => r.ply === chess.review.selectedPly);
+    if (row && chess.review.viewMode === 'best') return getChessReviewState(row.ply - 1);
+    if (row && chess.review.viewMode === 'pv') return getChessReviewPVState(row, chess.review.pvIndex).state;
+    return getChessReviewState(chess.review.selectedPly);
   }
-
   function applyChessReviewMove(from, to) {
-    const state = getChessReviewExploreState();
-    const legal = chessLegalMoves(state);
-    const move = legal.find((m) => m.from === from && m.to === to && (!m.promo || m.promo === 'q'))
-      || legal.find((m) => m.from === from && m.to === to);
+    const state = getChessReviewExploreState(), legal = chessLegalMoves(state);
+    const move = legal.find((m) => m.from === from && m.to === to && (!m.promo || m.promo === 'q')) || legal.find((m) => m.from === from && m.to === to);
     if (!move) return false;
-    const next = chessCloneState(state);
-    chessMakeInPlace(next, move);
-    chess.review.exploreState = next;
-    chess.review.exploreLast = { from: move.from, to: move.to };
-    chess.review.exploreSelected = -1;
-    renderChessAll();
-    animateReviewPiecePath(move.from, move.to);
-    return true;
+    const next = chessCloneState(state); chessMakeInPlace(next, move);
+    Object.assign(chess.review, { exploreState: next, exploreLast: { from: move.from, to: move.to }, exploreSelected: -1 });
+    renderChessAll(); animateReviewPiecePath(move.from, move.to); return true;
   }
-
   function selectChessReviewSquare(sq) {
-    const selected = chess.review.exploreSelected;
-    if (selected >= 0 && applyChessReviewMove(selected, sq)) return;
-    const state = getChessReviewExploreState();
-    chess.review.exploreSelected = state.board[sq]?.c === state.turn ? sq : -1;
-    renderChessAll();
+    if (chess.review.exploreSelected >= 0 && applyChessReviewMove(chess.review.exploreSelected, sq)) return;
+    const state = getChessReviewExploreState(); chess.review.exploreSelected = state.board[sq]?.c === state.turn ? sq : -1; renderChessAll();
   }
-
   function chessReviewSqFromPoint(event, board) {
-    const rect = board.getBoundingClientRect();
-    const col = clamp(Math.floor(((event.clientX - rect.left) / rect.width) * 8), 0, 7);
-    const row = clamp(Math.floor(((event.clientY - rect.top) / rect.height) * 8), 0, 7);
-    const r = chess.flipped ? 7 - row : row;
-    const c = chess.flipped ? 7 - col : col;
-    return r * 8 + c;
+    const rect = board.getBoundingClientRect(), col = clamp(Math.floor(((event.clientX - rect.left) / rect.width) * 8), 0, 7), row = clamp(Math.floor(((event.clientY - rect.top) / rect.height) * 8), 0, 7);
+    return (chess.flipped ? 7 - row : row) * 8 + (chess.flipped ? 7 - col : col);
   }
-
   function animateReviewPiecePath(from, to) {
-    const board = chess.ui?.reviewOverlay?.querySelector('.ch-review-board');
-    const target = board?.children[chessVisibleIndex(to)]?.querySelector('.ch-review-piece');
+    const board = chess.ui?.reviewOverlay?.querySelector('.ch-review-board'), target = board?.children[chessVisibleIndex(to)]?.querySelector('.ch-review-piece');
     if (!board || !target) return;
-    const size = board.getBoundingClientRect().width / 8;
-    const fromIndex = chessVisibleIndex(from), toIndex = chessVisibleIndex(to);
-    const dx = ((fromIndex & 7) - (toIndex & 7)) * size;
-    const dy = ((fromIndex >> 3) - (toIndex >> 3)) * size;
-    const duration = S.chess.animationStyle === 'arcade' ? 330 : S.chess.animationStyle === 'classic' ? 240 : 150;
-    target.style.transition = 'none';
-    target.style.transform = `translate(${dx}px, ${dy}px) scale(.97)`;
-    // Commit the starting transform before requesting the transition.
-    void target.getBoundingClientRect();
-    requestAnimationFrame(() => {
-      if (!target.isConnected) return;
-      target.style.transition = `transform ${duration}ms cubic-bezier(.2,.8,.25,1)`;
-      target.style.transform = 'translate(0, 0) scale(1)';
-      setTimeout(() => {
-        if (target.isConnected) { target.style.transition = ''; target.style.transform = ''; }
-      }, duration + 45);
-    });
+    const size = board.getBoundingClientRect().width / 8, fi = chessVisibleIndex(from), ti = chessVisibleIndex(to);
+    const dx = ((fi & 7) - (ti & 7)) * size, dy = ((fi >> 3) - (ti >> 3)) * size, dur = S.chess.animationStyle === 'arcade' ? 300 : S.chess.animationStyle === 'classic' ? 220 : 140;
+    target.style.transition = 'none'; target.style.transform = `translate(${dx}px, ${dy}px) scale(.97)`; void target.getBoundingClientRect();
+    requestAnimationFrame(() => { if (!target.isConnected) return; target.style.transition = `transform ${dur}ms cubic-bezier(.2,.8,.25,1)`; target.style.transform = 'translate(0,0) scale(1)'; setTimeout(() => { if (target.isConnected) { target.style.transition = ''; target.style.transform = ''; } }, dur + 45); });
   }
-
   function createChessReviewBoard(ply) {
-    const exploring = !!chess.review.exploreState || chess.review.exploreSelected >= 0;
-    const state = chess.review.exploreState || getChessReviewState(ply);
-    const lastMove = chess.review.exploreState ? chess.review.exploreLast : (exploring ? null : (ply > 0 ? chess.moves[ply - 1] : null));
-    const reviewRow = exploring ? null : chess.review.moves.find((row) => row.ply === ply);
-    const legalTargets = new Set(chess.review.exploreSelected >= 0
-      ? chessLegalMoves(state).filter((m) => m.from === chess.review.exploreSelected).map((m) => m.to)
-      : []);
-    const board = h('div', { class: 'ch-review-board' });
-    const theme = CHESS_BOARD_THEMES[S.chess.boardTheme] || CHESS_BOARD_THEMES.green;
-    board.style.setProperty('--ch-light', theme.light);
-    board.style.setProperty('--ch-dark', theme.dark);
+    const exploring = !!chess.review.exploreState || chess.review.exploreSelected >= 0, rawRow = chess.review.moves.find((r) => r.ply === ply) || null;
+    const showingBest = !exploring && rawRow && chess.review.viewMode === 'best', showingPV = !exploring && rawRow && chess.review.viewMode === 'pv';
+    let state, lastMove;
+    if (chess.review.exploreState) { state = chess.review.exploreState; lastMove = chess.review.exploreLast; }
+    else if (showingBest) { state = getChessReviewState(ply - 1); lastMove = null; }
+    else if (showingPV) { const pvInfo = getChessReviewPVState(rawRow, chess.review.pvIndex); state = pvInfo.state; lastMove = pvInfo.lastMove; }
+    else { state = getChessReviewState(ply); lastMove = ply > 0 ? chess.moves[ply - 1] : null; }
+    const reviewRow = (!exploring && !showingPV && !showingBest) ? rawRow : null;
+    const legalTargets = new Set(chess.review.exploreSelected >= 0 ? chessLegalMoves(state).filter((m) => m.from === chess.review.exploreSelected).map((m) => m.to) : []);
+    const board = h('div', { class: 'ch-review-board' }), theme = CHESS_BOARD_THEMES[S.chess.boardTheme] || CHESS_BOARD_THEMES.green;
+    board.style.setProperty('--ch-light', theme.light); board.style.setProperty('--ch-dark', theme.dark); board.style.setProperty('--ch-coord-l', theme.coordLight); board.style.setProperty('--ch-coord-d', theme.coordDark);
     for (let vis = 0; vis < 64; vis++) {
-      const vr = vis >> 3, vc = vis & 7;
-      const r = chess.flipped ? 7 - vr : vr;
-      const c = chess.flipped ? 7 - vc : vc;
-      const sq = r * 8 + c;
-      const cell = h('div', {
-        class: 'ch-review-sq ' + (((r + c) & 1) ? 'dark' : 'light')
-          + (chess.review.exploreSelected === sq ? ' selected' : '')
-          + (legalTargets.has(sq) ? ' legal-target' : ''),
-      });
+      const vr = vis >> 3, vc = vis & 7, r = chess.flipped ? 7 - vr : vr, c = chess.flipped ? 7 - vc : vc, sq = r * 8 + c;
+      const cell = h('div', { class: 'ch-review-sq ' + (((r + c) & 1) ? 'dark' : 'light') + (chess.review.exploreSelected === sq ? ' selected' : '') + (legalTargets.has(sq) ? ' legal-target' : '') });
       if (lastMove && (lastMove.from === sq || lastMove.to === sq)) cell.classList.add('last-move');
       if (vc === 0) cell.append(h('span', { class: 'ch-review-coord rank' }, CHESS_RANKS[r]));
       if (vr === 7) cell.append(h('span', { class: 'ch-review-coord file' }, CHESS_FILES[c]));
       const piece = state.board[sq];
       if (piece) cell.append(h('div', { class: 'ch-review-piece' }, createChessPieceSvg(piece.c, piece.t)));
-      if (reviewRow && reviewRow.playedTo === sq) {
-        cell.append(h('span', { class: 'ch-review-grade ' + reviewRow.label.toLowerCase(), title: reviewRow.label }, chessReviewIcon(reviewRow.label)));
-      }
+      if (reviewRow && reviewRow.playedTo === sq) cell.append(h('span', { class: 'ch-review-grade ' + reviewRow.label.toLowerCase(), title: reviewRow.label }, chessReviewIcon(reviewRow.label)));
       if (legalTargets.has(sq)) cell.append(h('span', { class: 'ch-review-legal-dot' }));
       board.append(cell);
     }
-
-    board.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
-      const sq = chessReviewSqFromPoint(event, board);
-      const stateNow = getChessReviewExploreState();
-      if (stateNow.board[sq]?.c === stateNow.turn) {
-        chess.review.dragFrom = sq;
-        try { board.setPointerCapture(event.pointerId); } catch (_) {}
-        event.preventDefault();
-      }
-    });
-    board.addEventListener('pointerup', (event) => {
-      if (event.button !== 0 || chess.review.dragFrom < 0) return;
-      const from = chess.review.dragFrom;
-      const to = chessReviewSqFromPoint(event, board);
-      chess.review.dragFrom = -1;
-      chess.review.suppressClick = true;
-      if (!applyChessReviewMove(from, to)) selectChessReviewSquare(to);
-      setTimeout(() => { chess.review.suppressClick = false; }, 0);
-      event.preventDefault();
-    });
+    board.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; const sq = chessReviewSqFromPoint(e, board), st = getChessReviewExploreState(); if (st.board[sq]?.c === st.turn) { chess.review.dragFrom = sq; try { board.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); } });
+    board.addEventListener('pointerup', (e) => { if (e.button !== 0 || chess.review.dragFrom < 0) return; const from = chess.review.dragFrom, to = chessReviewSqFromPoint(e, board); chess.review.dragFrom = -1; chess.review.suppressClick = true; if (!applyChessReviewMove(from, to)) selectChessReviewSquare(to); setTimeout(() => { chess.review.suppressClick = false; }, 0); e.preventDefault(); });
     board.addEventListener('pointercancel', () => { chess.review.dragFrom = -1; });
-    board.addEventListener('click', (event) => {
-      if (chess.review.suppressClick) return;
-      selectChessReviewSquare(chessReviewSqFromPoint(event, board));
-    });
-
-    // An alternative belongs to the position before the played move. Only
-    // draw it when its source still contains the moving side's piece.
-    if (reviewRow && reviewRow.showAlternative && reviewRow.label !== 'Brilliant'
-      && state.board[reviewRow.bestFrom]?.c === reviewRow.color) {
+    board.addEventListener('click', (e) => { if (!chess.review.suppressClick) selectChessReviewSquare(chessReviewSqFromPoint(e, board)); });
+    const drawBestArrow = rawRow && rawRow.showAlternative && (showingBest || (!exploring && !showingPV && state.board[rawRow.bestFrom]?.c === rawRow.color && state.board[rawRow.bestFrom]?.t === rawRow.bestPieceType));
+    if (drawBestArrow) {
       const arrowSvg = svgEl('svg', { viewBox: '0 0 800 800', class: 'ch-review-arrow' });
-      const center = (sq) => {
-        const r = sq >> 3, c = sq & 7;
-        const vr = chess.flipped ? 7 - r : r;
-        const vc = chess.flipped ? 7 - c : c;
-        return [vc * 100 + 50, vr * 100 + 50];
-      };
-      const [x1, y1] = center(reviewRow.bestFrom);
-      const [x2, y2] = center(reviewRow.bestTo);
-      const dx = x2 - x1, dy = y2 - y1;
-      const len = Math.hypot(dx, dy) || 1;
-      const ex = x2 - (dx / len) * 18, ey = y2 - (dy / len) * 18;
-      arrowSvg.append(
-        svgEl('defs', {},
-          svgEl('marker', { id: 'ch-review-arrowhead', markerWidth: 5, markerHeight: 5, refX: 3.2, refY: 2.5, orient: 'auto' },
-            svgEl('polygon', { points: '0 0, 5 2.5, 0 5', fill: '#ff3e9e' })
-          )
-        ),
-        svgEl('line', { x1, y1, x2: ex, y2: ey, stroke: '#ff3e9e', 'stroke-width': 14, 'stroke-linecap': 'round', 'marker-end': 'url(#ch-review-arrowhead)' })
-      );
+      const ctr = (sq) => [(chess.flipped ? 7 - (sq & 7) : (sq & 7)) * 100 + 50, (chess.flipped ? 7 - (sq >> 3) : (sq >> 3)) * 100 + 50];
+      const [x1, y1] = ctr(rawRow.bestFrom), [x2, y2] = ctr(rawRow.bestTo), dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, col = showingBest ? '#4ade80' : 'rgba(74,222,128,0.78)';
+      arrowSvg.append(svgEl('defs', {}, svgEl('marker', { id: 'ch-review-arrowhead', markerWidth: 5, markerHeight: 5, refX: 3.2, refY: 2.5, orient: 'auto' }, svgEl('polygon', { points: '0 0, 5 2.5, 0 5', fill: col }))), svgEl('line', { x1, y1, x2: x2 - (dx / len) * 20, y2: y2 - (dy / len) * 20, stroke: col, 'stroke-width': showingBest ? 16 : 12, 'stroke-dasharray': showingBest ? '' : '24 16', 'stroke-linecap': 'round', 'marker-end': 'url(#ch-review-arrowhead)' }));
       board.append(arrowSvg);
     }
     return board;
   }
-
   function createChessReviewGraph(rows) {
-    const graph = h('div', { class: 'ch-review-graph' });
-    graph.append(h('div', { class: 'ch-review-graph-zero' }));
+    const graph = h('div', { class: 'ch-review-graph' }); graph.append(h('div', { class: 'ch-review-graph-zero' }));
     for (const row of rows) {
-      const positive = row.eval >= 0;
-      const magnitude = clamp(Math.abs(row.eval) / 700 * 50, 4, 48);
-      const bar = h('div', {
-        class: 'ch-review-graph-bar ' + (positive ? 'white' : 'black'),
-        style: `height:${magnitude}%;transform:translateY(${positive ? '-50%' : '50%'});`,
-        title: `Move ${row.ply}: ${chessReviewEvalText(row.eval)}`,
-      });
-      graph.append(bar);
+      const pos = row.eval >= 0, mag = clamp(Math.abs(row.eval) / 700 * 50, 4, 48);
+      graph.append(h('button', { type: 'button', class: 'ch-review-graph-bar ' + (pos ? 'white' : 'black') + (row.ply === chess.review.selectedPly ? ' active' : ''), style: `height:${mag}%;transform:translateY(${pos ? '-50%' : '50%'});`, title: `Move ${Math.ceil(row.ply / 2)}${row.color === 'w' ? '.' : '...'}${row.san} (${row.label}) · ${chessReviewEvalText(row.eval)}`, onclick: () => selectChessReviewMove(row.ply) }));
     }
     return graph;
   }
-
-  function renderChessReviewOverlay() {
-    const overlay = chess.ui?.reviewOverlay;
-    if (!overlay) return;
-    if (!chess.review.open) {
-      overlay.hidden = true;
-      overlay.replaceChildren();
-      return;
+  function createChessReviewBreakdown() {
+    const keys = [
+      ['Brilliant','!!','brilliant'],['Great','!','great'],['Best','★','best'],['Excellent','✓','excellent'],
+      ['Good','·','good'],['Book','📖','book'],['Inaccuracy','?!','inaccuracy'],['Mistake','?','mistake'],
+      ['Miss','×','miss'],['Blunder','??','blunder'],
+    ], table = h('div', { class: 'ch-review-breakdown' });
+    for (const [label, icon, cls] of keys) {
+      const wc = chess.review.counts?.w?.[label] || 0, bc = chess.review.counts?.b?.[label] || 0;
+      if (!wc && !bc) continue;
+      table.append(h('div', { class: 'ch-rb-row' }, h('span', { class: 'ch-rb-num' }, String(wc)), h('span', { class: 'ch-rb-tag ' + cls }, `${icon} ${label}`), h('span', { class: 'ch-rb-num' }, String(bc))));
     }
-
+    return table;
+  }
+  function renderChessReviewOverlay() {
+    const overlay = chess.ui?.reviewOverlay; if (!overlay) return;
+    if (!chess.review.open) { overlay.hidden = true; overlay.replaceChildren(); return; }
     overlay.hidden = false;
-    const rows = chess.review.moves || [];
-    const selected = rows.find((row) => row.ply === chess.review.selectedPly)
-      || (chess.review.selectedPly === 0 ? null : rows[rows.length - 1]);
-    const selectedPly = selected ? selected.ply : 0;
-    const moveButtons = rows.map((row) => h('button', {
-      class: 'ch-review-move' + (selected && row.ply === selected.ply ? ' selected' : ''),
-      onclick: () => selectChessReviewMove(row.ply),
-    },
-      h('span', { class: 'ch-review-num' }, `${Math.ceil(row.ply / 2)}${row.color === 'w' ? '.' : '...'}`),
-      h('span', { class: 'ch-review-san' }, row.san),
-      h('span', { class: 'ch-review-label ' + row.label.toLowerCase() }, row.label),
-      h('span', { class: 'ch-review-acc' }, `${row.accuracy}%`)
-    ));
-
-    const evalScore = selected ? selected.eval : 0;
-    const evalFill = clamp(50 - evalScore / 1400 * 50, 7, 93);
-    const coach = chess.review.exploreState
-      ? h('div', { class: 'ch-review-coach' },
-        h('div', { class: 'ch-review-coach-title' }, 'Analysis mode'),
-        h('div', { class: 'ch-review-coach-text' }, 'Click any piece, then a highlighted square. Both sides are allowed, and only legal moves can be played.'),
-        h('div', { class: 'ch-review-better' }, 'Use the review arrows to return to the recorded game.')
-      )
-      : chess.review.busy
-      ? h('div', { class: 'ch-review-loading' }, h('span', { class: 'ch-review-spinner' }), `Analyzing ${rows.length}/${chess.moves.length} moves…`)
-      : h('div', { class: 'ch-review-coach' },
-        h('div', { class: 'ch-review-coach-title' }, selected ? `Coach · Move ${selected.ply}` : 'Coach'),
-        selected ? h('div', { class: 'ch-review-live-grade ' + selected.label.toLowerCase() }, `${selected.label} · ${selected.accuracy}% accuracy`) : null,
-        h('div', { class: 'ch-review-coach-text' }, selected ? selected.tip : 'Select a move to inspect the position.'),
-        selected && selected.showAlternative && selected.label !== 'Brilliant' ? h('div', { class: 'ch-review-better' }, `Suggested move: ${selected.bestSan}`) : null
-      );
-
+    const rows = chess.review.moves || [], selected = rows.find((r) => r.ply === chess.review.selectedPly) || (chess.review.selectedPly === 0 ? null : rows[rows.length - 1]), selectedPly = selected ? selected.ply : 0;
+    const moveButtons = rows.map((row) => h('button', { class: 'ch-review-move' + (selected && row.ply === selected.ply ? ' selected' : ''), onclick: () => selectChessReviewMove(row.ply) }, h('span', { class: 'ch-review-num' }, `${Math.ceil(row.ply / 2)}${row.color === 'w' ? '.' : '...'}`), h('span', { class: 'ch-review-san' }, row.san), h('span', { class: 'ch-review-label ' + row.label.toLowerCase() }, `${chessReviewIcon(row.label)} ${row.label}`), h('span', { class: 'ch-review-acc' }, `${row.accuracy}%`)));
+    const evalScore = selected ? selected.eval : 0, md = chessMateDistance(evalScore), evalFill = clamp(50 - (md > 0 ? 50 : md < 0 ? -50 : evalScore / 1400 * 50), 5, 95);
+    const pvChips = selected && selected.pv?.length && selected.showAlternative ? h('div', { class: 'ch-review-pv' }, h('span', { class: 'ch-review-pv-lbl' }, 'Best line:'), ...selected.pv.slice(0, 6).map((step, idx) => h('button', { type: 'button', class: 'ch-review-pv-btn' + (chess.review.viewMode === 'pv' && chess.review.pvIndex === idx + 1 ? ' active' : ''), onclick: () => { Object.assign(chess.review, { exploreState: null, exploreSelected: -1, viewMode: 'pv', pvIndex: idx + 1 }); renderChessReviewOverlay(); } }, step.san))) : null;
+    const coachActions = selected && !chess.review.busy ? h('div', { class: 'ch-review-coach-btns' }, selected.showAlternative ? h('button', { type: 'button', class: 'btn ch-mini-btn' + (chess.review.viewMode === 'best' ? ' active' : ''), onclick: () => toggleChessReviewBest() }, chess.review.viewMode === 'best' ? '↩ Show Played' : `💡 Show ${selected.bestSan} (B)`) : null, selected.showAlternative && selected.pv?.length ? h('button', { type: 'button', class: 'btn ch-mini-btn', onclick: () => stepChessReviewPV(1) }, chess.review.viewMode === 'pv' ? `Next PV (${chess.review.pvIndex}/${selected.pv.length})` : '▶ Best Line') : null, selected.showAlternative ? h('button', { type: 'button', class: 'btn ch-mini-btn', onclick: retryChessReviewMove }, '↺ Retry') : null, chess.review.exploreState || chess.review.viewMode !== 'after' ? h('button', { type: 'button', class: 'btn ch-mini-btn active', onclick: () => selectChessReviewMove(selectedPly) }, 'Return') : null) : null;
+    const coach = chess.review.exploreState ? h('div', { class: 'ch-review-coach' }, h('div', { class: 'ch-review-coach-title' }, 'Analysis Board'), h('div', { class: 'ch-review-coach-text' }, 'Try alternative legal moves freely for both sides.'), coachActions) : chess.review.busy ? h('div', { class: 'ch-review-loading' }, h('span', { class: 'ch-review-spinner' }), h('div', { style: 'flex:1;' }, h('div', {}, `Analyzing position… ${chess.review.progress || 0}%`), h('div', { class: 'ch-review-pbar' }, h('div', { class: 'ch-review-pbar-fill', style: `width:${chess.review.progress || 0}%` })))) : h('div', { class: 'ch-review-coach' }, h('div', { class: 'ch-review-coach-title' }, selected ? `Coach · Move ${Math.ceil(selected.ply / 2)}${selected.color === 'w' ? '.' : '...'}${selected.san}` : 'Coach'), selected ? h('div', { class: 'ch-review-live-grade ' + selected.label.toLowerCase() }, `${chessReviewIcon(selected.label)} ${selected.label} · ${selected.accuracy}% acc`) : null, h('div', { class: 'ch-review-coach-text' }, selected ? selected.tip : 'Pick a move from the list or click the evaluation graph.'), pvChips, coachActions);
+    const modeSwitch = h('div', { class: 'ch-review-modes' }, h('button', { type: 'button', class: 'btn ch-mini-btn' + (chess.review.mode === 'fast' ? ' active' : ''), onclick: () => buildChessReview('fast') }, 'Fast'), h('button', { type: 'button', class: 'btn ch-mini-btn' + (chess.review.mode === 'deep' ? ' active' : ''), onclick: () => buildChessReview('deep') }, 'Deep'), h('button', { type: 'button', class: 'btn ch-mini-btn', title: 'Flip review board (F)', onclick: () => { chess.flipped = !chess.flipped; renderChessReviewOverlay(); } }, '⇅'), h('button', { class: 'ch-review-close', type: 'button', 'aria-label': 'Close game review', onclick: closeChessReview }, '✕ Close'));
+    const wElo = chess.review.perfElo?.w ? `~${chess.review.perfElo.w}` : '—', bElo = chess.review.perfElo?.b ? `~${chess.review.perfElo.b}` : '—';
     overlay.replaceChildren(
       h('div', { class: 'ch-review-card' },
         h('div', { class: 'ch-review-head' },
           h('div', {},
             h('div', { class: 'ch-review-title' }, 'Game Review'),
-            h('div', { class: 'ch-review-subtitle' }, chess.review.busy ? 'Local engine analysis' : 'Accuracy · evaluation · coach')
+            h('div', { class: 'ch-review-subtitle' }, chess.review.busy ? `${chess.review.mode === 'deep' ? 'Deep' : 'Fast'} multi-PV analysis` : `Win% accuracy · ACPL · Est. Elo (${chess.review.mode === 'deep' ? 'Deep d6' : 'Fast d4'})`)
           ),
-          h('button', { class: 'ch-review-close', type: 'button', 'aria-label': 'Close game review', onclick: closeChessReview }, '✕ Close')
+          modeSwitch
         ),
-        h('div', { class: 'ch-review-accuracy' },
-          h('div', { class: 'ch-review-player white' }, h('span', {}, 'White accuracy'), h('strong', {}, `${chess.review.accuracy.w || 0}%`)),
-          h('div', { class: 'ch-review-player black' }, h('span', {}, 'Black accuracy'), h('strong', {}, `${chess.review.accuracy.b || 0}%`))
-        ),
-        h('div', { class: 'ch-review-stage' },
-          h('div', { class: 'ch-review-evalbar' },
-            h('div', { class: 'ch-review-eval-black', style: `height:${evalFill}%;` }),
-            h('span', { class: 'ch-review-eval-text' }, chessReviewEvalText(evalScore))
+        h('div', { class: 'ch-review-scroll' },
+          h('div', { class: 'ch-review-accuracy' },
+            h('div', { class: 'ch-review-player white' }, h('div', {}, h('span', {}, 'White'), h('div', { class: 'ch-rp-sub' }, `ACPL ${chess.review.acpl?.w ?? 0} · Est. ${wElo}`)), h('strong', {}, `${chess.review.accuracy.w || 0}%`)),
+            h('div', { class: 'ch-review-player black' }, h('div', {}, h('span', {}, 'Black'), h('div', { class: 'ch-rp-sub' }, `ACPL ${chess.review.acpl?.b ?? 0} · Est. ${bElo}`)), h('strong', {}, `${chess.review.accuracy.b || 0}%`))
           ),
-          createChessReviewBoard(selectedPly),
-          h('div', { class: 'ch-review-side' },
-            h('div', { class: 'ch-review-side-title' }, 'Evaluation'),
-            h('div', { class: 'ch-review-summary' }, `Overall accuracy · White ${chess.review.accuracy.w || 0}% · Black ${chess.review.accuracy.b || 0}%`),
-            createChessReviewGraph(rows),
-            coach
-          )
-        ),
-        h('div', { class: 'ch-review-nav' },
-          h('button', { class: 'btn ch-review-nav-btn', disabled: selectedPly <= 0, onclick: () => selectChessReviewMove(selectedPly - 1) }, '←'),
-          h('span', { class: 'ch-review-nav-label' }, selectedPly ? `Move ${selectedPly} / ${rows.length}` : 'Starting position'),
-          h('button', { class: 'btn ch-review-nav-btn', disabled: selectedPly >= rows.length, onclick: () => selectChessReviewMove(selectedPly + 1) }, '→')
-        ),
-        h('div', { class: 'ch-review-list' }, moveButtons.length ? moveButtons : h('div', { class: 'ch-empty-note' }, 'The review will appear here after analysis starts.'))
+          h('div', { class: 'ch-review-stage' },
+            h('div', { class: 'ch-review-evalbar' },
+              h('div', { class: 'ch-review-eval-black', style: `height:${evalFill}%;` }),
+              h('span', { class: 'ch-review-eval-text' }, chessReviewEvalText(evalScore))
+            ),
+            createChessReviewBoard(selectedPly),
+            h('div', { class: 'ch-review-side' },
+              h('div', { class: 'ch-review-side-title' }, 'Evaluation (click bar to jump)'),
+              createChessReviewGraph(rows),
+              coach,
+              !chess.review.busy ? createChessReviewBreakdown() : null
+            )
+          ),
+          h('div', { class: 'ch-review-nav' },
+            h('button', { class: 'btn ch-review-nav-btn', title: 'Start (Home)', disabled: selectedPly <= 0, onclick: () => selectChessReviewMove(0) }, '⏮'),
+            h('button', { class: 'btn ch-review-nav-btn', title: 'Previous (←)', disabled: selectedPly <= 0, onclick: () => selectChessReviewMove(selectedPly - 1) }, '←'),
+            h('span', { class: 'ch-review-nav-label' }, selectedPly ? `Move ${selectedPly} / ${rows.length}` : 'Starting position'),
+            h('button', { class: 'btn ch-review-nav-btn', title: 'Next (→)', disabled: selectedPly >= rows.length, onclick: () => selectChessReviewMove(selectedPly + 1) }, '→'),
+            h('button', { class: 'btn ch-review-nav-btn', title: 'End (End)', disabled: selectedPly >= rows.length, onclick: () => selectChessReviewMove(rows.length) }, '⏭')
+          ),
+          h('div', { class: 'ch-review-list' }, moveButtons.length ? moveButtons : h('div', { class: 'ch-empty-note' }, 'Moves will appear here once analysis completes.'))
+        )
       )
     );
-  }
 
+  }
   function renderChessAll() {
     const u = chess.ui;
     if (!u) return;
@@ -5164,33 +5380,14 @@
     // Setup box (Bot or Local)
     if (chess.mode === 'bot') {
       u.setupBox.hidden = false;
-      const botSel = h('select', { style: 'flex:1; min-width:0; padding:5px 8px; font-size:12px;' },
-        Object.entries(CHESS_BOTS).map(([k, b]) => h('option', { value: k }, `${b.name} (${b.elo}) · ${b.desc}`))
-      );
-      botSel.value = S.chess.botLevel || 'casual';
-      botSel.addEventListener('change', () => {
-        S.chess.botLevel = botSel.value;
-        save();
-        resetChessGame({ mode: 'bot' });
-      });
-
-      const colSel = h('select', { style: 'padding:5px 6px; font-size:12px;' },
-        [['random', '🎲'], ['w', '♔ W'], ['b', '♚ B']].map(([k, v]) => h('option', { value: k }, v))
-      );
+      const activeBot = CHESS_BOTS[S.chess.botLevel] || CHESS_BOTS.casual;
+      const botSel = h('select', { style: 'flex:1; min-width:0; padding:5px 8px; font-size:12px;' }, Object.entries(CHESS_BOTS).map(([k, b]) => h('option', { value: k }, `${b.icon || '🤖'} ${b.name} (${b.elo}) · ${b.style}`)));
+      botSel.value = CHESS_BOTS[S.chess.botLevel] ? S.chess.botLevel : 'casual';
+      botSel.addEventListener('change', () => { S.chess.botLevel = botSel.value; save(); resetChessGame({ mode: 'bot' }); });
+      const colSel = h('select', { style: 'padding:5px 6px; font-size:12px;' }, [['random', '🎲'], ['w', '♔ W'], ['b', '♚ B']].map(([k, v]) => h('option', { value: k }, v)));
       colSel.value = S.chess.playAs || 'random';
-      colSel.addEventListener('change', () => {
-        S.chess.playAs = colSel.value;
-        save();
-        resetChessGame({ mode: 'bot' });
-      });
-
-      u.setupBox.replaceChildren(
-        h('div', { class: 'ch-inline-row' }, botSel, colSel),
-        h('div', { class: 'ch-inline-row' },
-          h('span', { class: 'ch-bot-clock-note' }, '⏱ Bot games are untimed'),
-          h('button', { class: 'btn active ch-mini-btn', style: 'flex:1;', onclick: () => resetChessGame({ mode: 'bot' }) }, chess.botThinking ? 'Thinking…' : 'New Bot Game')
-        )
-      );
+      colSel.addEventListener('change', () => { S.chess.playAs = colSel.value; save(); resetChessGame({ mode: 'bot' }); });
+      u.setupBox.replaceChildren(h('div', { class: 'ch-inline-row' }, botSel, colSel), h('div', { class: 'ch-bot-meta-desc' }, `${activeBot.icon || '🤖'} ${activeBot.desc}`), h('div', { class: 'ch-inline-row' }, h('span', { class: 'ch-bot-clock-note' }, '⏱ Bot games are untimed'), h('button', { class: 'btn active ch-mini-btn', style: 'flex:1;', onclick: () => resetChessGame({ mode: 'bot' }) }, chess.botThinking ? 'Thinking…' : 'New Bot Game')));
     } else if (chess.mode === 'local') {
       u.setupBox.hidden = false;
       const tcSel = h('select', { style: 'flex:1; padding:5px 6px; font-size:12px;' },
@@ -5354,10 +5551,10 @@
       }, 'Hide Tab')
     );
 
-    const opening = chessOpeningInfo();
+    const opening = chessOpeningInfo(chess.viewPly);
     u.openingBar.replaceChildren(
-      h('span', { class: 'ch-opening-kicker' }, 'OPENING'),
-      h('span', { class: 'ch-opening-name' }, opening.name),
+      h('span', { class: 'ch-opening-kicker' }, opening.eco || 'OPENING'),
+      h('span', { class: 'ch-opening-name', title: opening.name }, opening.name),
       opening.ply ? h('span', { class: 'ch-opening-ply' }, `${opening.ply} ply`) : null
     );
     renderChessBoard();
@@ -5367,7 +5564,7 @@
   function tickChessClocks() {
     if (!chess.ui || chess.result || !chessClockEnabled()) return;
     const tcObj = CHESS_TIME_CONTROLS[chess.timeControl] || CHESS_TIME_CONTROLS['3+2'];
-    if (!tcObj.baseMs || chess.moves.length < 1) {
+    if (!tcObj.baseMs || chess.moves.length < 1 || chess.premoveFiring) {
       chess.clocks.lastTick = performance.now();
       return;
     }
@@ -5384,12 +5581,28 @@
 
     if (chess.clocks[active] <= 0) {
       const winner = active === 'w' ? 'b' : 'w';
-      if (chessTimeoutDraw(chess.state.board, winner)) {
-        finishChessGame('draw', 'Draw', 'Timeout vs Insufficient Material');
+      if (chess.mode === 'online' && chess.online.active && chessNet.gameSub) {
+        if (active === chess.myColor) {
+          chessPublish(chessNet.gameSub, { type: 'timeout', gameId: chess.online.gameId, senderId: chessNet.id, loser: chess.myColor, ply: chess.moves.length });
+          if (chessTimeoutDraw(chess.state.board, winner)) finishChessGame('draw', 'Draw', 'Timeout vs Insufficient Material');
+          else finishChessGame(winner, `${winner === 'w' ? 'White' : 'Black'} Won`, 'on Time');
+          return;
+        }
+        if (!chess.online.flagCheckSentAt) {
+          chess.online.flagCheckSentAt = now;
+          chess.online.flagCheckDeadline = now + 2500;
+          chessPublish(chessNet.gameSub, { type: 'flag_check', gameId: chess.online.gameId, senderId: chessNet.id, ply: chess.moves.length });
+        } else if (now >= chess.online.flagCheckDeadline) {
+          chessPublish(chessNet.gameSub, { type: 'timeout', gameId: chess.online.gameId, senderId: chessNet.id, loser: active, ply: chess.moves.length });
+          if (chessTimeoutDraw(chess.state.board, winner)) finishChessGame('draw', 'Draw', 'Timeout vs Insufficient Material');
+          else finishChessGame(winner, `${winner === 'w' ? 'White' : 'Black'} Won`, 'on Time');
+          return;
+        }
       } else {
-        finishChessGame(winner, `${winner === 'w' ? 'White' : 'Black'} Won`, 'on Time');
+        if (chessTimeoutDraw(chess.state.board, winner)) finishChessGame('draw', 'Draw', 'Timeout vs Insufficient Material');
+        else finishChessGame(winner, `${winner === 'w' ? 'White' : 'Black'} Won`, 'on Time');
+        return;
       }
-      return;
     }
 
     if (menuOpen && activeTab === 'chess') {
@@ -5406,7 +5619,6 @@
       updateBarClock(chess.ui.botBar, botColor);
     }
   }
-
   /* =====================================================================
    *  UI 2 (Modern): overrides layered on top of the Classic styles
    * ===================================================================== */
@@ -6373,95 +6585,88 @@ select:focus { border-color: #67a646; }
 .ch-sq.last-to.capture::after { content: ''; position: absolute; z-index: 1; width: 80%; height: 80%; border: 2px solid rgba(236,54,91,0.58); border-radius: 50%; pointer-events: none; animation: ch-capture-flash 180ms ease-out both; }
 
 /* Post-game local coach / review panel. */
-.ch-review-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 18px; overflow: auto; background: rgba(7,6,12,0.78); backdrop-filter: blur(6px); }
-.ch-review-overlay[hidden] { display: none; }
-.ch-review-card { width: min(860px, calc(100vw - 36px)); max-height: calc(100vh - 36px); display: flex; flex-direction: column; gap: 10px; padding: 16px; overflow: auto; color: #fff; background: rgba(19,17,28,0.99); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 13px; box-shadow: 0 18px 55px rgba(0,0,0,0.72); }
-.ch-review-head { position: sticky; top: -16px; z-index: 12; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-top: 16px; margin-top: -16px; background: rgba(19,17,28,0.99); }
-.ch-review-close { appearance: none; position: fixed; top: 24px; right: 24px; z-index: 200; cursor: pointer; padding: 12px 18px; border: 2px solid #ff69ac; border-radius: 8px; background: #302333; color: #fff; font: inherit; font-weight: 700; box-shadow: 0 4px 16px #0008; }
-.ch-review-close:hover, .ch-review-close:focus-visible { background: #63344f; outline: 2px solid #ff69ac; }
-.ch-review-title { font-size: 19px; font-weight: 850; letter-spacing: 0.02em; }
-.ch-review-subtitle { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,0.5); }
-.ch-review-accuracy { position: sticky; top: 35px; z-index: 11; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 3px 0; background: rgba(19,17,28,0.99); }
-.ch-review-player { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); font-size: 11px; color: rgba(255,255,255,0.64); }
-.ch-review-player strong { font-size: 18px; color: #fff; }
-.ch-review-player.white strong { color: #f7f4e8; }
-.ch-review-player.black strong { color: #ff7ec1; }
-.ch-review-stage { display: grid; grid-template-columns: 28px minmax(300px, 1.15fr) minmax(230px, .75fr); gap: 11px; align-items: stretch; min-height: 0; }
-.ch-review-evalbar { position: relative; min-height: 280px; overflow: hidden; border-radius: 5px; background: #f2f2ef; border: 1px solid rgba(0,0,0,0.55); }
-.ch-review-eval-black { position: absolute; inset: 0 0 auto; background: #24232a; transition: height .2s ease; }
-.ch-review-eval-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; transform: rotate(180deg); font: 800 9px ui-monospace, Consolas, monospace; color: #ff7ec1; mix-blend-mode: difference; }
-.ch-review-board { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1; width: 100%; max-width: 520px; max-height: none; justify-self: center; border: 2px solid rgba(0,0,0,0.55); box-shadow: 0 8px 22px rgba(0,0,0,0.45); overflow: hidden; }
-.ch-review-sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.ch-review-sq.light { background: var(--ch-light, #eeeed2); }
-.ch-review-sq.dark { background: var(--ch-dark, #769656); }
-.ch-review-sq.last-move { box-shadow: inset 0 0 0 2px rgba(236,54,91,0.95); background-image: linear-gradient(rgba(236,54,91,0.14), rgba(236,54,91,0.14)); }
-.ch-review-sq.selected { box-shadow: inset 0 0 0 3px #ff3e9e; }
-.ch-review-sq.legal-target { background-image: radial-gradient(circle, rgba(255,62,158,0.72) 0 10%, transparent 11%); }
-.ch-review-sq.legal-target:has(.ch-review-piece) { background-image: none; }
-.ch-review-sq.legal-target:has(.ch-review-piece)::after { content: ''; position: absolute; inset: 5%; border: 3px solid rgba(255,62,158,0.8); border-radius: 50%; pointer-events: none; }
-.ch-review-piece { width: 87%; height: 87%; display: flex; align-items: center; justify-content: center; }
-.ch-review-piece .ch-piece-svg { width: 100%; height: 100%; }
-.ch-review-arrow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
-.ch-review-grade { position: absolute; top: 3px; right: 3px; z-index: 5; min-width: 16px; height: 16px; padding: 0 3px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 9px; font-weight: 900; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,0.45); }
-.ch-review-grade.brilliant { color: #14251d; background: #54e39a; }
-.ch-review-grade.best, .ch-review-grade.excellent { color: #17311e; background: #a7e875; }
-.ch-review-grade.good { color: #fff; background: #628f49; }
-.ch-review-grade.inaccuracy { color: #34270b; background: #ffd166; }
-.ch-review-grade.mistake { color: #3a2108; background: #f59e0b; }
-.ch-review-grade.blunder { color: #fff; background: #ef476f; }
-.ch-review-coord { position: absolute; z-index: 1; font-size: 7px; font-weight: 800; line-height: 1; pointer-events: none; }
-.ch-review-coord.rank { top: 2px; left: 2px; }
-.ch-review-coord.file { right: 2px; bottom: 1px; }
-.ch-review-sq.light .ch-review-coord { color: var(--ch-coord-l, #769656); }
-.ch-review-sq.dark .ch-review-coord { color: var(--ch-coord-d, #eeeed2); }
-.ch-review-side { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.ch-review-side-title { font-size: 10px; font-weight: 800; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: .08em; }
-.ch-review-summary { padding: 6px 7px; border-radius: 6px; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); font-size: 10px; font-weight: 800; }
-.ch-review-graph { position: relative; display: flex; align-items: center; gap: 2px; min-height: 92px; padding: 0 5px; overflow: hidden; border-radius: 7px; background: linear-gradient(#24232a 0 49.5%, #f2f2ef 49.5% 50.5%, #f2f2ef 50.5%); border: 1px solid rgba(255,255,255,0.12); }
-.ch-review-graph-zero { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid rgba(0,0,0,0.35); pointer-events: none; }
-.ch-review-graph-bar { position: relative; flex: 1; min-width: 2px; max-width: 9px; z-index: 1; border-radius: 2px; }
-.ch-review-graph-bar.white { background: #f3f0e2; transform-origin: bottom; }
-.ch-review-graph-bar.black { background: #ff5b91; transform-origin: top; }
-.ch-review-coach, .ch-review-loading { min-height: 48px; padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 13%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
-.ch-review-coach-title { font-size: 11px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
-.ch-review-coach-text, .ch-review-better { margin-top: 4px; font-size: 12px; line-height: 1.35; color: rgba(255,255,255,0.78); }
-.ch-review-better { color: #ffd166; font-weight: 700; }
-.ch-review-live-grade { display: inline-flex; margin-top: 5px; padding: 3px 7px; border-radius: 999px; font-size: 10px; font-weight: 900; }
-.ch-review-live-grade.brilliant, .ch-review-live-grade.best, .ch-review-live-grade.excellent { color: #183229; background: #96e072; }
-.ch-review-live-grade.good { color: #eff7d2; background: #628f49; }
-.ch-review-live-grade.inaccuracy { color: #2f2510; background: #ffd166; }
-.ch-review-live-grade.mistake { color: #351f0c; background: #f59e0b; }
-.ch-review-live-grade.blunder { color: #fff; background: #ef476f; }
-.ch-review-loading { display: flex; align-items: center; gap: 8px; color: rgba(255,255,255,0.68); font-size: 12px; }
-.ch-review-spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.22); border-top-color: var(--accent); border-radius: 50%; animation: ch-review-spin 0.8s linear infinite; }
-@keyframes ch-review-spin { to { transform: rotate(360deg); } }
-.ch-review-list { min-height: 0; max-height: 245px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding-right: 3px; }
-.ch-review-list::-webkit-scrollbar { width: 6px; }
-.ch-review-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
-.ch-review-nav { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.ch-review-nav-btn { min-width: 42px; padding: 5px 12px !important; font-size: 15px !important; }
-.ch-review-nav-label { min-width: 118px; text-align: center; font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.6); }
-.ch-review-move { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 42px minmax(54px, 1fr) auto 48px; align-items: center; gap: 7px; width: 100%; padding: 6px 8px; border-radius: 6px; cursor: pointer; background: rgba(255,255,255,0.045); color: rgba(255,255,255,0.78); font-size: 11px; }
-.ch-review-move:hover, .ch-review-move.selected { background: color-mix(in srgb, var(--accent) 24%, transparent); color: #fff; }
-.ch-review-num { color: rgba(255,255,255,0.4); font-variant-numeric: tabular-nums; }
-.ch-review-san { font-weight: 800; }
-.ch-review-label { justify-self: start; padding: 2px 6px; border-radius: 999px; font-size: 9px; font-weight: 800; }
-.ch-review-label.brilliant { color: #1d2723; background: #54e39a; }
-.ch-review-label.best, .ch-review-label.excellent { color: #183229; background: #96e072; }
-.ch-review-label.good { color: #eff7d2; background: #628f49; }
-.ch-review-label.inaccuracy { color: #2f2510; background: #ffd166; }
-.ch-review-label.mistake { color: #351f0c; background: #f59e0b; }
-.ch-review-label.blunder { color: #fff; background: #ef476f; }
-.ch-review-acc { justify-self: end; color: rgba(255,255,255,0.56); font-variant-numeric: tabular-nums; }
-@media (max-width: 700px) {
-  .ch-review-overlay { padding: 8px; }
-  .ch-review-card { width: calc(100vw - 16px); max-height: calc(100vh - 16px); padding: 11px; }
-  .ch-review-stage { grid-template-columns: 20px minmax(180px, 1fr); }
-  .ch-review-evalbar { min-height: 220px; }
-  .ch-review-side { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.4fr; align-items: start; }
-  .ch-review-side-title { display: none; }
-}
-
+.ch-bot-meta-desc{font-size:11px;color:rgba(255,255,255,0.62);line-height:1.3;padding:0 2px}
+.ch-review-overlay{position:fixed;inset:0;z-index:100;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:14px;overflow:hidden;background:rgba(7,6,12,0.8);backdrop-filter:blur(6px)}
+.ch-review-overlay[hidden]{display:none}
+.ch-review-card{width:min(920px,calc(100vw - 28px));max-height:100%;display:flex;flex-direction:column;overflow:hidden;padding:0;color:#fff;background:rgba(19,17,28,0.99);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);border-radius:13px;box-shadow:0 18px 55px rgba(0,0,0,0.72)}
+.ch-review-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:13px 16px;background:rgba(19,17,28,0.99);border-bottom:1px solid rgba(255,255,255,0.08);z-index:12}
+.ch-review-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.ch-review-card .ch-review-scroll>*{flex-shrink:0}
+.ch-review-scroll::-webkit-scrollbar{width:7px}.ch-review-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.2);border-radius:4px}
+.ch-review-modes{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ch-review-close{appearance:none;cursor:pointer;padding:6px 12px;border:1px solid rgba(255,105,172,0.75);border-radius:7px;background:#302333;color:#fff;font:inherit;font-size:12px;font-weight:800}
+.ch-review-close:hover,.ch-review-close:focus-visible{background:#63344f;outline:2px solid #ff69ac}
+.ch-review-title{font-size:19px;font-weight:850;letter-spacing:.02em}
+.ch-review-subtitle{margin-top:2px;font-size:11px;color:rgba(255,255,255,0.5)}
+.ch-review-accuracy{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ch-review-player{display:flex;align-items:center;justify-content:space-between;padding:8px 11px;border-radius:8px;background:rgba(255,255,255,0.06);font-size:12px;font-weight:700;color:rgba(255,255,255,0.8)}
+.ch-rp-sub{font-size:10px;font-weight:500;color:rgba(255,255,255,0.48);margin-top:1px;font-variant-numeric:tabular-nums}
+.ch-review-player strong{font-size:20px;color:#fff;font-variant-numeric:tabular-nums}
+.ch-review-player.white strong{color:#f7f4e8}.ch-review-player.black strong{color:#ff7ec1}
+.ch-review-stage{display:grid;grid-template-columns:28px minmax(280px,1.12fr) minmax(250px,.82fr);gap:11px;align-items:start;min-height:0}
+.ch-review-evalbar{position:relative;align-self:stretch;min-height:320px;overflow:hidden;border-radius:5px;background:#f2f2ef;border:1px solid rgba(0,0,0,0.55)}
+.ch-review-eval-black{position:absolute;inset:0 0 auto;background:#24232a;transition:height .2s ease}
+.ch-review-eval-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);font:800 9px ui-monospace,Consolas,monospace;color:#ff7ec1;mix-blend-mode:difference}
+.ch-review-board{position:relative;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;width:100%;max-width:500px;justify-self:center;border:2px solid rgba(0,0,0,0.55);box-shadow:0 8px 22px rgba(0,0,0,0.45);overflow:hidden}
+.ch-review-sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ch-review-sq.light{background:var(--ch-light,#eeeed2)}.ch-review-sq.dark{background:var(--ch-dark,#769656)}
+.ch-review-sq.last-move{box-shadow:inset 0 0 0 2px rgba(236,54,91,0.95);background-image:linear-gradient(rgba(236,54,91,0.14),rgba(236,54,91,0.14))}
+.ch-review-sq.selected{box-shadow:inset 0 0 0 3px #ff3e9e}
+.ch-review-sq.legal-target{background-image:radial-gradient(circle,rgba(255,62,158,0.72) 0 10%,transparent 11%)}
+.ch-review-sq.legal-target:has(.ch-review-piece){background-image:none}
+.ch-review-sq.legal-target:has(.ch-review-piece)::after{content:'';position:absolute;inset:5%;border:3px solid rgba(255,62,158,0.8);border-radius:50%;pointer-events:none}
+.ch-review-piece{width:87%;height:87%;display:flex;align-items:center;justify-content:center}.ch-review-piece .ch-piece-svg{width:100%;height:100%}
+.ch-review-arrow{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.ch-review-grade{position:absolute;top:2px;right:2px;z-index:5;min-width:17px;height:17px;padding:0 3px;display:flex;align-items:center;justify-content:center;border-radius:999px;font-size:9px;font-weight:900;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,0.5)}
+.ch-review-grade.brilliant,.ch-review-label.brilliant,.ch-review-live-grade.brilliant,.ch-rb-tag.brilliant{color:#0b2622;background:#2dd4bf}
+.ch-review-grade.great,.ch-review-label.great,.ch-review-live-grade.great,.ch-rb-tag.great{color:#0c2238;background:#60a5fa}
+.ch-review-grade.best,.ch-review-label.best,.ch-review-live-grade.best,.ch-rb-tag.best,.ch-review-grade.excellent,.ch-review-label.excellent,.ch-review-live-grade.excellent,.ch-rb-tag.excellent{color:#16301e;background:#96e072}
+.ch-review-grade.good,.ch-review-label.good,.ch-review-live-grade.good,.ch-rb-tag.good{color:#eff7d2;background:#628f49}
+.ch-review-grade.book,.ch-review-label.book,.ch-review-live-grade.book,.ch-rb-tag.book{color:#362712;background:#d6b98c}
+.ch-review-grade.forced,.ch-review-label.forced,.ch-review-live-grade.forced{color:#e2e8f0;background:#475569}
+.ch-review-grade.inaccuracy,.ch-review-label.inaccuracy,.ch-review-live-grade.inaccuracy,.ch-rb-tag.inaccuracy{color:#2f2510;background:#ffd166}
+.ch-review-grade.mistake,.ch-review-label.mistake,.ch-review-live-grade.mistake,.ch-rb-tag.mistake{color:#351f0c;background:#f59e0b}
+.ch-review-grade.miss,.ch-review-label.miss,.ch-review-live-grade.miss,.ch-rb-tag.miss{color:#fff;background:#fb7185}
+.ch-review-grade.blunder,.ch-review-label.blunder,.ch-review-live-grade.blunder,.ch-rb-tag.blunder{color:#fff;background:#ef476f}
+.ch-review-coord{position:absolute;z-index:1;font-size:7px;font-weight:800;line-height:1;pointer-events:none}
+.ch-review-coord.rank{top:2px;left:2px}.ch-review-coord.file{right:2px;bottom:1px}
+.ch-review-sq.light .ch-review-coord{color:var(--ch-coord-l,#769656)}.ch-review-sq.dark .ch-review-coord{color:var(--ch-coord-d,#eeeed2)}
+.ch-review-side{min-width:0;display:flex;flex-direction:column;gap:8px}
+.ch-review-side-title{font-size:10px;font-weight:800;color:rgba(255,255,255,0.52);text-transform:uppercase;letter-spacing:.08em}
+.ch-review-graph{position:relative;display:flex;align-items:center;gap:2px;height:96px;min-height:96px;padding:0 5px;overflow:hidden;border-radius:7px;background:linear-gradient(#24232a 0 49.5%,#f2f2ef 49.5% 50.5%,#f2f2ef 50.5%);border:1px solid rgba(255,255,255,0.12)}
+.ch-review-graph-zero{position:absolute;left:0;right:0;top:50%;border-top:1px solid rgba(0,0,0,0.35);pointer-events:none}
+.ch-review-graph-bar{all:unset;display:block;position:relative;flex:1;min-width:3px;max-width:11px;min-height:4px;z-index:1;border-radius:2px;cursor:pointer;opacity:.88;transition:opacity .12s,filter .12s}
+.ch-review-graph-bar:hover,.ch-review-graph-bar.active{opacity:1;filter:brightness(1.15);outline:1px solid var(--accent)}
+.ch-review-graph-bar.white{background:#f3f0e2}.ch-review-graph-bar.black{background:#ff5b91}
+.ch-review-coach,.ch-review-loading{min-height:56px;padding:10px 11px;border-radius:8px;background:color-mix(in srgb,var(--accent) 13%,transparent);border:1px solid color-mix(in srgb,var(--accent) 28%,transparent)}
+.ch-review-coach-title{font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+.ch-review-coach-text{margin-top:5px;font-size:12px;line-height:1.4;color:rgba(255,255,255,0.85)}
+.ch-review-live-grade{display:inline-flex;margin-top:5px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:900}
+.ch-review-pv{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:7px}
+.ch-review-pv-lbl{font-size:10px;font-weight:700;color:rgba(255,255,255,0.58);margin-right:2px}
+.ch-review-pv-btn{all:unset;cursor:pointer;padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:700;background:rgba(255,255,255,0.09);color:#e8e6df}
+.ch-review-pv-btn:hover,.ch-review-pv-btn.active{background:#4ade80;color:#102418}
+.ch-review-coach-btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.ch-review-loading{display:flex;align-items:center;gap:10px;color:rgba(255,255,255,0.75);font-size:12px}
+.ch-review-pbar{margin-top:6px;height:5px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden}
+.ch-review-pbar-fill{height:100%;background:var(--accent);transition:width .12s linear}
+.ch-review-spinner{width:14px;height:14px;flex-shrink:0;border:2px solid rgba(255,255,255,0.22);border-top-color:var(--accent);border-radius:50%;animation:ch-review-spin .8s linear infinite}
+@keyframes ch-review-spin{to{transform:rotate(360deg)}}
+.ch-review-breakdown{display:flex;flex-direction:column;gap:3px;padding:8px 9px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)}
+.ch-rb-row{display:grid;grid-template-columns:28px 1fr 28px;align-items:center;gap:6px;font-size:10.5px}
+.ch-rb-num{text-align:center;font-weight:800;font-variant-numeric:tabular-nums;color:rgba(255,255,255,0.85)}
+.ch-rb-tag{text-align:center;padding:2px 6px;border-radius:999px;font-size:9.5px;font-weight:800}
+.ch-review-list{min-height:0;max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;padding-right:3px}
+.ch-review-list::-webkit-scrollbar{width:6px}.ch-review-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.2);border-radius:4px}
+.ch-review-nav{display:flex;align-items:center;justify-content:center;gap:6px}
+.ch-review-nav-btn{min-width:38px;padding:5px 10px !important;font-size:14px !important}
+.ch-review-nav-label{min-width:112px;text-align:center;font-size:11px;font-weight:800;color:rgba(255,255,255,0.6)}
+.ch-review-move{all:unset;box-sizing:border-box;display:grid;grid-template-columns:42px minmax(54px,1fr) auto 46px;align-items:center;gap:7px;width:100%;padding:6px 8px;border-radius:6px;cursor:pointer;background:rgba(255,255,255,0.045);color:rgba(255,255,255,0.8);font-size:11px}
+.ch-review-move:hover,.ch-review-move.selected{background:color-mix(in srgb,var(--accent) 24%,transparent);color:#fff}
+.ch-review-num{color:rgba(255,255,255,0.4);font-variant-numeric:tabular-nums}.ch-review-san{font-weight:800}
+.ch-review-label{justify-self:start;padding:2px 7px;border-radius:999px;font-size:9.5px;font-weight:800}
+.ch-review-acc{justify-self:end;color:rgba(255,255,255,0.56);font-variant-numeric:tabular-nums}
+@media(max-width:720px){.ch-review-overlay{padding:8px}.ch-review-card{width:calc(100vw - 16px);max-height:calc(100vh - 16px);padding:11px}.ch-review-stage{grid-template-columns:20px minmax(180px,1fr)}.ch-review-evalbar{min-height:220px}.ch-review-side{grid-column:1/-1}}
 .ch-invite { position: fixed; top: 18px; right: 18px; z-index: 25; width: 270px; padding: 12px 14px; border-radius: 8px; background: #262522; border: 2px solid var(--accent); box-shadow: 0 14px 36px rgba(0,0,0,0.75); color: #fff; pointer-events: auto; animation: panel-in 0.22s ease; }
 .ch-inv-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 5px; }
 .ch-inv-tc { color: rgba(255,255,255,0.65); }
@@ -6580,8 +6785,21 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.2.3',
+              version: '2.2.5',
               date: 'Current',
+              title: 'Chess Engine, Review & Multiplayer Overhaul',
+              items: [
+                'Upgraded chess engine: 128k transposition table, Zobrist hashing, PeSTO tapered eval, static exchange evaluation (SEE), null-move pruning, PVS, LMR, check extensions, and fixed in-check quiescence.',
+                'Expanded to 14 distinct bots (250 Elo Martin to 2400 Elo StockMini) with icons, styles, descriptions, and opening repertoires.',
+                'Replaced opening detection with 169 unique ECO-tagged lines supporting transpositions and live ply tracking.',
+                'Overhauled Game Review & Coach: Win% accuracy, ACPL, Est. Elo, Fast/Deep modes, Brilliant/Great/Miss/Book/Forced ratings, tactical commentary, Best Move preview (B), PV line player, Retry mode, clickable eval graph, and full move breakdown.',
+                'Fixed Game Review Close button clipping by mounting the overlay outside the transformed menu window with a locked header and dedicated scroll body, and fixed blank evaluation graph bars.',
+                'Fixed online premoves (tracked timer, 0ms clock cost, castling cleanup, preserved promo picker) and added authoritative clock sync (moverMs, flag_check / flag_deny / timeout).',
+              ],
+            },
+            {
+              version: '2.2.3',
+              date: 'Previous',
               title: 'Chess board fix',
               items: ['Fixed bug where the queen would appear on the king’s spot.'],
             },
@@ -8403,14 +8621,14 @@ select:focus { border-color: #67a646; }
             e.stopImmediatePropagation();
             if (activeTab === 'chess') {
               if (chess.pendingPromo) { chess.pendingPromo = null; renderChessBoard(); return; }
-              if (chess.premoveQueue.length > 0) { chess.premoveQueue = []; chess.selectedSq = -1; renderChessAll(); return; }
+              if (chess.premoveQueue.length > 0) { clearChessPremoves(); renderChessAll(); return; }
               if (chess.selectedSq !== -1) { chess.selectedSq = -1; chess.legalFromSelected = []; renderChessBoard(); return; }
             }
             setMenu(false);
             return;
           }
         }
-        if (menuOpen && activeTab === 'chess' && !isTypingTarget(e)) {
+        if (menuOpen && activeTab === 'chess' && !chess.review.open && !isTypingTarget(e)) {
           if (e.code === 'ArrowLeft') {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -8527,7 +8745,7 @@ select:focus { border-color: #67a646; }
   function setMenu(open) {
     menuOpen = open;
     root.classList.toggle('open', open);
-    if (!open) setPlaylistModal(false);
+    if (!open) { setPlaylistModal(false); if (chess.review?.open) closeChessReview(); }
     applyCss();
     if (open) {
       renderedTab = null;
@@ -8808,7 +9026,7 @@ select:focus { border-color: #67a646; }
       activeTab = 'music';
       renderTab();
     });
-
+// ZIZI WAS HERE
     makeDraggable(ui.stats, 'stats');
     makeDraggable(ui.keys, 'keys');
     makeDraggable(ui.hudMusic, 'musicHud');
