@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.2.5
+// @version      2.2.6
 // @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.2.5';
+  const VERSION = '2.2.6';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -2505,6 +2505,18 @@
     ['E76',"King's Indian: Four Pawns",'d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f4'],
     ['E80',"King's Indian: Sämisch",'d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3'],
     ['E91',"King's Indian: Classical",'d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2'],
+    ['B92','Sicilian: Najdorf (Be2)','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5 Nb3'],
+    ['B96','Sicilian: Najdorf (Bg5)','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4'],
+    ['B76','Sicilian: Dragon (Yugoslav)','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7 f3 O-O Qd2'],
+    ['B33','Sicilian: Sveshnikov (Ndb5)','e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5 d6 Bg5 a6 Na3'],
+    ['C65','Ruy Lopez: Berlin Endgame','e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8'],
+    ['C88','Ruy Lopez: Closed (Anti-Marshall)','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O a4'],
+    ['C18','French: Winawer (Main)','e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+ bxc3'],
+    ['B19','Caro-Kann: Classical (Main)','e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7'],
+    ['D45','Semi-Slav: Meran Setup','d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5'],
+    ['E05','Catalan: Open Main Line','d4 Nf6 c4 e6 g3 d5 Bg2 dxc4 Nf3 Be7 O-O O-O Qc2'],
+    ['D85','Grünfeld: Exchange (Main)','d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5'],
+    ['D02','London System: Main Line','d4 d5 Nf3 Nf6 Bf4 e6 e3 c5 c3 Nc6 Nbd2'],
   ].map(([eco, name, line]) => ({ eco, name, moves: line.split(' ') }));
 
   const CHESS_BOOK_SKIP_STRONG = new Set([
@@ -2526,7 +2538,8 @@
     anya:         { name:'Anya',      icon:'🗡️', elo:1950, style:'Tactician',   desc:'Punishes every loose piece',    depth:6,  timeMs:380, bookDepth:10, noise:4,   blunderPct:0,    topPool:1, contempt:15,  delayMinMs:1200, delayMaxMs:2150, repertoire:['Najdorf','Ruy Lopez','Grünfeld','Nimzo-Indian'] },
     master:       { name:'MasterBot', icon:'👑', elo:2100, style:'Master',      desc:'Full search + deep theory',     depth:7,  timeMs:480, bookDepth:12, noise:0,   blunderPct:0,    topPool:1, contempt:10,  delayMinMs:1250, delayMaxMs:2250, repertoire:[] },
     kaspar:       { name:'Kaspar',    icon:'🐉', elo:2250, style:'Grandmaster', desc:'Aggressive GM repertoire',      depth:8,  timeMs:620, bookDepth:14, noise:0,   blunderPct:0,    topPool:1, contempt:28,  delayMinMs:1350, delayMaxMs:2400, repertoire:['Najdorf',"King's Indian",'Grünfeld','Scotch','Ruy Lopez'] },
-    stockmini:    { name:'StockMini', icon:'🧠', elo:2400, style:'Engine',      desc:'Maximum Danonane strength',     depth:10, timeMs:800, bookDepth:16, noise:0,   blunderPct:0,    topPool:1, contempt:0,   delayMinMs:1400, delayMaxMs:2500, repertoire:[] },
+    stockmini:    { name:'StockMini', icon:'🧠', elo:2400, style:'Engine',       desc:'Strong engine + endgame tables',   depth:11, timeMs:850,  bookDepth:18, noise:0, blunderPct:0, topPool:1, contempt:0, delayMinMs:1200, delayMaxMs:2100, repertoire:[] },
+    stockmax:     { name:'StockMax',  icon:'⚛️', elo:2700, style:'Super-Engine', desc:'Deep sliced search + full tables', depth:16, timeMs:1500, bookDepth:24, noise:0, blunderPct:0, topPool:1, contempt:0, delayMinMs:700,  delayMaxMs:1200, asyncSearch:true, repertoire:[] },
   };
 
   // PeSTO-tuned tapered middlegame & endgame values/PSTs (White perspective, a8=0..h1=63)
@@ -2582,7 +2595,7 @@
     if (st.turn === 'b') { hi ^= CHESS_ZOBRIST.sHi; lo ^= CHESS_ZOBRIST.sLo; }
     st.hashHi = hi >>> 0; st.hashLo = lo >>> 0; return [st.hashHi, st.hashLo];
   }
-  const CHESS_TT_SIZE = 1 << 17, CHESS_TT_MASK = CHESS_TT_SIZE - 1, CHESS_TT_EXACT = 1, CHESS_TT_LOWER = 2, CHESS_TT_UPPER = 3, CHESS_MATE = 100000, CHESS_MATE_BOUND = 90000;
+  const CHESS_TT_SIZE = 1 << 18, CHESS_TT_MASK = CHESS_TT_SIZE - 1, CHESS_TT_EXACT = 1, CHESS_TT_LOWER = 2, CHESS_TT_UPPER = 3, CHESS_MATE = 100000, CHESS_MATE_BOUND = 90000;
   const CHESS_PROMO_DECODE = [null, 'q', 'r', 'b', 'n'], CHESS_PROMO_ENCODE = { q: 1, r: 2, b: 3, n: 4 };
   const chessPackMove = (m) => ((m.from & 63) | ((m.to & 63) << 6) | (((m.promo ? CHESS_PROMO_ENCODE[m.promo] : 0) & 7) << 12));
   const chessTT = {
@@ -2963,21 +2976,162 @@
   function chessHasNonPawnMaterial(st, color) { for (let i = 0; i < 64; i++) { const p = st.board[i]; if (p && p.c === color && p.t !== 'p' && p.t !== 'k') return true; } return false; }
   const _evWPf = new Int8Array(8), _evBPf = new Int8Array(8), _evWP = new Int8Array(8), _evBP = new Int8Array(8), _evWR = new Int8Array(10), _evBR = new Int8Array(10);
   const _evPassMG = [0, 5, 10, 20, 38, 68, 115, 0], _evPassEG = [0, 8, 16, 34, 65, 115, 190, 0];
+  const _sqCheb = (a, b) => Math.max(Math.abs((a >> 3) - (b >> 3)), Math.abs((a & 7) - (b & 7)));
+  const _sqManh = (a, b) => Math.abs((a >> 3) - (b >> 3)) + Math.abs((a & 7) - (b & 7));
+  const _edgeDist = (sq) => Math.min(sq >> 3, 7 - (sq >> 3), sq & 7, 7 - (sq & 7));
+  const _centerDist = (sq) => Math.abs((sq >> 3) - 3.5) + Math.abs((sq & 7) - 3.5);
+  const _isLightSq = (sq) => (((sq >> 3) + (sq & 7)) & 1) === 0;
+
+  // Analytical miniature endgame table / theoretical recognizer (<= 6 pieces or pure opposite-colored bishops).
+  // Returns { score } from White's perspective or { scale } for drawish fortresses.
+  function chessEndgameTableEval(st, counts) {
+    const { total, wp, bp, wn, bn, wb, bb, wr, br, wq, bq, wbColor, bbColor, wnSq, bnSq } = counts;
+    const wk = st.kingSq.w, bk = st.kingSq.b;
+    if (wk < 0 || bk < 0) return null;
+
+    // 1. K+N+N vs K (cannot force checkmate)
+    if (total === 4 && ((wn === 2 && !wp && !wb && !wr && !wq && !bp && !bn && !bb && !br && !bq) || (bn === 2 && !bp && !bb && !br && !bq && !wp && !wn && !wb && !wr && !wq))) {
+      return { score: 0 };
+    }
+
+    // 2. K+P vs K (Rule of the Square, rook-pawn corner draw, key squares & opposition)
+    if (total === 3 && ((wp === 1 && !bp && !wn && !wb && !wr && !wq && !bn && !bb && !br && !bq) || (bp === 1 && !wp && !wn && !wb && !wr && !wq && !bn && !bb && !br && !bq))) {
+      const isW = wp === 1;
+      const psq = isW ? _evWP[0] : _evBP[0];
+      const pr = psq >> 3, pc = psq & 7;
+      const ak = isW ? wk : bk, dk = isW ? bk : wk;
+      const promoSq = isW ? pc : (56 + pc);
+      const distPromo = isW ? pr : (7 - pr);
+      const stepsToPromo = distPromo === 6 ? 5 : distPromo;
+      const turnBonus = st.turn === (isW ? 'w' : 'b') ? 0 : 1;
+      const dDefToPromo = _sqCheb(dk, promoSq);
+      const ownKingBlocks = (ak & 7) === pc && (isW ? (ak >> 3) < pr : (ak >> 3) > pr);
+
+      // Unstoppable passed pawn (Rule of the Square)
+      if (!ownKingBlocks && dDefToPromo > stepsToPromo + turnBonus) {
+        const sc = 780 + (7 - distPromo) * 28;
+        return { score: isW ? sc : -sc };
+      }
+
+      // Rook pawn draw when defending king reaches promotion corner area or cuts off attacking king
+      if (pc === 0 || pc === 7) {
+        const dAttToCorner = _sqCheb(ak, promoSq);
+        if (dDefToPromo <= 1 || (dDefToPromo < dAttToCorner && dDefToPromo <= stepsToPromo + turnBonus)) {
+          return { score: isW ? 12 : -12 };
+        }
+      }
+
+      // Key squares & direct opposition (ranks mapped 1..6 from own 2nd to 7th rank)
+      const ar = ak >> 3, ac = ak & 7, dr = dk >> 3, dc = dk & 7;
+      const adv = isW ? (7 - pr) : pr;
+      const atkAdv = isW ? (7 - ar) : ar;
+      const defAdv = isW ? (7 - dr) : dr;
+      const sameOpp = (Math.abs(ar - dr) === 2 && ac === dc) || (Math.abs(ac - dc) === 2 && ar === dr);
+      const hasOpp = sameOpp && st.turn !== (isW ? 'w' : 'b');
+
+      let keyWin = false;
+      if (adv <= 3) {
+        if (atkAdv >= adv + 2 && Math.abs(ac - pc) <= 1) keyWin = true;
+      } else if (adv === 4) {
+        if (atkAdv >= 5 && Math.abs(ac - pc) <= 1) keyWin = true;
+      } else if (adv === 5) {
+        if ((atkAdv >= 6 && Math.abs(ac - pc) <= 1) || (atkAdv === 5 && Math.abs(ac - pc) <= 1 && hasOpp)) keyWin = true;
+      } else if (adv === 6) {
+        if (_sqCheb(ak, promoSq) <= 1 && dDefToPromo > 1) keyWin = true;
+      }
+      if (keyWin) {
+        const sc = 480 + adv * 38 - _sqManh(ak, psq) * 4;
+        return { score: isW ? sc : -sc };
+      }
+      if (dc === pc && defAdv > adv && defAdv <= 7) {
+        const sc = 55 + adv * 14 - (defAdv - adv) * 8;
+        return { score: isW ? sc : -sc };
+      }
+      return null;
+    }
+
+    // 3. K+B+RP vs K (wrong-colored bishop corner draw)
+    if (total === 4 && ((wb === 1 && wp === 1 && !wn && !wr && !wq && !bp && !bn && !bb && !br && !bq) || (bb === 1 && bp === 1 && !bn && !br && !bq && !wp && !wn && !wb && !wr && !wq))) {
+      const isW = wp === 1;
+      const psq = isW ? _evWP[0] : _evBP[0], pc = psq & 7;
+      if (pc === 0 || pc === 7) {
+        const promoSq = isW ? pc : (56 + pc);
+        const bIsLight = isW ? wbColor : bbColor;
+        const dk = isW ? bk : wk;
+        if (bIsLight !== _isLightSq(promoSq) && _sqCheb(dk, promoSq) <= 1) {
+          return { score: isW ? 10 : -10 };
+        }
+      }
+    }
+
+    // 4. K+Q vs K
+    if (total === 3 && ((wq === 1 && !wp && !wn && !wb && !wr && !bp && !bn && !bb && !br && !bq) || (bq === 1 && !bp && !bn && !bb && !br && !wp && !wn && !wb && !wr && !wq))) {
+      const isW = wq === 1, ak = isW ? wk : bk, dk = isW ? bk : wk;
+      const sc = 1100 + _centerDist(dk) * 28 + (14 - _sqManh(ak, dk)) * 12 + (3 - _edgeDist(dk)) * 30;
+      return { score: isW ? sc : -sc };
+    }
+
+    // 5. K+R vs K
+    if (total === 3 && ((wr === 1 && !wp && !wn && !wb && !wq && !bp && !bn && !bb && !br && !bq) || (br === 1 && !bp && !bn && !bb && !bq && !wp && !wn && !wb && !wr && !wq))) {
+      const isW = wr === 1, ak = isW ? wk : bk, dk = isW ? bk : wk;
+      const sc = 760 + _centerDist(dk) * 32 + (14 - _sqManh(ak, dk)) * 14 + (3 - _edgeDist(dk)) * 38;
+      return { score: isW ? sc : -sc };
+    }
+
+    // 6. K+B+B vs K
+    if (total === 4 && ((wb === 2 && !wp && !wn && !wr && !wq && !bp && !bn && !bb && !br && !bq) || (bb === 2 && !bp && !bn && !br && !bq && !wp && !wn && !wb && !wr && !wq))) {
+      const isW = wb === 2, ak = isW ? wk : bk, dk = isW ? bk : wk;
+      const sc = 760 + _centerDist(dk) * 35 + (14 - _sqManh(ak, dk)) * 14 + (3 - _edgeDist(dk)) * 36;
+      return { score: isW ? sc : -sc };
+    }
+
+    // 7. K+B+N vs K (exact mating corner matching bishop's square color!)
+    if (total === 4 && ((wb === 1 && wn === 1 && !wp && !wr && !wq && !bp && !bn && !bb && !br && !bq) || (bb === 1 && bn === 1 && !bp && !br && !bq && !wp && !wn && !wb && !wr && !wq))) {
+      const isW = wb === 1, ak = isW ? wk : bk, dk = isW ? bk : wk, nSq = isW ? wnSq : bnSq;
+      const bIsLight = isW ? wbColor : bbColor;
+      const c1 = bIsLight ? 0 : 56, c2 = bIsLight ? 63 : 7;
+      const w1 = bIsLight ? 56 : 0, w2 = bIsLight ? 7 : 63;
+      const dCorner = Math.min(_sqCheb(dk, c1), _sqCheb(dk, c2));
+      const dWrong = Math.min(_sqCheb(dk, w1), _sqCheb(dk, w2));
+      const sc = 740 + (7 - dCorner) * 58 + (14 - _sqManh(ak, dk)) * 14 + (3 - _edgeDist(dk)) * 22 - (dWrong <= 1 ? 120 : 0) - (nSq >= 0 ? _sqManh(nSq, dk) * 3 : 0);
+      return { score: isW ? sc : -sc };
+    }
+
+    // 8. Pure opposite-colored bishops endgame scaling (strong draw tendency)
+    if (!wq && !bq && !wr && !br && !wn && !bn && wb === 1 && bb === 1 && wbColor !== bbColor) {
+      return { scale: Math.abs(wp - bp) <= 2 ? 0.48 : 0.72 };
+    }
+
+    return null;
+  }
+
   function chessEvaluate(st) {
-    let mgW = 0, egW = 0, phase = 0, wb = 0, bb = 0, wm = 0, bm = 0, wPc = 0, bPc = 0, wRc = 0, bRc = 0, wMinorsHome = 0, bMinorsHome = 0, wQMoved = false, bQMoved = false;
+    let mgW = 0, egW = 0, phase = 0, wb = 0, bb = 0, wn = 0, bn = 0, wr = 0, br = 0, wq = 0, bq = 0, wm = 0, bm = 0;
+    let wbColor = false, bbColor = false, wnSq = -1, bnSq = -1;
+    let wPc = 0, bPc = 0, wRc = 0, bRc = 0, wMinorsHome = 0, bMinorsHome = 0, wQMoved = false, bQMoved = false, total = 0;
     _evWPf.fill(0); _evBPf.fill(0); const board = st.board;
     for (let sq = 0; sq < 64; sq++) {
-      const p = board[sq]; if (!p) continue;
+      const p = board[sq]; if (!p) continue; total++;
       const r = sq >> 3, c = sq & 7, t = p.t, isW = p.c === 'w', idx = isW ? sq : ((7 - r) * 8 + c);
       const mg = CHESS_MG_VAL[t] + CHESS_PST_MG[t][idx], eg = CHESS_EG_VAL[t] + CHESS_PST_EG[t][idx];
       if (isW) { mgW += mg; egW += eg; wm += CHESS_MG_VAL[t]; } else { mgW -= mg; egW -= eg; bm += CHESS_MG_VAL[t]; }
       phase += CHESS_PHASE_W[t];
       if (t === 'p') { if (isW) { _evWPf[c]++; if (wPc < 8) _evWP[wPc++] = sq; } else { _evBPf[c]++; if (bPc < 8) _evBP[bPc++] = sq; } }
-      else if (t === 'b') { if (isW) { wb++; if (sq === 58 || sq === 61) wMinorsHome++; } else { bb++; if (sq === 2 || sq === 5) bMinorsHome++; } }
-      else if (t === 'n') { if (isW) { if (sq === 57 || sq === 62) wMinorsHome++; } else { if (sq === 1 || sq === 6) bMinorsHome++; } }
-      else if (t === 'r') { if (isW) { if (wRc < 10) _evWR[wRc++] = sq; } else { if (bRc < 10) _evBR[bRc++] = sq; } }
-      else if (t === 'q') { if (isW && sq !== 59) wQMoved = true; if (!isW && sq !== 3) bQMoved = true; }
+      else if (t === 'b') { if (isW) { wb++; wbColor = _isLightSq(sq); if (sq === 58 || sq === 61) wMinorsHome++; } else { bb++; bbColor = _isLightSq(sq); if (sq === 2 || sq === 5) bMinorsHome++; } }
+      else if (t === 'n') { if (isW) { wn++; wnSq = sq; if (sq === 57 || sq === 62) wMinorsHome++; } else { bn++; bnSq = sq; if (sq === 1 || sq === 6) bMinorsHome++; } }
+      else if (t === 'r') { if (isW) { wr++; if (wRc < 10) _evWR[wRc++] = sq; } else { br++; if (bRc < 10) _evBR[bRc++] = sq; } }
+      else if (t === 'q') { if (isW) { wq++; if (sq !== 59) wQMoved = true; } else { bq++; if (sq !== 3) bQMoved = true; } }
     }
+
+    if (total <= 6 || (!wq && !bq && !wr && !br && !wn && !bn && wb === 1 && bb === 1 && wbColor !== bbColor)) {
+      const tb = chessEndgameTableEval(st, { total, wp: wPc, bp: bPc, wn, bn, wb, bb, wr, br, wq, bq, wbColor, bbColor, wnSq, bnSq });
+      if (tb && typeof tb.score === 'number') return (st.turn === 'w' ? tb.score : -tb.score) + 10;
+      if (tb && typeof tb.scale === 'number') {
+        const pC = Math.min(24, phase), sc = ((mgW * pC + egW * (24 - pC)) / 24) * tb.scale;
+        return (st.turn === 'w' ? (sc | 0) : -(sc | 0)) + 10;
+      }
+    }
+
     if (wb >= 2) { mgW += 30; egW += 50; } if (bb >= 2) { mgW -= 30; egW -= 50; }
     for (let f = 0; f < 8; f++) {
       const wf = _evWPf[f], bf = _evBPf[f];
@@ -2985,37 +3139,88 @@
       if (wf > 0 && (f === 0 || !_evWPf[f - 1]) && (f === 7 || !_evWPf[f + 1])) { mgW -= 14 * wf; egW -= 18 * wf; }
       if (bf > 0 && (f === 0 || !_evBPf[f - 1]) && (f === 7 || !_evBPf[f + 1])) { mgW += 14 * bf; egW += 18 * bf; }
     }
+
     let wOn2nd = false, bOn7th = false;
+    const wPassFiles = [0, 0, 0, 0, 0, 0, 0, 0], bPassFiles = [0, 0, 0, 0, 0, 0, 0, 0];
+    const wk = st.kingSq.w, bk = st.kingSq.b;
     for (let i = 0; i < wPc; i++) {
       const sq = _evWP[i], r = sq >> 3, c = sq & 7; if (r === 6) wOn2nd = true;
       let passed = true; for (let j = 0; j < bPc; j++) { const o = _evBP[j]; if ((o >> 3) < r && Math.abs((o & 7) - c) <= 1) { passed = false; break; } }
-      if (passed) { const a = 7 - r; mgW += _evPassMG[a]; egW += _evPassEG[a] + (r > 0 && !board[sq - 8] ? a * 4 : 0); }
+      if (passed) {
+        wPassFiles[c] = r + 1;
+        const a = 7 - r; mgW += _evPassMG[a]; egW += _evPassEG[a] + (r > 0 && !board[sq - 8] ? a * 4 : 0);
+        if (phase <= 10 && wk >= 0 && bk >= 0) egW += Math.min(20, _sqCheb(bk, sq) * 3) - Math.min(16, _sqCheb(wk, sq) * 2);
+      }
       if (r < 7) { const l = c > 0 ? board[sq + 7] : null, rt = c < 7 ? board[sq + 9] : null; if ((l && l.c === 'w' && l.t === 'p') || (rt && rt.c === 'w' && rt.t === 'p')) { mgW += 6; egW += 10; } }
     }
     for (let i = 0; i < bPc; i++) {
       const sq = _evBP[i], r = sq >> 3, c = sq & 7; if (r === 1) bOn7th = true;
       let passed = true; for (let j = 0; j < wPc; j++) { const o = _evWP[j]; if ((o >> 3) > r && Math.abs((o & 7) - c) <= 1) { passed = false; break; } }
-      if (passed) { const a = r; mgW -= _evPassMG[a]; egW -= _evPassEG[a] + (r < 7 && !board[sq + 8] ? a * 4 : 0); }
+      if (passed) {
+        bPassFiles[c] = r + 1;
+        const a = r; mgW -= _evPassMG[a]; egW -= _evPassEG[a] + (r < 7 && !board[sq + 8] ? a * 4 : 0);
+        if (phase <= 10 && wk >= 0 && bk >= 0) egW -= Math.min(20, _sqCheb(wk, sq) * 3) - Math.min(16, _sqCheb(bk, sq) * 2);
+      }
       if (r > 0) { const l = c > 0 ? board[sq - 9] : null, rt = c < 7 ? board[sq - 7] : null; if ((l && l.c === 'b' && l.t === 'p') || (rt && rt.c === 'b' && rt.t === 'p')) { mgW -= 6; egW -= 10; } }
     }
-    const wk = st.kingSq.w, bk = st.kingSq.b;
-    for (let i = 0; i < wRc; i++) { const sq = _evWR[i], r = sq >> 3, c = sq & 7; if (!_evWPf[c]) { mgW += _evBPf[c] ? 12 : 22; egW += _evBPf[c] ? 6 : 12; } if (r === 1 && ((bk >> 3) === 0 || bOn7th)) { mgW += 18; egW += 28; } }
-    for (let i = 0; i < bRc; i++) { const sq = _evBR[i], r = sq >> 3, c = sq & 7; if (!_evBPf[c]) { mgW -= _evWPf[c] ? 12 : 22; egW -= _evWPf[c] ? 6 : 12; } if (r === 6 && ((wk >> 3) === 7 || wOn2nd)) { mgW -= 18; egW -= 28; } }
+
+    // Knight outposts (ranks 4-6, pawn-supported, safe from enemy pawns)
+    if (wn || bn) {
+      for (let sq = 16; sq < 48; sq++) {
+        const p = board[sq]; if (!p || p.t !== 'n') continue;
+        const r = sq >> 3, c = sq & 7;
+        if (p.c === 'w' && r >= 2 && r <= 4) {
+          const sup = (c > 0 && board[sq + 7]?.c === 'w' && board[sq + 7]?.t === 'p') || (c < 7 && board[sq + 9]?.c === 'w' && board[sq + 9]?.t === 'p');
+          if (sup) { let att = false; for (let j = 0; j < bPc; j++) { const o = _evBP[j]; if ((o >> 3) < r && Math.abs((o & 7) - c) === 1) { att = true; break; } } if (!att) { mgW += 22; egW += 15; } }
+        } else if (p.c === 'b' && r >= 3 && r <= 5) {
+          const sup = (c > 0 && board[sq - 9]?.c === 'b' && board[sq - 9]?.t === 'p') || (c < 7 && board[sq - 7]?.c === 'b' && board[sq - 7]?.t === 'p');
+          if (sup) { let att = false; for (let j = 0; j < wPc; j++) { const o = _evWP[j]; if ((o >> 3) > r && Math.abs((o & 7) - c) === 1) { att = true; break; } } if (!att) { mgW -= 22; egW -= 15; } }
+        }
+      }
+    }
+
+    // Rooks: open/semi-open files, 7th rank, Tarrasch Rule (behind passed pawns), connected rooks
+    for (let i = 0; i < wRc; i++) {
+      const sq = _evWR[i], r = sq >> 3, c = sq & 7;
+      if (!_evWPf[c]) { mgW += _evBPf[c] ? 12 : 22; egW += _evBPf[c] ? 6 : 12; }
+      if (r === 1 && ((bk >> 3) === 0 || bOn7th)) { mgW += 18; egW += 28; }
+      if (wPassFiles[c] && r > wPassFiles[c] - 1) egW += 22;
+      if (bPassFiles[c] && r < bPassFiles[c] - 1) egW += 16;
+    }
+    if (wRc === 2 && ((_evWR[0] >> 3) === (_evWR[1] >> 3) || (_evWR[0] & 7) === (_evWR[1] & 7))) {
+      const a = _evWR[0], b = _evWR[1], step = (a >> 3) === (b >> 3) ? (b > a ? 1 : -1) : (b > a ? 8 : -8);
+      let clear = true; for (let k = a + step; k !== b; k += step) { if (board[k]) { clear = false; break; } }
+      if (clear) { mgW += 14; egW += 10; }
+    }
+    for (let i = 0; i < bRc; i++) {
+      const sq = _evBR[i], r = sq >> 3, c = sq & 7;
+      if (!_evBPf[c]) { mgW -= _evWPf[c] ? 12 : 22; egW -= _evWPf[c] ? 6 : 12; }
+      if (r === 6 && ((wk >> 3) === 7 || wOn2nd)) { mgW -= 18; egW -= 28; }
+      if (bPassFiles[c] && r < bPassFiles[c] - 1) egW -= 22;
+      if (wPassFiles[c] && r > wPassFiles[c] - 1) egW -= 16;
+    }
+    if (bRc === 2 && ((_evBR[0] >> 3) === (_evBR[1] >> 3) || (_evBR[0] & 7) === (_evBR[1] & 7))) {
+      const a = _evBR[0], b = _evBR[1], step = (a >> 3) === (b >> 3) ? (b > a ? 1 : -1) : (b > a ? 8 : -8);
+      let clear = true; for (let k = a + step; k !== b; k += step) { if (board[k]) { clear = false; break; } }
+      if (clear) { mgW -= 14; egW -= 10; }
+    }
+
     if (wk >= 0 && (wk >> 3) >= 6) { for (let df = -1; df <= 1; df++) { const f = (wk & 7) + df; if (f < 0 || f > 7) continue; const p1 = board[48 + f], p2 = board[40 + f]; if (p1 && p1.c === 'w' && p1.t === 'p') mgW += 12; else if (p2 && p2.c === 'w' && p2.t === 'p') mgW += 6; else if (!_evWPf[f]) mgW -= _evBPf[f] ? 12 : 22; } }
     if (bk >= 0 && (bk >> 3) <= 1) { for (let df = -1; df <= 1; df++) { const f = (bk & 7) + df; if (f < 0 || f > 7) continue; const p1 = board[8 + f], p2 = board[16 + f]; if (p1 && p1.c === 'b' && p1.t === 'p') mgW -= 12; else if (p2 && p2.c === 'b' && p2.t === 'p') mgW -= 6; else if (!_evBPf[f]) mgW += _evWPf[f] ? 12 : 22; } }
     if (phase >= 18) { if (wQMoved && wMinorsHome >= 3) mgW -= 18; if (bQMoved && bMinorsHome >= 3) mgW += 18; if (st.castling.wK || st.castling.wQ) mgW += 12; if (st.castling.bK || st.castling.bQ) mgW -= 12; }
     const pC = Math.min(24, phase);
     if (pC <= 6 && wk >= 0 && bk >= 0 && Math.abs(wm - bm) >= 400) {
-      const wr = wk >> 3, wc = wk & 7, br = bk >> 3, bc = bk & 7, dist = Math.abs(wr - br) + Math.abs(wc - bc);
-      if (wm > bm) egW += Math.max(Math.abs(br - 3.5), Math.abs(bc - 3.5)) * 14 + (14 - dist) * 5;
-      else egW -= Math.max(Math.abs(wr - 3.5), Math.abs(wc - 3.5)) * 14 + (14 - dist) * 5;
+      const dist = _sqManh(wk, bk);
+      if (wm > bm) egW += _centerDist(bk) * 14 + (14 - dist) * 5;
+      else egW -= _centerDist(wk) * 14 + (14 - dist) * 5;
     }
     const scoreW = ((mgW * pC + egW * (24 - pC)) / 24) | 0;
     return (st.turn === 'w' ? scoreW : -scoreW) + 10;
   }
+
   const _emptyHist = new Int32Array(4096);
-  const chessCreateSearchCtx = (timeMs, contempt = 0) => ({ deadline: performance.now() + Math.max(20, timeMs || 250), nodes: 0, aborted: false, contempt, killers: Array.from({ length: 64 }, () => [0, 0]), history: [new Int32Array(4096), new Int32Array(4096)], repStack: [] });
-  function chessScoreMove(st, m, ttPacked, killers, histArr) {
+  const chessCreateSearchCtx = (timeMs, contempt = 0) => ({ deadline: performance.now() + Math.max(20, timeMs || 250), nodes: 0, aborted: false, contempt, killers: Array.from({ length: 64 }, () => [0, 0]), history: [new Int32Array(4096), new Int32Array(4096)], counterMoves: new Uint16Array(4096), repStack: [] });
+  function chessScoreMove(st, m, ttPacked, cmPacked, killers, histArr) {
     const packed = chessPackMove(m);
     if (packed === ttPacked) return 2000000;
     if (m.promo) return 1500000 + (CHESS_PIECE_VAL[m.promo] || 0) + (m.cap ? 500 : 0);
@@ -3025,14 +3230,15 @@
       const see = chessSEE(st, m); return see >= 0 ? 900000 + see + vic : -200000 + see;
     }
     if (packed === killers[0]) return 500000; if (packed === killers[1]) return 480000;
+    if (cmPacked && packed === cmPacked) return 460000;
     if (m.castle) return 200000;
     return histArr[(m.from << 6) | m.to];
   }
-  function chessOrderMovesCtx(st, moves, ttPacked, ply, ctx) {
+  function chessOrderMovesCtx(st, moves, ttPacked, cmPacked, ply, ctx) {
     if (moves.length <= 1) return moves;
     const killers = (ctx && ctx.killers[ply]) || [0, 0], histArr = (ctx && ctx.history[st.turn === 'w' ? 0 : 1]) || _emptyHist;
     const scores = new Int32Array(moves.length);
-    for (let i = 0; i < moves.length; i++) scores[i] = chessScoreMove(st, moves[i], ttPacked, killers, histArr);
+    for (let i = 0; i < moves.length; i++) scores[i] = chessScoreMove(st, moves[i], ttPacked, cmPacked, killers, histArr);
     const idxs = moves.map((_, i) => i); idxs.sort((a, b) => scores[b] - scores[a]); return idxs.map((i) => moves[i]);
   }
   function chessOrderMoves(board, moves) {
@@ -3059,7 +3265,7 @@
     let standPat = -CHESS_MATE;
     if (!inCheck) { standPat = chessEvaluate(st); if (standPat >= beta) return beta; if (standPat > alpha) alpha = standPat; if (qDepth <= 0) return alpha; }
     else if (ply >= 56) return chessEvaluate(st);
-    const moves = chessOrderMovesCtx(st, chessLegalMoves(st, !inCheck), 0, ply, ctx);
+    const moves = chessOrderMovesCtx(st, chessLegalMoves(st, !inCheck), 0, 0, ply, ctx);
     if (inCheck && !moves.length) return -CHESS_MATE + ply;
     for (let i = 0; i < moves.length; i++) {
       const m = moves[i];
@@ -3071,7 +3277,7 @@
   }
   const chessScoreToTT = (s, ply) => (s > CHESS_MATE_BOUND ? s + ply : s < -CHESS_MATE_BOUND ? s - ply : s);
   const chessScoreFromTT = (s, ply) => (s > CHESS_MATE_BOUND ? s - ply : s < -CHESS_MATE_BOUND ? s + ply : s);
-  function chessAlphaBeta(st, depth, ply, alpha, beta, useQuiesce, ctx, allowNull = true) {
+  function chessAlphaBeta(st, depth, ply, alpha, beta, useQuiesce, ctx, allowNull = true, prevKey = -1) {
     if ((++ctx.nodes & 1023) === 0 && performance.now() > ctx.deadline) { ctx.aborted = true; return 0; }
     if (ctx.aborted) return 0;
     if (ply > 0) { if (st.halfmove >= 100 || chessIsRepetition(st, ctx)) return (ply & 1) ? ctx.contempt : -ctx.contempt; if (chessInsufficient(st.board)) return 0; }
@@ -3087,30 +3293,39 @@
         if (flag === CHESS_TT_EXACT || (flag === CHESS_TT_LOWER && ts >= beta) || (flag === CHESS_TT_UPPER && ts <= alpha)) return ts;
       }
     }
+    let staticEval = 0, staticEvalValid = false;
     if (!inCheck && !isPV && ply > 0 && Math.abs(beta) < CHESS_MATE_BOUND) {
-      const se = chessEvaluate(st);
-      if (depth <= 2 && se - 95 * depth >= beta) return se;
-      if (allowNull && depth >= 3 && se >= beta && chessHasNonPawnMaterial(st, us)) {
+      staticEval = chessEvaluate(st); staticEvalValid = true;
+      if (depth <= 2 && staticEval - 95 * depth >= beta) return staticEval;
+      if (allowNull && depth >= 3 && staticEval >= beta && chessHasNonPawnMaterial(st, us)) {
         const R = depth >= 6 ? 3 : 2, nu = chessMakeNullMove(st); ctx.repStack.push(st.hashHi >>> 0, st.hashLo >>> 0);
-        const ns = -chessAlphaBeta(st, depth - 1 - R, ply + 1, -beta, -beta + 1, useQuiesce, ctx, false);
+        const ns = -chessAlphaBeta(st, depth - 1 - R, ply + 1, -beta, -beta + 1, useQuiesce, ctx, false, -1);
         ctx.repStack.pop(); ctx.repStack.pop(); chessUnmakeNullMove(st, nu);
         if (ctx.aborted) return 0; if (ns >= beta && ns < CHESS_MATE_BOUND) return beta;
       }
     }
     const legal = chessLegalMoves(st); if (!legal.length) return inCheck ? (-CHESS_MATE + ply) : 0;
-    const ordered = chessOrderMovesCtx(st, legal, ttMove, ply, ctx);
+    const cmMove = prevKey >= 0 ? ctx.counterMoves[prevKey] : 0;
+    const ordered = chessOrderMovesCtx(st, legal, ttMove, cmMove, ply, ctx);
     let bestScore = -CHESS_MATE - 1, bestPacked = 0; const histIdx = us === 'w' ? 0 : 1;
     for (let i = 0; i < ordered.length; i++) {
-      const m = ordered[i], packed = chessPackMove(m), isQuiet = !m.cap && !m.promo;
+      const m = ordered[i], packed = chessPackMove(m), isQuiet = !m.cap && !m.promo, curKey = (m.from << 6) | m.to;
       const u = chessMakeInPlace(st, m); ctx.repStack.push(st.hashHi >>> 0, st.hashLo >>> 0);
+      const placed = st.board[m.to];
+      const ext = (placed && placed.t === 'p' && (us === 'w' ? (m.to >> 3) === 1 : (m.to >> 3) === 6) && ply < 40) ? 1 : 0;
       const givesCheck = chessIsAttacked(st.board, st.kingSq[them], us);
+      // Depth-1 futility pruning on clearly hopeless quiet moves
+      if (i > 0 && depth === 1 && !inCheck && !isPV && !givesCheck && !ext && isQuiet && staticEvalValid && Math.abs(alpha) < CHESS_MATE_BOUND && staticEval + 180 <= alpha) {
+        ctx.repStack.pop(); ctx.repStack.pop(); chessUnmakeInPlace(st, u);
+        continue;
+      }
       let score;
-      if (i === 0) score = -chessAlphaBeta(st, depth - 1, ply + 1, -beta, -alpha, useQuiesce, ctx, true);
+      if (i === 0) score = -chessAlphaBeta(st, depth - 1 + ext, ply + 1, -beta, -alpha, useQuiesce, ctx, true, curKey);
       else {
-        let red = (depth >= 3 && i >= 3 && isQuiet && !inCheck && !givesCheck && packed !== ctx.killers[ply][0] && packed !== ctx.killers[ply][1]) ? ((i >= 10 && depth >= 5) ? 2 : 1) : 0;
-        score = -chessAlphaBeta(st, depth - 1 - red, ply + 1, -alpha - 1, -alpha, useQuiesce, ctx, true);
-        if (red > 0 && score > alpha && !ctx.aborted) score = -chessAlphaBeta(st, depth - 1, ply + 1, -alpha - 1, -alpha, useQuiesce, ctx, true);
-        if (score > alpha && score < beta && !ctx.aborted) score = -chessAlphaBeta(st, depth - 1, ply + 1, -beta, -alpha, useQuiesce, ctx, true);
+        let red = (depth >= 3 && i >= 3 && isQuiet && !inCheck && !givesCheck && !ext && packed !== ctx.killers[ply][0] && packed !== ctx.killers[ply][1] && packed !== cmMove) ? ((i >= 10 && depth >= 5) ? 2 : 1) : 0;
+        score = -chessAlphaBeta(st, depth - 1 - red + ext, ply + 1, -alpha - 1, -alpha, useQuiesce, ctx, true, curKey);
+        if (red > 0 && score > alpha && !ctx.aborted) score = -chessAlphaBeta(st, depth - 1 + ext, ply + 1, -alpha - 1, -alpha, useQuiesce, ctx, true, curKey);
+        if (score > alpha && score < beta && !ctx.aborted) score = -chessAlphaBeta(st, depth - 1 + ext, ply + 1, -beta, -alpha, useQuiesce, ctx, true, curKey);
       }
       ctx.repStack.pop(); ctx.repStack.pop(); chessUnmakeInPlace(st, u);
       if (ctx.aborted) return 0;
@@ -3119,7 +3334,11 @@
         if (score > alpha) {
           alpha = score;
           if (alpha >= beta) {
-            if (isQuiet) { if (ctx.killers[ply][0] !== packed) { ctx.killers[ply][1] = ctx.killers[ply][0]; ctx.killers[ply][0] = packed; } const hk = (m.from << 6) | m.to; ctx.history[histIdx][hk] = Math.min(300000, ctx.history[histIdx][hk] + depth * depth); }
+            if (isQuiet) {
+              if (ctx.killers[ply][0] !== packed) { ctx.killers[ply][1] = ctx.killers[ply][0]; ctx.killers[ply][0] = packed; }
+              if (prevKey >= 0) ctx.counterMoves[prevKey] = packed;
+              ctx.history[histIdx][curKey] = Math.min(300000, ctx.history[histIdx][curKey] + depth * depth);
+            }
             break;
           }
         }
@@ -3151,38 +3370,42 @@
     }
     stack.push(st.hashHi >>> 0, st.hashLo >>> 0); return stack;
   }
-  function chessAnalyzePosition(st, opts = {}) {
-    const legal = chessLegalMoves(st); if (!legal.length) return { best: null, moves: [], depth: 0, nodes: 0 };
-    const work = chessCloneState(st), maxDepth = opts.depth || 4, multiPV = Math.min(opts.multiPV || 1, legal.length), useQuiesce = opts.quiesce !== false;
-    const ctx = chessCreateSearchCtx(opts.timeMs || 200, opts.contempt || 0); ctx.repStack = chessSeedRepStack(work, opts.historyStates);
-    chessTT.gen = ((chessTT.gen + 1) & 255) || 1;
-    let lastComplete = null, lastDepth = 0;
-    const ttRoot = chessTT.probe(work.hashHi >>> 0, work.hashLo >>> 0);
-    let ordered = chessOrderMovesCtx(work, legal.slice(), ttRoot >= 0 ? chessTT.move[ttRoot] : 0, 0, ctx);
-    for (let d = 1; d <= maxDepth; d++) {
-      const scored = []; let alpha = -CHESS_MATE - 1;
-      for (let i = 0; i < ordered.length; i++) {
-        const m = ordered[i], u = chessMakeInPlace(work, m); ctx.repStack.push(work.hashHi >>> 0, work.hashLo >>> 0);
-        let score;
-        if (i < multiPV || d <= 1) score = -chessAlphaBeta(work, d - 1, 1, -CHESS_MATE - 1, CHESS_MATE + 1, useQuiesce, ctx, true);
-        else {
-          const bound = scored.length >= multiPV ? scored[multiPV - 1].score : alpha;
-          score = -chessAlphaBeta(work, d - 1, 1, -bound - 1, -bound, useQuiesce, ctx, true);
-          if (score > bound && !ctx.aborted) score = -chessAlphaBeta(work, d - 1, 1, -CHESS_MATE - 1, -bound, useQuiesce, ctx, true);
+  function chessSearchRootDepth(work, ordered, d, multiPV, useQuiesce, ctx, lastScore) {
+    const scored = []; let alpha = -CHESS_MATE - 1;
+    for (let i = 0; i < ordered.length; i++) {
+      const m = ordered[i], curKey = (m.from << 6) | m.to, u = chessMakeInPlace(work, m);
+      ctx.repStack.push(work.hashHi >>> 0, work.hashLo >>> 0);
+      let score;
+      if (i === 0 && multiPV === 1 && d >= 4 && Math.abs(lastScore) < CHESS_MATE_BOUND) {
+        let delta = 45, lo = lastScore - delta, hi = lastScore + delta;
+        while (true) {
+          score = -chessAlphaBeta(work, d - 1, 1, -hi, -lo, useQuiesce, ctx, true, curKey);
+          if (ctx.aborted) break;
+          if (score <= lo && delta <= 400) { delta *= 2; lo = Math.max(-CHESS_MATE - 1, lastScore - delta); continue; }
+          if (score >= hi && delta <= 400) { delta *= 2; hi = Math.min(CHESS_MATE + 1, lastScore + delta); continue; }
+          if (score <= lo || score >= hi) score = -chessAlphaBeta(work, d - 1, 1, -CHESS_MATE - 1, CHESS_MATE + 1, useQuiesce, ctx, true, curKey);
+          break;
         }
-        ctx.repStack.pop(); ctx.repStack.pop(); chessUnmakeInPlace(work, u); if (ctx.aborted) break;
-        scored.push({ move: m, score });
-        if (score > alpha) { alpha = score; if (multiPV > 1 && scored.length > 1) scored.sort((a, b) => b.score - a.score); }
-        else if (multiPV > 1 && scored.length >= multiPV && score > scored[multiPV - 1].score) scored.sort((a, b) => b.score - a.score);
+      } else if (i < multiPV || d <= 1) {
+        score = -chessAlphaBeta(work, d - 1, 1, -CHESS_MATE - 1, CHESS_MATE + 1, useQuiesce, ctx, true, curKey);
+      } else if (multiPV === 1) {
+        score = -chessAlphaBeta(work, d - 1, 1, -alpha - 1, -alpha, useQuiesce, ctx, true, curKey);
+        if (score > alpha && !ctx.aborted) score = -chessAlphaBeta(work, d - 1, 1, -CHESS_MATE - 1, -alpha, useQuiesce, ctx, true, curKey);
+      } else {
+        const bound = scored.length >= multiPV ? scored[multiPV - 1].score : alpha;
+        score = -chessAlphaBeta(work, d - 1, 1, -bound - 1, -bound, useQuiesce, ctx, true, curKey);
+        if (score > bound && !ctx.aborted) score = -chessAlphaBeta(work, d - 1, 1, -CHESS_MATE - 1, -bound, useQuiesce, ctx, true, curKey);
       }
-      if (!ctx.aborted && scored.length === ordered.length) {
-        scored.sort((a, b) => b.score - a.score); lastComplete = scored; lastDepth = d; ordered = scored.map((x) => x.move);
-        chessTT.store(work.hashHi >>> 0, work.hashLo >>> 0, d, CHESS_TT_EXACT, chessScoreToTT(scored[0].score, 0), chessPackMove(scored[0].move));
-        if (multiPV === 1 && (scored[0].score === CHESS_MATE - 1 || (scored[0].score > CHESS_MATE_BOUND && d >= 2))) break;
-      } else break;
-      if (performance.now() > ctx.deadline) break;
+      ctx.repStack.pop(); ctx.repStack.pop(); chessUnmakeInPlace(work, u);
+      if (ctx.aborted) return null;
+      scored.push({ move: m, score });
+      if (score > alpha) { alpha = score; if (multiPV > 1 && scored.length > 1) scored.sort((a, b) => b.score - a.score); }
+      else if (multiPV > 1 && scored.length >= multiPV && score > scored[multiPV - 1].score) scored.sort((a, b) => b.score - a.score);
     }
-    if (!lastComplete) lastComplete = ordered.map((m) => ({ move: m, score: 0 }));
+    scored.sort((a, b) => b.score - a.score);
+    return scored;
+  }
+  function chessBuildAnalyzeResult(st, legal, work, lastComplete, multiPV, lastDepth, nodes) {
     const pvLine = lastComplete.length ? chessExtractPV(work, 6) : [];
     const results = lastComplete.map((x, idx) => {
       if (idx === 0) return { move: x.move, score: x.score, pv: pvLine };
@@ -3191,7 +3414,54 @@
       const u = chessMakeInPlace(work, x.move), tail = chessExtractPV(work, 5); chessUnmakeInPlace(work, u);
       return { move: x.move, score: x.score, pv: [{ from: x.move.from, to: x.move.to, promo: x.move.promo || null, san: chessMoveSAN(st, x.move, legal, tmp) }, ...tail] };
     });
-    return { best: results[0] || null, moves: results, depth: lastDepth, nodes: ctx.nodes };
+    return { best: results[0] || null, moves: results, depth: lastDepth, nodes };
+  }
+  function chessAnalyzePosition(st, opts = {}) {
+    const legal = chessLegalMoves(st); if (!legal.length) return { best: null, moves: [], depth: 0, nodes: 0 };
+    const work = chessCloneState(st), maxDepth = opts.depth || 4, multiPV = Math.min(opts.multiPV || 1, legal.length), useQuiesce = opts.quiesce !== false;
+    const ctx = chessCreateSearchCtx(opts.timeMs || 200, opts.contempt || 0); ctx.repStack = chessSeedRepStack(work, opts.historyStates);
+    chessTT.gen = ((chessTT.gen + 1) & 255) || 1;
+    let lastComplete = null, lastDepth = 0, lastScore = 0;
+    const ttRoot = chessTT.probe(work.hashHi >>> 0, work.hashLo >>> 0);
+    let ordered = chessOrderMovesCtx(work, legal.slice(), ttRoot >= 0 ? chessTT.move[ttRoot] : 0, 0, 0, ctx);
+    for (let d = 1; d <= maxDepth; d++) {
+      const scored = chessSearchRootDepth(work, ordered, d, multiPV, useQuiesce, ctx, lastScore);
+      if (!scored) break;
+      lastComplete = scored; lastDepth = d; lastScore = scored[0].score; ordered = scored.map((x) => x.move);
+      chessTT.store(work.hashHi >>> 0, work.hashLo >>> 0, d, CHESS_TT_EXACT, chessScoreToTT(lastScore, 0), chessPackMove(scored[0].move));
+      if (multiPV === 1 && (lastScore === CHESS_MATE - 1 || (lastScore > CHESS_MATE_BOUND && d >= 2))) break;
+      if (performance.now() > ctx.deadline) break;
+    }
+    if (!lastComplete) lastComplete = ordered.map((m) => ({ move: m, score: 0 }));
+    return chessBuildAnalyzeResult(st, legal, work, lastComplete, multiPV, lastDepth, ctx.nodes);
+  }
+  function chessAnalyzePositionAsync(st, opts, onProgress, onDone) {
+    const legal = chessLegalMoves(st);
+    if (!legal.length) { onDone({ best: null, moves: [], depth: 0, nodes: 0 }); return; }
+    const work = chessCloneState(st), maxDepth = opts.depth || 12, multiPV = Math.min(opts.multiPV || 1, legal.length), useQuiesce = opts.quiesce !== false;
+    const ctx = chessCreateSearchCtx(opts.timeMs || 1500, opts.contempt || 0); ctx.repStack = chessSeedRepStack(work, opts.historyStates);
+    chessTT.gen = ((chessTT.gen + 1) & 255) || 1;
+    let lastComplete = null, lastDepth = 0, lastScore = 0;
+    const ttRoot = chessTT.probe(work.hashHi >>> 0, work.hashLo >>> 0);
+    let ordered = chessOrderMovesCtx(work, legal.slice(), ttRoot >= 0 ? chessTT.move[ttRoot] : 0, 0, 0, ctx);
+    const runDepth = (d) => {
+      if (opts.isCancelled?.()) return;
+      const scored = chessSearchRootDepth(work, ordered, d, multiPV, useQuiesce, ctx, lastScore);
+      if (opts.isCancelled?.()) return;
+      if (scored) {
+        lastComplete = scored; lastDepth = d; lastScore = scored[0].score; ordered = scored.map((x) => x.move);
+        chessTT.store(work.hashHi >>> 0, work.hashLo >>> 0, d, CHESS_TT_EXACT, chessScoreToTT(lastScore, 0), chessPackMove(scored[0].move));
+        if (onProgress) onProgress(d);
+      }
+      const done = !scored || ctx.aborted || d >= maxDepth || performance.now() > ctx.deadline || (multiPV === 1 && (lastScore === CHESS_MATE - 1 || (lastScore > CHESS_MATE_BOUND && d >= 2)));
+      if (done) {
+        if (!lastComplete) lastComplete = ordered.map((m) => ({ move: m, score: 0 }));
+        onDone(chessBuildAnalyzeResult(st, legal, work, lastComplete, multiPV, lastDepth, ctx.nodes));
+      } else {
+        setTimeout(() => runDepth(d + 1), 0);
+      }
+    };
+    setTimeout(() => runDepth(1), 0);
   }
   function chessChooseBotMove(st, cfg, historyStates = null) {
     const legal = chessLegalMoves(st); if (!legal.length) return null; if (legal.length === 1) return legal[0];
@@ -4065,6 +4335,8 @@
   }
   /* ---------- Chess Game Loop, Premoves & Board Interactions ---------- */
   function resetChessGame(opts = {}) {
+    chess.botSearchToken = (chess.botSearchToken || 0) + 1;
+    chess.botDepthLabel = '';
     clearTimeout(chess.botTimer);
     clearTimeout(chess.premoveTimer);
     chess.premoveTimer = 0;
@@ -4111,6 +4383,8 @@
   }
 
   function finishChessGame(winner, title, reason) {
+    chess.botSearchToken = (chess.botSearchToken || 0) + 1;
+    chess.botDepthLabel = '';
     clearTimeout(chess.botTimer);
     clearTimeout(chess.premoveTimer);
     chess.premoveTimer = 0;
@@ -4149,7 +4423,7 @@
     const mode = modeOverride || chess.review.mode || 'fast', token = ++chess.review.token;
     chess.review = { open: true, busy: true, mode, progress: 0, moves: [], selectedPly: 0, viewMode: 'after', pvIndex: 0, accuracy: { w: 0, b: 0 }, acpl: { w: 0, b: 0 }, perfElo: { w: 0, b: 0 }, counts: { w: {}, b: {} }, token, exploreState: null, exploreSelected: -1, exploreLast: null, dragFrom: -1, suppressClick: false };
     renderChessAll(); await new Promise((resolve) => setTimeout(resolve, 25));
-    const cfg = mode === 'deep' ? { depth: 6, timeMs: 185, multiPV: 2, quiesce: true } : { depth: 4, timeMs: 85, multiPV: 2, quiesce: true };
+    const cfg = mode === 'deep' ? { depth: 7, timeMs: 220, multiPV: 2, quiesce: true } : { depth: 4, timeMs: 85, multiPV: 2, quiesce: true };
     const historyStates = [chessCloneState(chess.startState)], preEvals = [], totalPlies = chess.moves.length;
     let state = chessCloneState(chess.startState);
     for (let i = 0; i < totalPlies; i++) {
@@ -4464,14 +4738,54 @@
   }
   function maybeScheduleBotMove() {
     if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor || chess.botThinking) return;
-    chess.botThinking = true; const cfg = CHESS_BOTS[S.chess.botLevel] || CHESS_BOTS.casual; renderChessAll(); clearTimeout(chess.botTimer);
+    chess.botThinking = true;
+    chess.botDepthLabel = '';
+    const myToken = chess.botSearchToken = (chess.botSearchToken || 0) + 1;
+    const botTurn = chess.state.turn;
+    const cfg = CHESS_BOTS[S.chess.botLevel] || CHESS_BOTS.casual;
+    renderChessAll();
+    clearTimeout(chess.botTimer);
     const minD = cfg.delayMinMs || 700, maxD = cfg.delayMaxMs || Math.max(minD, 1400), targetDelay = minD + Math.random() * Math.max(0, maxD - minD);
     chess.botTimer = setTimeout(() => {
-      if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor) { chess.botThinking = false; return; }
-      const t0 = performance.now(), historyStates = [chess.startState, ...chess.moves.map((m) => m.stateAfter)];
+      if (myToken !== chess.botSearchToken || chess.mode !== 'bot' || chess.result || chess.state.turn !== botTurn) return;
+      const historyStates = [chess.startState, ...chess.moves.map((m) => m.stateAfter)];
+      if (cfg.asyncSearch) {
+        const legal = chessLegalMoves(chess.state);
+        if (!legal.length) { chess.botThinking = false; renderChessAll(); return; }
+        const bookMv = legal.length === 1 ? legal[0] : chessPickBookMove(chess.state, cfg);
+        if (bookMv) {
+          chess.botTimer = setTimeout(() => {
+            if (myToken !== chess.botSearchToken || chess.mode !== 'bot' || chess.result || chess.state.turn !== botTurn) return;
+            chess.botThinking = false; chess.botDepthLabel = '';
+            applyChessMove(bookMv);
+          }, Math.min(targetDelay, 600));
+          return;
+        }
+        const t0 = performance.now();
+        chessAnalyzePositionAsync(
+          chess.state,
+          { depth: cfg.depth || 16, timeMs: cfg.timeMs || 1500, multiPV: 1, quiesce: true, contempt: cfg.contempt || 0, historyStates, isCancelled: () => myToken !== chess.botSearchToken || chess.mode !== 'bot' || !!chess.result || chess.state.turn !== botTurn },
+          (d) => {
+            chess.botDepthLabel = 'd' + d;
+            const btn = chess.ui?.setupBox?.querySelector('.btn.active');
+            if (btn) btn.textContent = 'Thinking… d' + d;
+          },
+          (res) => {
+            const mv = res?.best?.move || legal[0];
+            chess.botTimer = setTimeout(() => {
+              if (myToken !== chess.botSearchToken || chess.mode !== 'bot' || chess.result || chess.state.turn !== botTurn) return;
+              chess.botThinking = false; chess.botDepthLabel = '';
+              if (mv) applyChessMove(mv); else renderChessAll();
+            }, Math.max(0, targetDelay - (performance.now() - t0)));
+          }
+        );
+        return;
+      }
+      const t0 = performance.now();
       const move = chessChooseBotMove(chess.state, cfg, historyStates);
       chess.botTimer = setTimeout(() => {
-        chess.botThinking = false; if (chess.mode !== 'bot' || chess.result || chess.state.turn === chess.myColor) return;
+        if (myToken !== chess.botSearchToken || chess.mode !== 'bot' || chess.result || chess.state.turn !== botTurn) return;
+        chess.botThinking = false; chess.botDepthLabel = '';
         if (move) applyChessMove(move); else renderChessAll();
       }, Math.max(0, targetDelay - (performance.now() - t0)));
     }, 35);
@@ -5335,7 +5649,7 @@
         h('div', { class: 'ch-review-head' },
           h('div', {},
             h('div', { class: 'ch-review-title' }, 'Game Review'),
-            h('div', { class: 'ch-review-subtitle' }, chess.review.busy ? `${chess.review.mode === 'deep' ? 'Deep' : 'Fast'} multi-PV analysis` : `Win% accuracy · ACPL · Est. Elo (${chess.review.mode === 'deep' ? 'Deep d6' : 'Fast d4'})`)
+            h('div', { class: 'ch-review-subtitle' }, chess.review.busy ? `${chess.review.mode === 'deep' ? 'Deep' : 'Fast'} multi-PV analysis` : `Win% accuracy · ACPL · Est. Elo (${chess.review.mode === 'deep' ? 'Deep d7' : 'Fast d4'})`)
           ),
           modeSwitch
         ),
@@ -5387,7 +5701,7 @@
       const colSel = h('select', { style: 'padding:5px 6px; font-size:12px;' }, [['random', '🎲'], ['w', '♔ W'], ['b', '♚ B']].map(([k, v]) => h('option', { value: k }, v)));
       colSel.value = S.chess.playAs || 'random';
       colSel.addEventListener('change', () => { S.chess.playAs = colSel.value; save(); resetChessGame({ mode: 'bot' }); });
-      u.setupBox.replaceChildren(h('div', { class: 'ch-inline-row' }, botSel, colSel), h('div', { class: 'ch-bot-meta-desc' }, `${activeBot.icon || '🤖'} ${activeBot.desc}`), h('div', { class: 'ch-inline-row' }, h('span', { class: 'ch-bot-clock-note' }, '⏱ Bot games are untimed'), h('button', { class: 'btn active ch-mini-btn', style: 'flex:1;', onclick: () => resetChessGame({ mode: 'bot' }) }, chess.botThinking ? 'Thinking…' : 'New Bot Game')));
+      u.setupBox.replaceChildren(h('div', { class: 'ch-inline-row' }, botSel, colSel), h('div', { class: 'ch-bot-meta-desc' }, `${activeBot.icon || '🤖'} ${activeBot.desc}`), h('div', { class: 'ch-inline-row' }, h('span', { class: 'ch-bot-clock-note' }, '⏱ Bot games are untimed'), h('button', { class: 'btn active ch-mini-btn', style: 'flex:1;', onclick: () => resetChessGame({ mode: 'bot' }) }, chess.botThinking ? (chess.botDepthLabel ? 'Thinking… ' + chess.botDepthLabel : 'Thinking…') : 'New Bot Game')));
     } else if (chess.mode === 'local') {
       u.setupBox.hidden = false;
       const tcSel = h('select', { style: 'flex:1; padding:5px 6px; font-size:12px;' },
@@ -6785,8 +7099,19 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.2.5',
+              version: '2.2.6',
               date: 'Current',
+              title: 'StockMax Super-Engine & Endgame Tables',
+              items: [
+                'Added StockMax (2700 · Super-Engine) above StockMini with non-blocking depth-sliced search (live depth readout) and a 24-ply opening book.',
+                'Added analytical miniature endgame tables: K+P vs K (Rule of the Square, key squares, opposition, rook-pawn draws), K+B+N vs K (correct mating corner), wrong-color bishop RP draw, K+N+N draw, K+Q/K+R/K+BB corner drives, and opposite-colored bishop draw scaling.',
+                'Upgraded engine search & eval: 256k transposition table, aspiration windows, countermove heuristic, pawn-to-7th extensions, depth-1 futility pruning, knight outposts, connected rooks, and Tarrasch rook-behind-passer rule.',
+                'Added 12 deeper main-line openings and boosted Deep Game Review to depth 7.',
+              ],
+            },
+            {
+              version: '2.2.5',
+              date: 'Previous',
               title: 'Chess Engine, Review & Multiplayer Overhaul',
               items: [
                 'Upgraded chess engine: 128k transposition table, Zobrist hashing, PeSTO tapered eval, static exchange evaluation (SEE), null-move pruning, PVS, LMR, check extensions, and fixed in-check quiescence.',
