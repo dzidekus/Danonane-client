@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.2.6
-// @description  Clean, customizable QoL client for survev.io / resurviv.biz: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, and Chess Review. Menu: Right Shift.
+// @version      2.3.8
+// @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
 // @match        *://*.survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.2.6';
+  const VERSION = '2.3.8';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -133,6 +133,7 @@
       keystrokes: false,
       cps: true,
       musicHud: false,
+      emoteHud: false,
     },
     pos: {
       stats: { x: 14, y: 14 },
@@ -142,6 +143,7 @@
       playlistModal: { x: 380, y: 100 },
       replayHud: { x: 14, y: 420 },
       specCard: { x: 14, y: 530 },
+      emoteHud: { x: 14, y: 630 },
     },
     visuals: {
       hudGlow: false,
@@ -149,6 +151,36 @@
       killSound: false,
       killSoundType: 'ding',
       killSoundVolume: 60,
+      wallpaperEnabled: false,
+      wallpaperBlur: 0,
+      wallpaperDim: 25,
+      wallpaperOpacity: 100,
+      wallpaperFit: 'cover',
+      wallpaperUrl: '',
+      wallpaperName: '',
+      wallpaperMime: '',
+      particlesEnabled: false,
+      particlesStyle: 'sakura',
+      particlesUseAccent: false,
+      particlesColor: '#ffb7d5',
+      particlesOpacity: 75,
+      particlesCount: 55,
+      particlesSpeed: 100,
+      particlesSize: 100,
+      particlesGlow: true,
+      particlesOnlyLobby: true,
+      particlesDualColor: false,
+      particlesSecondaryColor: '#7c5cff',
+      particlesRainbow: false,
+      particlesWind: 0,
+      particlesDirection: 'default',
+      particlesGlowStrength: 8,
+      particlesMouseReact: 'none',
+      particlesBlendMode: 'normal',
+      particlesBlur: 0,
+      killSoundPitch: 100,
+      killSoundStreak: true,
+      killSoundName: '',
     },
     crosshair: {
       enabled: false,
@@ -225,6 +257,17 @@
       stayOnline: false,
       username: '',
       flipLocal: false,
+    },
+    emoteSfx: {
+      enabled: true,
+      volume: 65,
+      syncOthers: true,
+      muteOthers: false,
+      showPopup: true,
+      linkWheel: true,
+      showInLoadout: true,
+      roomMode: 'match',
+      roomCode: 'LOBBY',
     },
   };
 
@@ -364,52 +407,211 @@
     if (audioCtx.state === 'suspended') audioCtx.resume();
     return audioCtx;
   }
-  function playKillSound(forceType) {
+  const CUSTOM_KS_KEY = 'custom_kill_sound';
+  const ksState = { objectUrl: '', mime: '', size: 0, noiseBuf: null, loaded: false };
+
+  function getNoiseBuf(ctx) {
+    if (ksState.noiseBuf && ksState.noiseBuf.sampleRate === ctx.sampleRate) return ksState.noiseBuf;
+    const len = Math.floor(ctx.sampleRate * 0.25);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    ksState.noiseBuf = buf;
+    return buf;
+  }
+
+  async function loadCustomKillSound() {
+    if (ksState.loaded) return;
+    ksState.loaded = true;
     try {
+      const db = await assetsIdbOpen();
+      const rec = await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSETS_STORE, 'readonly');
+        const req = tx.objectStore(ASSETS_STORE).get(CUSTOM_KS_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      if (rec && rec.blob) {
+        if (ksState.objectUrl) URL.revokeObjectURL(ksState.objectUrl);
+        ksState.objectUrl = URL.createObjectURL(rec.blob);
+        ksState.mime = rec.mime || rec.blob.type || '';
+        ksState.size = Number(rec.size || rec.blob.size || 0);
+        if (!S.visuals.killSoundName && rec.name) S.visuals.killSoundName = rec.name;
+      }
+    } catch (_) {}
+    refreshKillSoundUI();
+  }
+
+  async function saveCustomKillSound(file) {
+    if (!file) return;
+    if (!/^audio\//i.test(file.type || '') && !/\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(file.name || '')) {
+      toast('Unsupported audio file. Use MP3, WAV, OGG, or M4A.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast('Audio file too large (max 5 MB).');
+      return;
+    }
+    try {
+      const db = await assetsIdbOpen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSETS_STORE, 'readwrite');
+        tx.objectStore(ASSETS_STORE).put({ id: CUSTOM_KS_KEY, blob: file, mime: file.type || 'audio/mpeg', name: file.name || 'kill-sound', size: file.size || 0 });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+      toast('Could not save kill sound: ' + err.message);
+      return;
+    }
+    const prev = ksState.objectUrl;
+    ksState.objectUrl = URL.createObjectURL(file);
+    ksState.mime = file.type || 'audio/mpeg';
+    ksState.size = file.size || 0;
+    S.visuals.killSoundName = file.name || 'kill-sound';
+    S.visuals.killSoundType = 'custom';
+    S.visuals.killSound = true;
+    save();
+    refreshKillSoundUI();
+    if (prev) setTimeout(() => URL.revokeObjectURL(prev), 500);
+    toast('Custom kill sound saved!');
+    playKillSound('custom', 0);
+  }
+
+  async function clearCustomKillSound() {
+    try {
+      const db = await assetsIdbOpen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSETS_STORE, 'readwrite');
+        tx.objectStore(ASSETS_STORE).delete(CUSTOM_KS_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
+    const prev = ksState.objectUrl;
+    ksState.objectUrl = '';
+    ksState.mime = '';
+    ksState.size = 0;
+    S.visuals.killSoundName = '';
+    if (S.visuals.killSoundType === 'custom') S.visuals.killSoundType = 'ding';
+    save();
+    refreshKillSoundUI();
+    if (prev) setTimeout(() => URL.revokeObjectURL(prev), 500);
+    toast('Custom kill sound removed');
+  }
+
+  function refreshKillSoundUI() {
+    if (!ui.ksStatus || !ui.ksStatus.isConnected) return;
+    if (ksState.objectUrl) {
+      ui.ksStatus.textContent = `Custom audio: ${S.visuals.killSoundName || 'uploaded file'}${ksState.size ? ' (' + fmtBytes(ksState.size) + ')' : ''}`;
+    } else {
+      ui.ksStatus.textContent = 'No custom audio uploaded (using built-in synth sounds).';
+    }
+  }
+
+  function playKillSound(forceType, streakOverride) {
+    try {
+      const type = forceType || S.visuals.killSoundType || 'ding';
+      const basePitch = clamp((Number(S.visuals.killSoundPitch) || 100) / 100, 0.5, 1.8);
+      const streakIdx = typeof streakOverride === 'number'
+        ? Math.max(0, Math.min(10, streakOverride))
+        : (S.visuals.killSoundStreak && !forceType ? Math.min(10, Math.max(0, (net.lastKills || 1) - 1)) : 0);
+      const pm = basePitch * (1 + streakIdx * 0.045);
+
+      if (type === 'custom' && ksState.objectUrl) {
+        const a = new Audio(ksState.objectUrl);
+        a.volume = clamp((S.visuals.killSoundVolume || 60) / 100, 0.05, 1);
+        a.playbackRate = clamp(pm, 0.5, 2.0);
+        a.play().catch(() => {});
+        return;
+      }
+
       const ctx = getAudioCtx();
       if (!ctx) return;
-
-      const now = audioCtx.currentTime;
+      const now = ctx.currentTime;
       const vol = clamp((S.visuals.killSoundVolume || 60) / 100, 0.05, 1) * 0.35;
-      const type = forceType || S.visuals.killSoundType || 'ding';
+      const tone = (wave, f1, f2, dur, gainMul = 1, delay = 0) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = wave;
+        o.frequency.setValueAtTime(Math.max(25, f1 * pm), now + delay);
+        if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2 * pm), now + delay + dur);
+        g.gain.setValueAtTime(0.0001, now + delay);
+        g.gain.linearRampToValueAtTime(vol * gainMul, now + delay + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now + delay); o.stop(now + delay + dur + 0.02);
+      };
+      const noiseBurst = (freq, q, dur, gainMul = 1, delay = 0) => {
+        const src = ctx.createBufferSource();
+        src.buffer = getNoiseBuf(ctx);
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass'; f.frequency.setValueAtTime(Math.max(80, freq * pm), now + delay); f.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(vol * gainMul, now + delay);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+        src.connect(f); f.connect(g); g.connect(ctx.destination);
+        src.start(now + delay); src.stop(now + delay + dur + 0.02);
+      };
 
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      if (type === 'ding') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1046.5, now);
-        osc.frequency.exponentialRampToValueAtTime(1567.98, now + 0.09);
-        gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-        osc.start(now);
-        osc.stop(now + 0.23);
-      } else if (type === 'pop') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(880, now + 0.07);
-        gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        osc.start(now);
-        osc.stop(now + 0.13);
-      } else if (type === 'coin') {
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(987.77, now);
-        osc.frequency.setValueAtTime(1318.51, now + 0.07);
-        gain.gain.setValueAtTime(vol * 0.5, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-        osc.start(now);
-        osc.stop(now + 0.27);
-      } else {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(587.33, now);
-        osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
-        gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-        osc.start(now);
-        osc.stop(now + 0.33);
+      switch (type === 'custom' ? 'ding' : type) {
+        case 'ding':
+          tone('sine', 1046.5, 1567.98, 0.22, 1);
+          break;
+        case 'pop':
+          tone('triangle', 420, 880, 0.12, 1);
+          break;
+        case 'coin':
+          tone('square', 987.77, 987.77, 0.065, 0.45, 0);
+          tone('square', 1318.51, 1318.51, 0.19, 0.45, 0.068);
+          break;
+        case 'headshot':
+          noiseBurst(3400, 1.8, 0.055, 1.1, 0);
+          tone('triangle', 260, 72, 0.09, 1.0, 0);
+          tone('sine', 2100, 1750, 0.14, 0.55, 0.01);
+          break;
+        case 'glass':
+          tone('triangle', 1567.98, 1567.98, 0.18, 0.55, 0);
+          tone('sine', 2093.0, 2093.0, 0.22, 0.5, 0.03);
+          tone('sine', 2637.02, 2637.02, 0.28, 0.45, 0.06);
+          break;
+        case 'laser':
+          tone('sawtooth', 1480, 155, 0.18, 0.45, 0);
+          tone('sine', 920, 110, 0.16, 0.4, 0);
+          break;
+        case 'bell':
+          tone('sine', 587.33, 587.33, 0.55, 0.9, 0);
+          tone('sine', 1421.3, 1408, 0.36, 0.35, 0);
+          break;
+        case 'cod':
+          noiseBurst(2200, 2.2, 0.04, 1.2, 0);
+          tone('triangle', 165, 58, 0.085, 1.1, 0);
+          break;
+        case 'levelup':
+          tone('triangle', 523.25, 523.25, 0.09, 0.7, 0);
+          tone('triangle', 659.25, 659.25, 0.09, 0.75, 0.06);
+          tone('triangle', 783.99, 783.99, 0.11, 0.8, 0.12);
+          tone('sine', 1046.5, 1046.5, 0.24, 0.85, 0.18);
+          break;
+        case 'retro8bit':
+          tone('square', 523.25, 659.25, 0.07, 0.4, 0);
+          tone('square', 783.99, 1046.5, 0.14, 0.42, 0.075);
+          break;
+        case 'bass':
+          tone('sine', 160, 38, 0.28, 1.35, 0);
+          tone('triangle', 110, 48, 0.18, 0.65, 0);
+          break;
+        case 'katana':
+          noiseBurst(1600, 0.9, 0.16, 1.1, 0);
+          tone('sine', 2450, 1280, 0.18, 0.55, 0.015);
+          break;
+        case 'bubblepop':
+          tone('sine', 330, 1080, 0.085, 0.95, 0);
+          tone('sine', 1320, 1760, 0.07, 0.4, 0.055);
+          break;
+        default:
+          tone('sine', 587.33, 880, 0.32, 1);
+          break;
       }
     } catch (_) {}
   }
@@ -1403,6 +1605,9 @@
     net.gameUrl = url;
     net.lastKills = 0;
     setVanillaReplaysModal(false);
+    if (!isReplaySock) {
+      try { hookOutgoingEmotes(ws); } catch (_) {}
+    }
 
     let rec = null;
     let finishRecording = () => {};
@@ -5997,6 +6202,38 @@ input[type=color] { border: 0; border-radius: 7px; }
 .rh-btn { border: 0; border-radius: 7px; background: rgba(255,255,255,0.1); }
 .rh-btn:active { border: 0; }
 .rh-btn.danger { background: rgba(255,80,80,0.45); }
+/* Custom Emote Sound Effects HUD & Searchable Library */
+:host(.cinema) .emote-hud { opacity: 0 !important; pointer-events: none !important; }
+.emote-hud { display: flex; align-items: center; gap: 5px; padding: 6px 8px; pointer-events: auto !important; }
+.em-hud-btn { all: unset; cursor: pointer; min-width: 34px; height: 32px; padding: 0 7px; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-size: 12px; font-weight: 800; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.1); transition: transform .1s, background .14s; white-space: nowrap; }
+.em-hud-btn:hover { background: color-mix(in srgb, var(--accent) 42%, transparent); transform: translateY(-2px); }
+.em-hud-btn:active { transform: scale(0.92); }
+.em-hud-btn.empty { opacity: 0.38; }
+.em-search-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.em-search-bar input { flex: 1; min-width: 170px; }
+.em-filter-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.em-filter-row .btn { padding: 4px 10px; font-size: 11.5px; }
+.em-cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; max-height: 290px; overflow-y: auto; padding-right: 3px; }
+.em-cat-grid::-webkit-scrollbar { width: 6px; }
+.em-cat-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+.em-cat-card { display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 7px; background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.09); }
+.em-cat-card.has-sfx { border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
+.em-cat-ico { width: 32px; height: 32px; border-radius: 5px; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: rgba(255,255,255,0.75); overflow: hidden; flex-shrink: 0; }
+.em-cat-ico img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.em-cat-meta { flex: 1; min-width: 0; }
+.em-cat-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.em-cat-sub { font-size: 10.5px; color: rgba(255,255,255,0.52); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.em-cat-sub.set { color: #b8f5c8; font-weight: 700; }
+.em-cat-btns { display: flex; gap: 4px; flex-shrink: 0; }
+.em-cat-btns .btn { padding: 4px 8px; font-size: 11px; }
+.em-slot-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.em-slot-row { display: grid; grid-template-columns: 126px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 7px; background: rgba(0,0,0,0.32); border: 1px solid rgba(255,255,255,0.09); }
+.em-slot-key { font-size: 11.5px; font-weight: 800; color: rgba(255,255,255,0.82); }
+.em-slot-meta { min-width: 0; font-size: 11.5px; color: rgba(255,255,255,0.58); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.em-slot-meta.set { color: #b8f5c8; font-weight: 700; }
+.em-slot-actions { display: flex; align-items: center; gap: 5px; }
+.em-slot-actions .btn { padding: 5px 9px; font-size: 11.5px; }
+@media (max-width: 600px) { .em-slot-row { grid-template-columns: 1fr; } }
 .toast { background: rgba(14,12,20,0.94); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 10px; }
 .ch-setup-box, .ch-online-box, .ch-moves-box, .ch-chat-box, .ch-pbar { background: rgba(255,255,255,0.035); border-color: rgba(255,255,255,0.08); border-radius: 11px; }
 .ch-clock { background: rgba(255,255,255,0.08); border-radius: 7px; }
@@ -6307,6 +6544,105 @@ input[type=color] { border: 0; border-radius: 7px; }
   .pl-vr-item-btns { width: 100%; flex-wrap: wrap; }
 }
 
+/* Danonane Custom Emote Sounds — Top-Right Button & Centered Popup above Loadout */
+#pl-lo-toggle-btn {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 2147483000;
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  background: #3d4034;
+  border: 2px solid #1a1b15;
+  border-bottom: 3px solid var(--pl-accent, #67a646);
+  border-radius: 7px;
+  color: #fff;
+  font-family: 'Roboto Condensed', 'Segoe UI', Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+}
+#pl-lo-toggle-btn:hover { filter: brightness(1.12); }
+#pl-lo-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483001;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow: hidden;
+  background: rgba(6, 5, 11, 0.78);
+  backdrop-filter: blur(5px);
+}
+#pl-loadout-emote-sfx {
+  width: min(900px, 95vw);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #1a1b16;
+  border: 2px solid #11120e;
+  border-top: 3px solid var(--pl-accent, #67a646);
+  border-radius: 10px;
+  color: #fff;
+  font-family: 'Roboto Condensed', 'Segoe UI', Arial, sans-serif;
+  font-size: 13px;
+  box-shadow: 0 22px 60px rgba(0,0,0,0.85);
+}
+.pl-lo-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  background: #2b2e24;
+  border-bottom: 2px solid #141510;
+}
+.pl-lo-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 14px 14px; }
+.pl-lo-scroll::-webkit-scrollbar, .pl-lo-cat-grid::-webkit-scrollbar { width: 7px; }
+.pl-lo-scroll::-webkit-scrollbar-thumb, .pl-lo-cat-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 4px; }
+.pl-lo-title { font-weight: 800; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pl-accent, #9bd36d); }
+.pl-lo-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 11.5px; color: rgba(255,255,255,0.82); }
+.pl-lo-chip { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 4px; background: #4a4b42; color: #eee; }
+.pl-lo-chip.on { background: #538c38; color: #fff; }
+.pl-lo-chip.warn { background: #806b2c; color: #ffe29a; }
+.pl-lo-chip.error { background: #873e46; color: #ffd1d1; }
+.pl-lo-close { appearance: none; cursor: pointer; padding: 5px 11px; border: 1px solid rgba(255,105,172,0.75); border-radius: 5px; background: #362230; color: #fff; font: 800 12px inherit; }
+.pl-lo-close:hover { background: #5e2f4b; }
+.pl-lo-search-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.pl-lo-search { flex: 1; min-width: 170px; background: #141410; color: #fff; border: 1px solid #44453a; border-radius: 4px; padding: 6px 10px; font-size: 12.5px; font-family: inherit; outline: none; }
+.pl-lo-search:focus { border-color: var(--pl-accent, #67a646); }
+.pl-lo-cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; max-height: 290px; overflow-y: auto; margin-bottom: 10px; padding-right: 4px; }
+.pl-lo-cat-card { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 5px; background: rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.1); }
+.pl-lo-cat-card.has-sfx { border-color: rgba(103,166,70,0.78); }
+.pl-lo-cat-ico { width: 28px; height: 28px; border-radius: 4px; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; overflow: hidden; flex-shrink: 0; }
+.pl-lo-cat-ico img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pl-lo-cat-meta { flex: 1; min-width: 0; }
+.pl-lo-cat-name { font-size: 11.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-lo-cat-sub { font-size: 10px; color: rgba(255,255,255,0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-lo-cat-sub.set { color: #b8f5c8; font-weight: 700; }
+.pl-lo-section-lbl { font-size: 10.5px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.05em; margin: 8px 0 5px; }
+.pl-lo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 6px; }
+.pl-lo-slot { display: flex; flex-direction: column; gap: 4px; padding: 7px 8px; border-radius: 5px; background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.1); }
+.pl-lo-slot-lbl { font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.9); text-transform: uppercase; }
+.pl-lo-slot-file { font-size: 11px; color: rgba(255,255,255,0.58); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-lo-slot-btns { display: flex; gap: 4px; margin-top: 2px; }
+.pl-lo-btn { appearance: none; cursor: pointer; border: 0; border-bottom: 2px solid #22231c; border-radius: 3px; background: #4a4b42; color: #fff; font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 4px 8px; line-height: 1.2; }
+.pl-lo-btn:hover { filter: brightness(1.14); }
+.pl-lo-btn.up, .pl-lo-btn.active { background: #538c38; border-bottom-color: #2f541e; }
+.pl-lo-btn.up { flex: 1; }
+.pl-lo-btn.del:hover { background: #8a3434; }
+.pl-lo-btn:disabled { opacity: 0.35; cursor: default; }
+.pl-lo-note { margin-top: 8px; font-size: 11px; color: rgba(255,255,255,0.52); }
+.pl-lo-room { width: 78px; background: #141410; color: #fff; border: 1px solid #44453a; border-radius: 4px; padding: 3px 6px; font-size: 11px; text-transform: uppercase; font-family: inherit; }
 html.pl-cinema-mode #ui-top-left,
 html.pl-cinema-mode #ui-top-right,
 html.pl-cinema-mode #ui-bottom-center-0,
@@ -6374,6 +6710,61 @@ html.pl-cinema-mode .ui-stats-container {
 #btn-customize:hover, #pl-lobby-replays-btn:hover, #btn-join-team:hover, #btn-create-team:hover,
 #start-bottom-right .btn-darken:hover, #start-top-right .btn-darken:hover {
   filter: brightness(1.12);
+}
+`;
+    }
+    if (S.visuals.wallpaperEnabled || S.visuals.particlesEnabled) {
+      css += `
+#pl-lobby-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none !important;
+  opacity: var(--pl-wp-opacity, 1);
+  display: none;
+}
+#pl-lobby-wallpaper *,
+#pl-wp-dim,
+#pl-lobby-particles {
+  pointer-events: none !important;
+}
+body.pl-wp-active #pl-lobby-wallpaper {
+  display: block;
+}
+#pl-lobby-wallpaper img,
+#pl-lobby-wallpaper video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: var(--pl-wp-fit, cover);
+  filter: blur(var(--pl-wp-blur, 0px));
+  transform: scale(var(--pl-wp-scale, 1));
+  transform-origin: center;
+}
+#pl-wp-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, var(--pl-wp-dim, 0.25));
+}
+body.pl-wp-active #background {
+  background-image: none !important;
+  background-color: #0e0c14 !important;
+}
+body.pl-wp-active #background::before,
+body.pl-wp-active #background::after {
+  opacity: 0 !important;
+}
+#pl-lobby-particles {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  display: none;
+}
+#pl-lobby-particles.pl-pt-ingame {
+  z-index: 1;
 }
 `;
     }
@@ -7039,8 +7430,77 @@ select:focus { border-color: #67a646; }
         { type: 'themePresets' },
         { type: 'toggle', path: 'visuals.hudGlow', label: 'HUD & Minimap Neon Glow', hint: 'Adds an accent glow around panels and minimap' },
         { type: 'toggle', path: 'visuals.themeLobbyButtons', label: 'Theme lobby buttons with accent', hint: 'Applies translucent dark glass + accent tint to lobby cards' },
+        { section: 'Custom Lobby Wallpaper' },
+        { type: 'toggle', path: 'visuals.wallpaperEnabled', label: 'Enable custom lobby wallpaper', hint: 'Shows only in the main lobby — pauses automatically in matches' },
+        { type: 'wallpaperManager' },
+        { type: 'select', path: 'visuals.wallpaperFit', label: 'Wallpaper fit mode', options: [['cover', 'Cover (Fill Screen)'], ['contain', 'Contain (Fit Whole)'], ['fill', 'Stretch to Fill']] },
+        { type: 'slider', path: 'visuals.wallpaperBlur', label: 'Wallpaper blur', min: 0, max: 24, step: 1, unit: 'px' },
+        { type: 'slider', path: 'visuals.wallpaperDim', label: 'Wallpaper darken overlay', min: 0, max: 85, step: 5, unit: '%' },
+        { type: 'slider', path: 'visuals.wallpaperOpacity', label: 'Wallpaper opacity', min: 15, max: 100, step: 5, unit: '%' },
+        { section: 'Ambient Lobby Particles' },
+        { type: 'toggle', path: 'visuals.particlesEnabled', label: 'Enable ambient particles', hint: 'Adds animated particles over your lobby (and wallpaper)' },
+        {
+          type: 'select', path: 'visuals.particlesStyle', label: 'Particle style',
+          options: [
+            ['sakura', '🌸 Sakura Petals'],
+            ['snow', '❄️ Snowflakes'],
+            ['embers', '🔥 Rising Embers'],
+            ['rain', '🌧️ Rain Streaks'],
+            ['fireflies', '✨ Fireflies'],
+            ['dust', '💫 Ambient Dust'],
+            ['stars', '⭐ Twinkling Stars'],
+            ['hearts', '💖 Floating Hearts'],
+            ['bubbles', '🫧 Bubbles'],
+            ['confetti', '🎊 Confetti Ribbons'],
+            ['matrix', '🟩 Matrix Code Rain'],
+            ['leaves', '🍁 Autumn Leaves'],
+            ['shooting', '🌠 Shooting Stars'],
+            ['sparks', '⚡ Electric Sparks'],
+          ],
+        },
+        { type: 'toggle', path: 'visuals.particlesUseAccent', label: 'Use theme accent color' },
+        { type: 'color', path: 'visuals.particlesColor', label: 'Primary particle color' },
+        { type: 'toggle', path: 'visuals.particlesDualColor', label: 'Two-tone color mix', hint: 'Randomly mixes Primary + Secondary colors across particles' },
+        { type: 'color', path: 'visuals.particlesSecondaryColor', label: 'Secondary particle color' },
+        { type: 'toggle', path: 'visuals.particlesRainbow', label: 'Rainbow multi-color mode', hint: 'Overrides primary/secondary colors with vibrant HSL hues' },
+        { type: 'slider', path: 'visuals.particlesOpacity', label: 'Particle opacity', min: 5, max: 100, step: 5, unit: '%' },
+        { type: 'slider', path: 'visuals.particlesCount', label: 'Particle amount', min: 10, max: 300, step: 5, unit: '' },
+        { type: 'slider', path: 'visuals.particlesSpeed', label: 'Particle speed', min: 20, max: 250, step: 10, unit: '%' },
+        { type: 'slider', path: 'visuals.particlesSize', label: 'Particle size', min: 40, max: 220, step: 10, unit: '%' },
+        { type: 'slider', path: 'visuals.particlesWind', label: 'Wind horizontal drift', min: -100, max: 100, step: 10, unit: '%' },
+        {
+          type: 'select', path: 'visuals.particlesDirection', label: 'Flow direction',
+          options: [
+            ['default', 'Style Default'],
+            ['down', 'Fall Down'],
+            ['up', 'Float Up'],
+            ['left', 'Blow Left'],
+            ['right', 'Blow Right'],
+            ['drift', 'Gentle Drift'],
+          ],
+        },
+        {
+          type: 'select', path: 'visuals.particlesMouseReact', label: 'Mouse interaction',
+          options: [
+            ['none', 'Off'],
+            ['repel', 'Push Away (Repel)'],
+            ['attract', 'Pull Toward (Attract)'],
+          ],
+        },
+        {
+          type: 'select', path: 'visuals.particlesBlendMode', label: 'Blend mode',
+          options: [
+            ['normal', 'Normal'],
+            ['screen', 'Screen (Soft)'],
+            ['lighter', 'Additive (Neon Glow)'],
+          ],
+        },
+        { type: 'toggle', path: 'visuals.particlesGlow', label: 'Soft particle glow' },
+        { type: 'slider', path: 'visuals.particlesGlowStrength', label: 'Glow strength', min: 0, max: 28, step: 1, unit: 'px' },
+        { type: 'slider', path: 'visuals.particlesBlur', label: 'Depth blur', min: 0, max: 4, step: 0.5, unit: 'px' },
+        { type: 'toggle', path: 'visuals.particlesOnlyLobby', label: 'Show particles only in lobby', hint: 'Off: keeps subtle particles floating during matches too' },
         { section: 'Killfeed & Kill Audio' },
-        { type: 'toggle', path: 'visuals.killSound', label: 'Play sound on kill', hint: 'Synthesized audio chime when your kill count increases' },
+        { type: 'toggle', path: 'visuals.killSound', label: 'Play sound on kill', hint: 'Plays audio whenever your kill counter increases' },
         {
           type: 'select', path: 'visuals.killSoundType', label: 'Kill sound style',
           options: [
@@ -7048,13 +7508,23 @@ select:focus { border-color: #67a646; }
             ['pop', 'Arcade Pop'],
             ['coin', 'Retro Coin'],
             ['chime', 'Soft Chime'],
+            ['headshot', '🎯 Crisp Headshot'],
+            ['glass', '💎 Crystal Glass'],
+            ['laser', '🔫 Sci-Fi Laser'],
+            ['bell', '🔔 Resonant Bell'],
+            ['cod', '💥 Hitmarker Thud'],
+            ['levelup', '⬆️ Level Up'],
+            ['retro8bit', '👾 8-Bit Victory'],
+            ['bass', '🔊 Sub Bass Drop'],
+            ['katana', '⚔️ Katana Slash'],
+            ['bubblepop', '🫧 Bubble Pop'],
+            ['custom', '🎵 Custom Uploaded Audio'],
           ],
         },
         { type: 'slider', path: 'visuals.killSoundVolume', label: 'Kill sound volume', min: 10, max: 100, step: 5, unit: '%' },
-        {
-          type: 'buttons', label: 'Preview kill sound',
-          buttons: [{ text: '🔊 Test Sound', run: () => playKillSound() }],
-        },
+        { type: 'slider', path: 'visuals.killSoundPitch', label: 'Kill sound pitch', min: 50, max: 180, step: 5, unit: '%' },
+        { type: 'toggle', path: 'visuals.killSoundStreak', label: 'Escalate pitch on killstreaks', hint: 'Raises pitch slightly with each kill in a match' },
+        { type: 'killSoundManager' },
       ],
     },
     {
@@ -7099,8 +7569,115 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.2.6',
+              version: '2.3.7',
               date: 'Current',
+              title: 'Emote Sounds: Cleaner List & Sturdier Recognition',
+              items: [
+                'Emote list now only shows real emotes with icons (the guessed placeholder emotes without icons and the "★ In-game emote" entries are hidden unless they already hold a sound).',
+                'Emote recognition also falls back to the geometry of the open emote wheel, independent of its HTML structure.',
+              ],
+            },
+            {
+              version: '2.3.6',
+              date: 'Previous',
+              title: 'Emote Sounds: Automatic Emote Recognition',
+              items: [
+                'The client now reads which emote is under your cursor whenever you click/release in game and pairs it with the emote packet, so named emotes (Flag China, Angel, ...) are recognised automatically - upload a sound on the named emote and it just works, no linking.',
+                'Once an emote is recognised it is remembered for good. The "★ In-game emote #N" entries only appear if automatic recognition fails for an emote.',
+              ],
+            },
+            {
+              version: '2.3.5',
+              date: 'Previous',
+              title: 'Link Named Emotes To Your In-Game Emotes',
+              items: [
+                'Every emote card now has a 🎯 button: click it, then use that emote once in a match and the client remembers which emote it is. After that you can upload the sound straight on the named emote (Flag China, Angel, ...).',
+                '"Link wheel" in the Emote Sounds popup links your 4 equipped wheel emotes one after another - just use top, right, bottom, left in a match when the toast tells you.',
+              ],
+            },
+            {
+              version: '2.3.4',
+              date: 'Previous',
+              title: 'Emote Sounds: Per-Emote Slots From Game Packets',
+              items: [
+                'Every emote you use in a match now creates a "★ In-game emote #N" entry in the emote sound list (Loadout → Emote Sounds or Settings → Emotes). Upload a sound to it and it plays every time you send that emote - no wheel detection needed.',
+                'A toast tells you when you use an emote that has no sound yet. Debug tab now also logs which mouse button was used.',
+              ],
+            },
+            {
+              version: '2.3.3',
+              date: 'Previous',
+              title: 'Emote Sounds: Reliable Triggering & Multiplayer Sync',
+              items: [
+                'Emote sounds now trigger from the game\'s own outgoing emote packet (works with the wheel, keybinds and any wheel layout) instead of relying only on the wheel HTML. The old wheel detection stays as a fallback.',
+                'Sounds over 180 KB are now auto-compressed into a small mono copy for syncing, so teammates hear them too. Your own playback still uses the original file.',
+                'Multiplayer relay: first emote is no longer lost while connecting, the sound is pushed to everyone in the match on first use, automatic reconnect with backoff, and the match channel no longer depends on the server hostname.',
+                'Audio the browser blocks is retried on your next click/keypress, and relay/emote events are logged in the Debug tab.',
+              ],
+            },
+            {
+              version: '2.3.2',
+              date: 'Previous',
+              title: 'Loadout Popup & In-Game Emote Wheel Fix',
+              items: [
+                'Fixed Loadout Emote Sounds panel rendering behind the Loadout modal — now shows a clean top-right button that opens a centered popup above Loadout with a pinned Close button.',
+                'Fixed in-game Emote Wheel auto-detection (handles 0x0 #ui-emotes container via child quarter bounds, elementsFromPoint hit-test, exact angle fallback, and saved Loadout equipped emotes).',
+                'Logs emote wheel triggers and audio playback errors to Debug tab for easy troubleshooting.',
+              ],
+            },
+            {
+              version: '2.3.1',
+              date: 'Previous',
+              title: 'Emote Wheel Fix & Per-Emote Sound Search',
+              items: [
+                'Fixed in-game Emote Wheel detection: tracks live opacity highlights, cursor-angle fallback (with center cancel deadzone), pointerup/mouseup, and wheel-close MutationObserver.',
+                'Added per-emote custom sound assignment with a live searchable catalog (auto-scans real game emote names & icons from Loadout → Emotes and in-game wheels).',
+                'Per-emote sounds sync over P2P MQTT (≤180 KB chunked & cached) and fall back cleanly to Wheel Top/Right/Bottom/Left slots.',
+              ],
+            },
+            {
+              version: '2.3.0',
+              date: 'Previous',
+              title: 'Custom-Only Emote Sound Effects & Loadout Picker',
+              items: [
+                'Removed all built-in emote sounds — upload your own specific MP3/WAV/OGG/M4A/FLAC/AAC sound for each of the 6 emote slots.',
+                'Added a native-styled Danonane Custom Emote Sounds panel right inside survev.io Loadout → Emotes (also synced with the Emotes tab and optional HUD bar).',
+                'Added hash-cached, 16 KB chunked P2P MQTT audio sync so other Danonane users in the same match or Room Code hear your custom sounds (≤180 KB synced, up to 3 MB local).',
+              ],
+            },
+            {
+              version: '2.2.9',
+              date: 'Previous',
+              title: '14 Particles, Deep Customization & 14 Kill Sounds',
+              items: [
+                'Expanded Ambient Particles to 14 styles (added Stars, Hearts, Bubbles, Confetti, Matrix Rain, Autumn Leaves, Shooting Stars, and Electric Sparks).',
+                'Added Dual-Color, Rainbow mode, Wind drift, Flow Direction, Mouse Repel/Attract, Blend Mode, Glow Strength, Depth Blur, and max 300 particles.',
+                'Expanded Kill Sounds to 14 synthesized effects (added Headshot, Glass, Laser, Bell, Hitmarker, Level Up, 8-Bit, Bass Drop, Katana, Bubble Pop), custom MP3/WAV/OGG upload, Pitch slider, Killstreak Pitch Escalation, and Test Streak button.',
+              ],
+            },
+            {
+              version: '2.2.8',
+              date: 'Previous',
+              title: 'Wallpaper Click Fix & Ambient Particles',
+              items: [
+                'Fixed custom lobby wallpaper blocking clicks on lobby buttons (removed #start-overlay z-index lift and enforced pointer-events: none !important on wallpaper & particle layers).',
+                'Added Ambient Lobby Particles (Sakura, Snow, Embers, Rain, Fireflies, Dust) in the Visuals tab with live Opacity, Amount, Speed, Size, Glow, Accent/Custom Color, and Lobby-Only controls.',
+                'Particles auto-pause when entering matches (if Lobby-Only is on) or switching browser tabs.',
+              ],
+            },
+            {
+              version: '2.2.7',
+              date: 'Previous',
+              title: 'Custom Lobby Wallpaper',
+              items: [
+                'Added Custom Lobby Wallpaper in the Visuals tab: upload PNG/JPG/WebP/GIF or looping MP4/WebM videos (stored separately in DanonaneAssetsDB IndexedDB so replays stay untouched) or paste a direct URL.',
+                'Added live Fit Mode (Cover/Contain/Stretch), Blur (edge-scaled), Darken Overlay, and Opacity controls with a thumbnail preview.',
+                'Wallpaper hides and pauses videos automatically during matches for zero FPS impact.',
+              ],
+            },
+            {
+              version: '2.2.6',
+              date: 'Previous',
               title: 'StockMax Super-Engine & Endgame Tables',
               items: [
                 'Added StockMax (2700 · Super-Engine) above StockMini with non-blocking depth-sliced search (live depth readout) and a 24-ply opening book.',
@@ -7232,6 +7809,29 @@ select:focus { border-color: #67a646; }
             },
           ],
         },
+      ],
+    },
+    {
+      id: 'emotes',
+      name: 'Emotes',
+      rows: [
+        { section: 'Search Any Emote & Upload Custom Sound' },
+        { type: 'note', text: 'Upload a sound on any emote below - it plays when you use that emote in a match and is shared with teammates using the client. Open Loadout → Emotes once to load all emote names & icons.' },
+        { type: 'emoteCatalogSearch' },
+        { section: 'General & In-Game Wheel' },
+        { type: 'toggle', path: 'emoteSfx.enabled', label: 'Enable custom emote sound effects' },
+        { type: 'toggle', path: 'emoteSfx.showInLoadout', label: 'Show sound picker inside Loadout → Emotes' },
+        { type: 'toggle', path: 'hud.emoteHud', label: 'Show draggable Quick Emote Bar on HUD' },
+        { type: 'toggle', path: 'emoteSfx.linkWheel', label: 'Link to native in-game emote wheel', hint: 'Plays the sound for that exact emote (or wheel slot fallback)' },
+        { type: 'slider', path: 'emoteSfx.volume', label: 'Emote sound volume', min: 5, max: 100, step: 5, unit: '%' },
+        { section: 'Multiplayer Sync (Other Danonane Users)' },
+        { type: 'toggle', path: 'emoteSfx.syncOthers', label: 'Share & hear others\' custom sounds' },
+        { type: 'toggle', path: 'emoteSfx.muteOthers', label: 'Mute incoming emote sounds' },
+        { type: 'toggle', path: 'emoteSfx.showPopup', label: 'Show popup when someone plays a sound' },
+        { type: 'select', path: 'emoteSfx.roomMode', label: 'Sync channel', options: [['match', 'Auto Same Match (Lobby uses Room Code)'], ['room', 'Custom Room Code Only']] },
+        { type: 'emoteRoomControl' },
+        { section: 'Wheel & Quick Slot Fallbacks (Alt+1..6 / Numpad 1..6)' },
+        { type: 'emoteSlotsEditor' },
       ],
     },
     {
@@ -7458,6 +8058,158 @@ select:focus { border-color: #67a646; }
       return h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'UI variant'), h('div', { class: 'hint' }, 'Same features, different look')), wrap);
     }
 
+    if (r.type === 'emoteCatalogSearch') {
+      const sInp = h('input', { type: 'search', placeholder: 'Search emote name (e.g. happy, angry, sunglasses, flag)…', value: emoteNet.search });
+      const grid = h('div', { class: 'em-cat-grid' });
+      ui.emCatGrid = grid;
+      sInp.addEventListener('input', () => { emoteNet.search = sInp.value; renderEmoteCatalogGrid(grid); });
+      const filters = [['all', 'All'], ['set', 'With Sound'], ['unset', 'No Sound']];
+      const fRow = h('div', { class: 'em-filter-row' });
+      const drawFilters = () => {
+        fRow.replaceChildren(
+          ...filters.map(([fid, lbl]) => h('button', {
+            class: 'btn' + (emoteNet.filter === fid ? ' active' : ''),
+            onclick: () => { emoteNet.filter = fid; drawFilters(); renderEmoteCatalogGrid(grid); },
+          }, fid === 'set' ? `${lbl} (${emoteByKey.size})` : lbl)),
+          h('button', {
+            class: 'btn',
+            style: 'margin-left:auto;',
+            onclick: () => { scanEmoteCatalogFromDOM(false); renderEmoteCatalogGrid(grid); },
+          }, '↻ Scan Loadout')
+        );
+      };
+      drawFilters();
+      renderEmoteCatalogGrid(grid);
+      return h('div', { class: 'row', style: 'display:block;' },
+        h('div', { class: 'em-search-bar' }, sInp),
+        fRow,
+        grid
+      );
+    }
+    if (r.type === 'emoteRoomControl') {
+      const codeInput = h('input', {
+        type: 'text',
+        value: S.emoteSfx.roomCode || 'LOBBY',
+        placeholder: 'LOBBY',
+        maxlength: 16,
+        style: 'width:120px;text-transform:uppercase;',
+      });
+      const applyCode = () => {
+        const clean = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'LOBBY';
+        S.emoteSfx.roomCode = clean; codeInput.value = clean; save(); syncEmoteRelay();
+        toast('Emote room set to ' + clean);
+      };
+      codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyCode(); });
+      ui.emoteStatus = h('span', { class: 'chip' }, 'Offline');
+      setTimeout(refreshEmoteStatusUI, 0);
+      return h('div', { class: 'row', style: 'display:block;' },
+        h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;' },
+          h('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' },
+            h('span', { class: 'hint' }, 'Room code:'), codeInput,
+            h('button', { class: 'btn active', onclick: applyCode }, 'Set Room'),
+            h('button', { class: 'btn', onclick: () => { disconnectEmoteRelay(); emoteNet.brokerIdx = (emoteNet.brokerIdx + 1) % CHESS_MQTT_BROKERS.length; syncEmoteRelay(); } }, 'Reconnect')
+          ),
+          ui.emoteStatus
+        )
+      );
+    }
+    if (r.type === 'emoteSlotsEditor') {
+      const wrap = h('div', { class: 'em-slot-list' });
+      for (let i = 0; i < EMOTE_SLOT_COUNT; i++) {
+        const m = EMOTE_SLOT_META[i], s = emoteSlots[i];
+        const fi = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm', style: 'display:none;' });
+        fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; if (f) saveCustomEmoteSlotFile(i, f); fi.value = ''; });
+        const meta = h('div', { class: 'em-slot-meta' + (s ? ' set' : ''), title: s ? s.name : '' },
+          s ? `${s.name} · ${fmtBytes(s.size)} · ${s.synced ? 'Synced' : 'Local (>180 KB)'}` : 'No fallback sound');
+        const actions = h('div', { class: 'em-slot-actions' },
+          h('button', { class: 'btn active', onclick: () => fi.click() }, s ? 'Replace' : 'Upload'),
+          h('button', { class: 'btn', disabled: !s, onclick: () => triggerEmoteSfx(i) }, '▶'),
+          h('button', { class: 'btn danger', disabled: !s, onclick: () => clearCustomEmoteSlot(i) }, '×')
+        );
+        wrap.append(h('div', { class: 'em-slot-row' }, fi, h('span', { class: 'em-slot-key' }, `${m.short} ${m.name} (${m.hk})`), meta, actions));
+      }
+      return wrap;
+    }
+
+    if (r.type === 'killSoundManager') {
+      const ksFile = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.ogg,.m4a', style: 'display:none;' });
+      ksFile.addEventListener('change', () => {
+        const f = ksFile.files && ksFile.files[0];
+        if (f) saveCustomKillSound(f);
+        ksFile.value = '';
+      });
+      ui.ksStatus = h('div', { class: 'hint', style: 'margin-top:6px;' }, 'Checking custom audio…');
+      const btns = h(
+        'div',
+        { style: 'display:flex;gap:6px;flex-wrap:wrap;' },
+        h('button', { class: 'btn active', onclick: () => ksFile.click() }, '🎵 Upload Audio'),
+        h('button', { class: 'btn', onclick: () => playKillSound(null, 0) }, '🔊 Test Sound'),
+        h('button', {
+          class: 'btn',
+          onclick: () => {
+            playKillSound(null, 0);
+            setTimeout(() => playKillSound(null, 2), 260);
+            setTimeout(() => playKillSound(null, 5), 520);
+          },
+        }, '🔥 Test Streak'),
+        h('button', { class: 'btn danger', onclick: () => clearCustomKillSound() }, 'Remove Custom')
+      );
+      const box = h('div', { class: 'row', style: 'display:block;' }, ksFile, btns, ui.ksStatus);
+      setTimeout(refreshKillSoundUI, 0);
+      return box;
+    }
+    if (r.type === 'wallpaperManager') {
+      const fileInput = h('input', {
+        type: 'file',
+        accept: 'image/*,video/mp4,video/webm,video/ogg',
+        style: 'display:none;',
+      });
+      fileInput.addEventListener('change', () => {
+        const f = fileInput.files && fileInput.files[0];
+        if (f) saveLobbyWallpaperFile(f);
+        fileInput.value = '';
+      });
+      ui.wpUrlInput = h('input', {
+        type: 'text',
+        placeholder: 'Or paste direct image / GIF / MP4 URL…',
+        value: S.visuals.wallpaperUrl || '',
+        style: 'flex:1;min-width:0;',
+      });
+      const applyUrl = () => {
+        const clean = sanitizeWallpaperUrl(ui.wpUrlInput.value);
+        if (!clean) {
+          toast('Enter a valid https:// image or video URL');
+          return;
+        }
+        const prev = wpState.objectUrl;
+        wpState.objectUrl = '';
+        wpState.mime = '';
+        wpState.size = 0;
+        S.visuals.wallpaperUrl = clean;
+        S.visuals.wallpaperName = '';
+        S.visuals.wallpaperMime = '';
+        S.visuals.wallpaperEnabled = true;
+        save();
+        applyCss();
+        syncLobbyWallpaper();
+        refreshWallpaperManagerUI();
+        if (prev) setTimeout(() => URL.revokeObjectURL(prev), 500);
+        toast('Wallpaper URL applied!');
+      };
+      ui.wpUrlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyUrl(); });
+      ui.wpStatus = h('div', { class: 'hint', style: 'margin-top:6px;' }, 'Loading wallpaper status…');
+      ui.wpPreview = h('div', { style: 'display:none;height:110px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.12);margin-top:8px;background:#12101a;' });
+      const topBtns = h(
+        'div',
+        { style: 'display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px;' },
+        h('button', { class: 'btn active', onclick: () => fileInput.click() }, '🖼 Upload Image / GIF / Video'),
+        h('button', { class: 'btn', onclick: applyUrl }, 'Apply URL'),
+        h('button', { class: 'btn danger', onclick: () => clearLobbyWallpaper() }, 'Remove')
+      );
+      const box = h('div', { class: 'row', style: 'display:block;' }, fileInput, topBtns, h('div', { style: 'display:flex;gap:6px;' }, ui.wpUrlInput), ui.wpStatus, ui.wpPreview);
+      setTimeout(refreshWallpaperManagerUI, 0);
+      return box;
+    }
     if (r.type === 'themePresets') {
       const wrap = h('div', { style: 'display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;' });
       for (const p of THEME_PRESETS) {
@@ -8277,10 +9029,558 @@ select:focus { border-color: #67a646; }
     if (vanillaModalOpen) renderVanillaReplaysModal();
   }
 
+  /* =====================================================================
+   *  Custom Lobby Wallpaper (IndexedDB Assets + URL + Live Video Pause)
+   * ===================================================================== */
+  const ASSETS_DB_NAME = 'DanonaneAssetsDB';
+  const ASSETS_STORE = 'assets';
+  const WP_ASSET_KEY = 'lobby_wallpaper';
+  const wpState = {
+    objectUrl: '',
+    mime: '',
+    size: 0,
+    lastSrc: '',
+    lastIsVideo: false,
+    el: null,
+    img: null,
+    vid: null,
+    dim: null,
+    loaded: false,
+  };
+
+  function assetsIdbOpen() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const req = indexedDB.open(ASSETS_DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(ASSETS_STORE)) {
+          db.createObjectStore(ASSETS_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function sanitizeWallpaperUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^(https?:\/\/|data:image\/|blob:)/i.test(s)) return s;
+    return '';
+  }
+
+  function getWallpaperSource() {
+    if (wpState.objectUrl) {
+      return {
+        src: wpState.objectUrl,
+        isVideo: String(wpState.mime || S.visuals.wallpaperMime || '').startsWith('video/'),
+        label: S.visuals.wallpaperName || 'Uploaded file',
+      };
+    }
+    const url = sanitizeWallpaperUrl(S.visuals.wallpaperUrl);
+    if (url) {
+      return {
+        src: url,
+        isVideo: /\.(mp4|webm|ogg)(\?|#|$)/i.test(url),
+        label: url,
+      };
+    }
+    return { src: '', isVideo: false, label: 'None' };
+  }
+
+  async function loadLobbyWallpaper() {
+    if (wpState.loaded) return;
+    wpState.loaded = true;
+    try {
+      const db = await assetsIdbOpen();
+      const rec = await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSETS_STORE, 'readonly');
+        const req = tx.objectStore(ASSETS_STORE).get(WP_ASSET_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      if (rec && rec.blob) {
+        if (wpState.objectUrl) URL.revokeObjectURL(wpState.objectUrl);
+        wpState.objectUrl = URL.createObjectURL(rec.blob);
+        wpState.mime = rec.mime || rec.blob.type || '';
+        wpState.size = Number(rec.size || rec.blob.size || 0);
+        if (!S.visuals.wallpaperName && rec.name) S.visuals.wallpaperName = rec.name;
+        if (!S.visuals.wallpaperMime && wpState.mime) S.visuals.wallpaperMime = wpState.mime;
+        addDebugLog('Loaded saved lobby wallpaper from DanonaneAssetsDB');
+      }
+    } catch (err) {
+      addDebugLog('Wallpaper DB load error: ' + err.message, 'warn');
+    }
+    refreshWallpaperManagerUI();
+    syncLobbyWallpaper();
+  }
+
+  async function saveLobbyWallpaperFile(file) {
+    if (!file) return;
+    const isImg = /^image\//i.test(file.type || '') || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name || '');
+    const isVid = /^video\/(mp4|webm|ogg)/i.test(file.type || '') || /\.(mp4|webm|ogg)$/i.test(file.name || '');
+    if (!isImg && !isVid) {
+      toast('Unsupported file type. Use PNG, JPG, WebP, GIF, MP4, or WebM.');
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      toast('File too large (max 30 MB). Try compressing it first.');
+      return;
+    }
+    const mime = file.type || (isVid ? 'video/mp4' : 'image/png');
+    try {
+      const db = await assetsIdbOpen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSETS_STORE, 'readwrite');
+        tx.objectStore(ASSETS_STORE).put({ id: WP_ASSET_KEY, blob: file, mime, name: file.name || 'wallpaper', size: file.size || 0 });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+      toast('Could not save wallpaper: ' + err.message);
+      return;
+    }
+    const prevUrl = wpState.objectUrl;
+    wpState.objectUrl = URL.createObjectURL(file);
+    wpState.mime = mime;
+    wpState.size = file.size || 0;
+    S.visuals.wallpaperUrl = '';
+    S.visuals.wallpaperName = file.name || 'wallpaper';
+    S.visuals.wallpaperMime = mime;
+    S.visuals.wallpaperEnabled = true;
+    save();
+    applyCss();
+    syncLobbyWallpaper();
+    refreshWallpaperManagerUI();
+    if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 500);
+    toast('Lobby wallpaper saved!');
+  }
+
+  async function clearLobbyWallpaper() {
+    try {
+      const db = await assetsIdbOpen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSETS_STORE, 'readwrite');
+        tx.objectStore(ASSETS_STORE).delete(WP_ASSET_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
+    const prevUrl = wpState.objectUrl;
+    wpState.objectUrl = '';
+    wpState.mime = '';
+    wpState.size = 0;
+    wpState.lastSrc = '';
+    S.visuals.wallpaperUrl = '';
+    S.visuals.wallpaperName = '';
+    S.visuals.wallpaperMime = '';
+    S.visuals.wallpaperEnabled = false;
+    if (wpState.img) wpState.img.removeAttribute('src');
+    if (wpState.vid) {
+      try { wpState.vid.pause(); } catch (_) {}
+      wpState.vid.removeAttribute('src');
+      wpState.vid.load();
+    }
+    save();
+    applyCss();
+    syncLobbyWallpaper();
+    refreshWallpaperManagerUI();
+    if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 500);
+    toast('Lobby wallpaper removed');
+  }
+
+  function ensureWallpaperLayer() {
+    const bgHost = document.getElementById('background') || document.body;
+    if (!bgHost) return null;
+    if (!wpState.el || !wpState.el.isConnected) {
+      const el = document.createElement('div');
+      el.id = 'pl-lobby-wallpaper';
+      el.style.pointerEvents = 'none';
+      const img = document.createElement('img');
+      img.id = 'pl-wp-img';
+      img.alt = '';
+      img.style.display = 'none';
+      img.addEventListener('error', () => {
+        if (S.visuals.wallpaperEnabled && getWallpaperSource().src && !wpState.lastIsVideo) {
+          toast('Wallpaper image failed to load (use a direct link or upload file)');
+        }
+      });
+      const vid = document.createElement('video');
+      vid.id = 'pl-wp-vid';
+      vid.autoplay = true;
+      vid.loop = true;
+      vid.muted = true;
+      vid.playsInline = true;
+      vid.style.display = 'none';
+      vid.addEventListener('error', () => {
+        if (S.visuals.wallpaperEnabled && getWallpaperSource().src && wpState.lastIsVideo) {
+          toast('Wallpaper video failed to load (try MP4/WebM upload)');
+        }
+      });
+      const dim = document.createElement('div');
+      dim.id = 'pl-wp-dim';
+      el.append(img, vid, dim);
+      wpState.el = el;
+      wpState.img = img;
+      wpState.vid = vid;
+      wpState.dim = dim;
+    }
+    if (wpState.el.parentElement !== bgHost || bgHost.firstChild !== wpState.el) {
+      bgHost.insertBefore(wpState.el, bgHost.firstChild);
+    }
+    return wpState.el;
+  }
+
+  function syncLobbyWallpaper() {
+    if (!document.body) return;
+    const { src, isVideo } = getWallpaperSource();
+    const menuWrap = document.getElementById('start-menu-wrapper');
+    const inLobby = !net.gameWs && (!menuWrap || menuWrap.style.display !== 'none');
+    const active = !!S.visuals.wallpaperEnabled && !!src && inLobby;
+
+    document.body.classList.toggle('pl-wp-active', active);
+    if (!active) {
+      if (wpState.vid && !wpState.vid.paused) {
+        try { wpState.vid.pause(); } catch (_) {}
+      }
+      if (wpState.el) wpState.el.style.display = 'none';
+      return;
+    }
+
+    const el = ensureWallpaperLayer();
+    if (!el) return;
+    el.style.display = 'block';
+
+    const blur = clamp(Number(S.visuals.wallpaperBlur) || 0, 0, 24);
+    const dim = clamp(Number(S.visuals.wallpaperDim) || 0, 0, 85) / 100;
+    const opacity = clamp(Number(S.visuals.wallpaperOpacity) || 100, 15, 100) / 100;
+    const fit = ['cover', 'contain', 'fill'].includes(S.visuals.wallpaperFit) ? S.visuals.wallpaperFit : 'cover';
+    const scale = blur > 0 && fit === 'cover' ? (1 + blur * 0.012).toFixed(3) : '1';
+    el.style.setProperty('--pl-wp-blur', blur + 'px');
+    el.style.setProperty('--pl-wp-dim', String(dim));
+    el.style.setProperty('--pl-wp-opacity', String(opacity));
+    el.style.setProperty('--pl-wp-fit', fit);
+    el.style.setProperty('--pl-wp-scale', scale);
+
+    if (wpState.lastSrc !== src || wpState.lastIsVideo !== isVideo) {
+      wpState.lastSrc = src;
+      wpState.lastIsVideo = isVideo;
+      if (isVideo) {
+        wpState.img.style.display = 'none';
+        wpState.img.removeAttribute('src');
+        wpState.vid.style.display = 'block';
+        wpState.vid.src = src;
+      } else {
+        try { wpState.vid.pause(); } catch (_) {}
+        wpState.vid.style.display = 'none';
+        wpState.vid.removeAttribute('src');
+        wpState.img.style.display = 'block';
+        wpState.img.src = src;
+      }
+    }
+    if (isVideo && wpState.vid.paused) {
+      const p = wpState.vid.play();
+      if (p && typeof p.catch === 'function') p.catch((err) => addDebugLog('Emote audio blocked: ' + err.message, 'warn'));
+    }
+  }
+
+  function refreshWallpaperManagerUI() {
+    if (!ui.wpStatus || !ui.wpStatus.isConnected) return;
+    const { src, isVideo, label } = getWallpaperSource();
+    if (!src) {
+      ui.wpStatus.textContent = 'No wallpaper set. Upload an image/GIF/video or paste a direct URL.';
+    } else if (wpState.objectUrl) {
+      const sz = wpState.size ? ` (${fmtBytes(wpState.size)})` : '';
+      ui.wpStatus.textContent = `Active file: ${label}${sz} · ${isVideo ? 'Video' : 'Image'} · stored in IndexedDB`;
+    } else {
+      ui.wpStatus.textContent = `Active URL: ${label.length > 64 ? label.slice(0, 61) + '…' : label}`;
+    }
+    if (ui.wpPreview && ui.wpPreview.isConnected) {
+      ui.wpPreview.textContent = '';
+      if (src) {
+        if (isVideo) {
+          const v = document.createElement('video');
+          v.src = src; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+          v.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+          ui.wpPreview.append(v);
+        } else {
+          const im = document.createElement('img');
+          im.src = src; im.alt = '';
+          im.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+          ui.wpPreview.append(im);
+        }
+        ui.wpPreview.style.display = 'block';
+      } else {
+        ui.wpPreview.style.display = 'none';
+      }
+    }
+    if (ui.wpUrlInput && ui.wpUrlInput.isConnected && !wpState.objectUrl) {
+      ui.wpUrlInput.value = S.visuals.wallpaperUrl || '';
+    }
+  }
+
+  /* =====================================================================
+   *  Ambient Lobby Particles Engine (14 Styles, Wind, Mouse, Colors)
+   * ===================================================================== */
+  const MATRIX_CHARS = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ';
+  const PARTICLE_STYLES = ['sakura', 'snow', 'embers', 'rain', 'fireflies', 'dust', 'stars', 'hearts', 'bubbles', 'confetti', 'matrix', 'leaves', 'shooting', 'sparks'];
+  const ptState = {
+    canvas: null,
+    ctx: null,
+    raf: 0,
+    last: 0,
+    w: 0,
+    h: 0,
+    items: [],
+    style: '',
+    active: false,
+    bound: false,
+    mx: -9999,
+    my: -9999,
+    mActive: false,
+  };
+
+  function resizeParticlesCanvas() {
+    if (!ptState.canvas || !ptState.ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ptState.w = window.innerWidth || 1280;
+    ptState.h = window.innerHeight || 720;
+    ptState.canvas.width = Math.round(ptState.w * dpr);
+    ptState.canvas.height = Math.round(ptState.h * dpr);
+    ptState.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function spawnParticle(style, w, h, randomPos) {
+    const x = Math.random() * w;
+    const base = { hue: Math.random() * 360, alt: Math.random() < 0.5, rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 3.4, sway: Math.random() * Math.PI * 2, vsway: 1.0 + Math.random() * 1.8, phase: Math.random() * Math.PI * 2, vphase: 1.2 + Math.random() * 2.4 };
+    if (style === 'sakura') return { ...base, x, y: randomPos ? Math.random() * h : -18 - Math.random() * 40, vx: 14 + Math.random() * 28, vy: 30 + Math.random() * 44, size: 5 + Math.random() * 5, alpha: 0.45 + Math.random() * 0.5 };
+    if (style === 'snow') return { ...base, x, y: randomPos ? Math.random() * h : -12 - Math.random() * 30, vx: (Math.random() - 0.5) * 18, vy: 20 + Math.random() * 36, size: 1.6 + Math.random() * 2.8, alpha: 0.35 + Math.random() * 0.55 };
+    if (style === 'embers') return { ...base, x, y: randomPos ? Math.random() * h : h + 12 + Math.random() * 30, vx: (Math.random() - 0.5) * 28, vy: -(36 + Math.random() * 64), size: 1.6 + Math.random() * 2.6, alpha: 0.45 + Math.random() * 0.55 };
+    if (style === 'rain') return { ...base, x: Math.random() * (w + 180), y: randomPos ? Math.random() * h : -30 - Math.random() * 120, vx: -110 - Math.random() * 35, vy: 460 + Math.random() * 240, size: 11 + Math.random() * 12, alpha: 0.22 + Math.random() * 0.4 };
+    if (style === 'fireflies') return { ...base, x, y: Math.random() * h, vx: (Math.random() - 0.5) * 22, vy: (Math.random() - 0.5) * 20, size: 2.0 + Math.random() * 2.5, alpha: 0.4 + Math.random() * 0.6 };
+    if (style === 'stars') return { ...base, x, y: Math.random() * h, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 3.5 + Math.random() * 5.0, vrot: (Math.random() - 0.5) * 0.6, alpha: 0.45 + Math.random() * 0.55 };
+    if (style === 'hearts') return { ...base, x, y: randomPos ? Math.random() * h : h + 18 + Math.random() * 35, vx: (Math.random() - 0.5) * 20, vy: -(28 + Math.random() * 38), size: 6 + Math.random() * 6, vrot: (Math.random() - 0.5) * 1.1, alpha: 0.4 + Math.random() * 0.55 };
+    if (style === 'bubbles') return { ...base, x, y: randomPos ? Math.random() * h : h + 22 + Math.random() * 40, vx: (Math.random() - 0.5) * 16, vy: -(24 + Math.random() * 36), size: 5 + Math.random() * 10, alpha: 0.25 + Math.random() * 0.45 };
+    if (style === 'confetti') return { ...base, x, y: randomPos ? Math.random() * h : -16 - Math.random() * 45, vx: (Math.random() - 0.5) * 32, vy: 55 + Math.random() * 65, size: 5 + Math.random() * 5, tilt: Math.random() * Math.PI * 2, vtilt: 3 + Math.random() * 5, alpha: 0.6 + Math.random() * 0.4 };
+    if (style === 'matrix') return { ...base, x: Math.floor(Math.random() * Math.max(1, Math.floor(w / 14))) * 14, y: randomPos ? Math.random() * h : -20 - Math.random() * 180, vx: 0, vy: 110 + Math.random() * 170, size: 12, ch: MATRIX_CHARS[(Math.random() * MATRIX_CHARS.length) | 0], alpha: 0.5 + Math.random() * 0.5 };
+    if (style === 'leaves') return { ...base, x, y: randomPos ? Math.random() * h : -20 - Math.random() * 50, vx: 18 + Math.random() * 36, vy: 34 + Math.random() * 48, size: 6 + Math.random() * 6, alpha: 0.5 + Math.random() * 0.45 };
+    if (style === 'shooting') return { ...base, x: randomPos ? Math.random() * w : Math.random() * w * 1.2 + w * 0.1, y: randomPos ? Math.random() * h : -40 - Math.random() * 200, vx: -260 - Math.random() * 180, vy: 170 + Math.random() * 130, size: 42 + Math.random() * 46, alpha: 0.55 + Math.random() * 0.45 };
+    if (style === 'sparks') return { ...base, x, y: Math.random() * h, vx: (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 180), vy: (Math.random() - 0.5) * 180, size: 10 + Math.random() * 14, life: 0.35 + Math.random() * 0.8, alpha: 0.6 + Math.random() * 0.4 };
+    return { ...base, x, y: Math.random() * h, vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.5) * 14, size: 2.4 + Math.random() * 5.6, alpha: 0.14 + Math.random() * 0.28 };
+  }
+
+  function ensureParticlesCanvas(onlyLobby) {
+    const bgEl = document.getElementById('background');
+    const host = (onlyLobby && bgEl) ? bgEl : document.body;
+    if (!host) return null;
+    if (!ptState.canvas || !ptState.canvas.isConnected) {
+      const c = document.createElement('canvas');
+      c.id = 'pl-lobby-particles';
+      c.style.pointerEvents = 'none';
+      ptState.canvas = c;
+      ptState.ctx = c.getContext('2d');
+      resizeParticlesCanvas();
+    }
+    if (!ptState.bound) {
+      ptState.bound = true;
+      window.addEventListener('resize', resizeParticlesCanvas);
+      document.addEventListener('visibilitychange', syncLobbyParticles);
+      window.addEventListener('mousemove', (e) => { ptState.mx = e.clientX; ptState.my = e.clientY; ptState.mActive = true; }, { passive: true });
+      window.addEventListener('mouseleave', () => { ptState.mActive = false; }, { passive: true });
+    }
+    if (ptState.canvas.parentElement !== host) {
+      if (host === bgEl && wpState.el && wpState.el.parentElement === bgEl) {
+        bgEl.insertBefore(ptState.canvas, wpState.el.nextSibling);
+      } else {
+        host.insertBefore(ptState.canvas, host.firstChild);
+      }
+    }
+    ptState.canvas.classList.toggle('pl-pt-ingame', !onlyLobby);
+    return ptState.canvas;
+  }
+
+  function particleColorFor(p, baseColor, style) {
+    if (S.visuals.particlesRainbow || style === 'confetti' && !S.visuals.particlesUseAccent && S.visuals.particlesColor === '#ffb7d5') {
+      return `hsl(${Math.round(p.hue)}, 90%, 70%)`;
+    }
+    if (S.visuals.particlesDualColor && p.alt) return S.visuals.particlesSecondaryColor || '#7c5cff';
+    return baseColor;
+  }
+
+  function stepParticles(now) {
+    if (!ptState.active || !ptState.ctx || !ptState.canvas) { ptState.raf = 0; return; }
+    const dt = Math.min(0.05, Math.max(0.001, (now - (ptState.last || now)) / 1000));
+    ptState.last = now;
+
+    const ctx = ptState.ctx, w = ptState.w, hgt = ptState.h, style = ptState.style;
+    const globalAlpha = clamp((Number(S.visuals.particlesOpacity) || 75) / 100, 0.05, 1);
+    const speedMul = clamp((Number(S.visuals.particlesSpeed) || 100) / 100, 0.2, 2.5);
+    const sizeMul = clamp((Number(S.visuals.particlesSize) || 100) / 100, 0.4, 2.2);
+    const wind = (Number(S.visuals.particlesWind) || 0) * 1.4;
+    const dir = S.visuals.particlesDirection || 'default';
+    const mouseMode = S.visuals.particlesMouseReact || 'none';
+    const useGlow = !!S.visuals.particlesGlow;
+    const glowPx = clamp(Number(S.visuals.particlesGlowStrength) ?? 8, 0, 28);
+    const baseColor = S.visuals.particlesUseAccent ? S.accent : (S.visuals.particlesColor || '#ffb7d5');
+
+    ctx.clearRect(0, 0, w, hgt);
+    ctx.shadowBlur = useGlow ? glowPx : 0;
+
+    for (let i = 0; i < ptState.items.length; i++) {
+      const p = ptState.items[i];
+      p.sway += p.vsway * dt * speedMul;
+      p.phase += p.vphase * dt * speedMul;
+      p.rot += p.vrot * dt * speedMul;
+
+      let vx = p.vx + wind, vy = p.vy;
+      if (dir === 'down') vy = Math.max(20, Math.abs(p.vy));
+      else if (dir === 'up') vy = -Math.max(20, Math.abs(p.vy));
+      else if (dir === 'left') { vx = -Math.max(28, Math.abs(p.vy) * 0.7) + wind; vy = p.vy * 0.12; }
+      else if (dir === 'right') { vx = Math.max(28, Math.abs(p.vy) * 0.7) + wind; vy = p.vy * 0.12; }
+      else if (dir === 'drift') { vx = p.vx * 0.45 + wind; vy = p.vy * 0.18; }
+
+      if (style === 'sakura' || style === 'snow' || style === 'embers' || style === 'hearts' || style === 'bubbles' || style === 'leaves') {
+        vx += Math.sin(p.sway) * (style === 'snow' ? 14 : 24);
+      }
+      p.x += vx * dt * speedMul;
+      p.y += vy * dt * speedMul;
+
+      if (mouseMode !== 'none' && ptState.mActive) {
+        const dx = p.x - ptState.mx, dy = p.y - ptState.my, d2 = dx * dx + dy * dy;
+        if (d2 > 4 && d2 < 18225) {
+          const d = Math.sqrt(d2), f = (1 - d / 135) * 180 * dt, sign = mouseMode === 'repel' ? 1 : -1;
+          p.x += (dx / d) * f * sign; p.y += (dy / d) * f * sign;
+        }
+      }
+
+      if (style === 'sparks') {
+        p.life -= dt * speedMul;
+        if (p.life <= 0 || p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > hgt + 30) Object.assign(p, spawnParticle(style, w, hgt, true));
+      } else if (style === 'shooting') {
+        if (p.y > hgt + 90 || p.x < -120 || p.x > w + 240) Object.assign(p, spawnParticle(style, w, hgt, false));
+      } else {
+        if (p.y > hgt + 32) { p.y = -24; p.x = Math.random() * w; }
+        else if (p.y < -32) { p.y = hgt + 24; p.x = Math.random() * w; }
+        if (p.x > w + 40) p.x = -26;
+        else if (p.x < -40) p.x = w + 26;
+      }
+
+      const col = particleColorFor(p, baseColor, style);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = col;
+      if (useGlow) ctx.shadowColor = col;
+
+      let alpha = p.alpha * globalAlpha;
+      if (style === 'embers' || style === 'fireflies' || style === 'stars') alpha *= 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(p.phase));
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+
+      const s = p.size * sizeMul;
+      if (style === 'sakura') {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.52, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      } else if (style === 'leaves') {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.beginPath(); ctx.moveTo(-s, 0); ctx.quadraticCurveTo(0, -s * 0.72, s, 0); ctx.quadraticCurveTo(0, s * 0.72, -s, 0); ctx.fill(); ctx.restore();
+      } else if (style === 'hearts') {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.35);
+        ctx.bezierCurveTo(s * 0.9, -s * 0.25, s * 0.75, -s * 0.95, 0, -s * 0.35);
+        ctx.bezierCurveTo(-s * 0.75, -s * 0.95, -s * 0.9, -s * 0.25, 0, s * 0.35);
+        ctx.fill(); ctx.restore();
+      } else if (style === 'bubbles') {
+        ctx.lineWidth = Math.max(1, 1.3 * sizeMul);
+        ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x - s * 0.32, p.y - s * 0.32, Math.max(1, s * 0.2), 0, Math.PI * 2); ctx.fill();
+      } else if (style === 'confetti') {
+        p.tilt += p.vtilt * dt * speedMul;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.max(0.2, Math.abs(Math.cos(p.tilt))));
+        ctx.fillRect(-s * 0.7, -s * 0.38, s * 1.4, s * 0.76); ctx.restore();
+      } else if (style === 'stars') {
+        const ri = s * 0.28;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI) / 4 + p.rot, rad = k % 2 === 0 ? s : ri;
+          const sx = p.x + Math.cos(ang) * rad, sy = p.y + Math.sin(ang) * rad;
+          if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath(); ctx.fill();
+      } else if (style === 'matrix') {
+        if (Math.random() < 0.03) p.ch = MATRIX_CHARS[(Math.random() * MATRIX_CHARS.length) | 0];
+        ctx.font = `700 ${Math.max(9, Math.round(12 * sizeMul))}px ui-monospace, Consolas, monospace`;
+        ctx.fillText(p.ch, p.x, p.y);
+        ctx.globalAlpha = clamp(alpha * 0.45, 0, 1);
+        ctx.fillText(MATRIX_CHARS[(i + (now >> 7)) % MATRIX_CHARS.length], p.x, p.y - 13 * sizeMul);
+        ctx.globalAlpha = clamp(alpha * 0.2, 0, 1);
+        ctx.fillText(MATRIX_CHARS[(i * 3 + (now >> 7)) % MATRIX_CHARS.length], p.x, p.y - 26 * sizeMul);
+      } else if (style === 'shooting') {
+        const mag = Math.hypot(vx, vy) || 1, tx = (vx / mag) * s, ty = (vy / mag) * s;
+        const grad = ctx.createLinearGradient(p.x, p.y, p.x - tx, p.y - ty);
+        grad.addColorStop(0, col); grad.addColorStop(1, 'transparent');
+        ctx.strokeStyle = grad; ctx.lineWidth = Math.max(1.5, 2.3 * sizeMul); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - tx, p.y - ty); ctx.stroke();
+      } else if (style === 'rain' || style === 'sparks') {
+        const mag = Math.hypot(vx, vy) || 1, tx = (vx / mag) * s, ty = (vy / mag) * s;
+        ctx.lineWidth = Math.max(1, (style === 'sparks' ? 1.6 : 1.25) * sizeMul);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - tx, p.y - ty); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    ptState.raf = requestAnimationFrame(stepParticles);
+  }
+
+  function syncLobbyParticles() {
+    if (!document.body) return;
+    const onlyLobby = S.visuals.particlesOnlyLobby !== false;
+    const menuWrap = document.getElementById('start-menu-wrapper');
+    const inLobby = !net.gameWs && (!menuWrap || menuWrap.style.display !== 'none');
+    const active = !!S.visuals.particlesEnabled && !document.hidden && (!onlyLobby || inLobby);
+
+    ptState.active = active;
+    if (!active) {
+      if (ptState.raf) { cancelAnimationFrame(ptState.raf); ptState.raf = 0; }
+      if (ptState.ctx && ptState.canvas) ptState.ctx.clearRect(0, 0, ptState.w, ptState.h);
+      if (ptState.canvas) ptState.canvas.style.display = 'none';
+      return;
+    }
+
+    const canvas = ensureParticlesCanvas(onlyLobby);
+    if (!canvas) return;
+    canvas.style.display = 'block';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.mixBlendMode = ['normal', 'screen', 'lighter'].includes(S.visuals.particlesBlendMode) ? S.visuals.particlesBlendMode : 'normal';
+    const blur = clamp(Number(S.visuals.particlesBlur) || 0, 0, 4);
+    canvas.style.filter = blur > 0 ? `blur(${blur}px)` : '';
+
+    const style = PARTICLE_STYLES.includes(S.visuals.particlesStyle) ? S.visuals.particlesStyle : 'sakura';
+    const want = clamp(Math.round(Number(S.visuals.particlesCount) || 55), 10, 300);
+
+    if (ptState.style !== style) {
+      ptState.style = style;
+      ptState.items = Array.from({ length: want }, () => spawnParticle(style, ptState.w || window.innerWidth, ptState.h || window.innerHeight, true));
+    } else if (ptState.items.length < want) {
+      while (ptState.items.length < want) ptState.items.push(spawnParticle(style, ptState.w || window.innerWidth, ptState.h || window.innerHeight, true));
+    } else if (ptState.items.length > want) {
+      ptState.items.length = want;
+    }
+
+    if (!ptState.raf) {
+      ptState.last = performance.now();
+      ptState.raf = requestAnimationFrame(stepParticles);
+    }
+  }
+
   function applyVisuals() {
     if (root) {
       root.classList.toggle('glow', !!S.visuals.hudGlow);
     }
+    syncLobbyWallpaper();
+    syncLobbyParticles();
   }
 
   function checkKillEventsAndKillfeed() {
@@ -8668,6 +9968,9 @@ select:focus { border-color: #67a646; }
     ui.keys.hidden = !S.hud.keystrokes;
     ui.cps.hidden = !S.hud.cps;
     ui.hudMusic.hidden = !S.hud.musicHud;
+    if (ui.emoteHud) ui.emoteHud.hidden = !S.hud.emoteHud;
+    refreshEmoteHud();
+    syncEmoteRelay();
 
     placePanel(ui.stats, 'stats');
     placePanel(ui.keys, 'keys');
@@ -8675,6 +9978,7 @@ select:focus { border-color: #67a646; }
     placePanel(ui.playlistModal, 'playlistModal');
     placePanel(ui.replayHud, 'replayHud');
     placePanel(ui.specCard, 'specCard');
+    if (ui.emoteHud) placePanel(ui.emoteHud, 'emoteHud');
     if (ui.hpLabel) ui.hpLabel.hidden = !S.hud.hpNumber;
     if (ui.boostLabel) ui.boostLabel.hidden = !S.hud.adrenalineNumber;
 
@@ -9058,6 +10362,7 @@ select:focus { border-color: #67a646; }
       placePanel(ui.playlistModal, 'playlistModal');
       placePanel(ui.replayHud, 'replayHud');
       placePanel(ui.specCard, 'specCard');
+    if (ui.emoteHud) placePanel(ui.emoteHud, 'emoteHud');
     });
 
     const onRegionChange = () => {
@@ -9065,6 +10370,1479 @@ select:focus { border-color: #67a646; }
     };
     document.getElementById('server-select-main')?.addEventListener('change', onRegionChange);
     document.getElementById('team-server-select')?.addEventListener('change', onRegionChange);
+  }
+
+  /* =====================================================================
+   *  Custom-Only Emote SFX v2.3.1 (Per-Emote Search + Fixed Wheel + MQTT)
+   * ===================================================================== */
+  const CUSTOM_EMOTE_AUDIO_PREFIX = 'emote_slot_';
+  const CUSTOM_EMOTE_KEY_PREFIX = 'emote_key:';
+  const EMOTE_CATALOG_KEY = 'danonane.emoteCatalog.v1';
+  const EMOTE_SLOT_COUNT = 6;
+  const EMOTE_MAX_LOCAL_BYTES = 3 * 1024 * 1024;
+  const EMOTE_MAX_SYNC_BYTES = 180 * 1024;
+  const EMOTE_CHUNK_CHARS = 16000;
+  const EMOTE_MAX_REMOTE_CACHE = 28;
+  const EMOTE_MIME_RE = /^audio\/(mpeg|mp3|wav|x-wav|wave|ogg|webm|mp4|aac|x-m4a|flac)$/i;
+  const EMOTE_TOPIC_PREFIX = 'danonane/emote/v2/';
+  const EMOTE_MSG_TYPE = 13;                    // survev MsgType.Emote (client -> server)
+  const EMOTE_IDMAP_KEY = 'danonane.emoteIdMap.v1';
+  const EMOTE_SYNC_TARGET_BYTES = 172 * 1024;   // compressed sync copy must fit below EMOTE_MAX_SYNC_BYTES
+  const EMOTE_SLOT_META = [
+    { short: '↑', dir: 'top',    name: 'Wheel Top',    hk: 'Alt+1' },
+    { short: '→', dir: 'right',  name: 'Wheel Right',  hk: 'Alt+2' },
+    { short: '↓', dir: 'bottom', name: 'Wheel Bottom', hk: 'Alt+3' },
+    { short: '←', dir: 'left',   name: 'Wheel Left',   hk: 'Alt+4' },
+    { short: '5', dir: '',       name: 'Quick Slot 5', hk: 'Alt+5' },
+    { short: '6', dir: '',       name: 'Quick Slot 6', hk: 'Alt+6' },
+  ];
+  const DIR_TO_SLOT = { top: 0, right: 1, bottom: 2, left: 3 };
+
+  // Starter catalog of classic survev.io / surviv.io emotes (auto-scanner adds exact DOM keys + real icons!)
+  const STARTER_EMOTE_CATALOG = [
+    ['face-happy', 'Happy Face'], ['face-sad', 'Sad Face'], ['face-angry', 'Angry Face'],
+    ['face-sunglasses', 'Sunglasses / Cool'], ['face-joy', 'Joy / Laugh'], ['face-sob', 'Sob / Crying'],
+    ['face-thinking', 'Thinking'], ['face-upsidedown', 'Upside Down'], ['face-awe', 'Awe / Wow'],
+    ['face-flushed', 'Flushed'], ['face-disappointed', 'Disappointed'], ['face-ghost', 'Ghost'],
+    ['face-poo', 'Poo Face'], ['face-bandaged', 'Bandaged Face'], ['face-monocle', 'Monocle'],
+    ['face-sleepy', 'Sleepy'], ['face-wink', 'Wink'], ['face-smile', 'Smile'],
+    ['face-smirk', 'Smirk'], ['face-skull', 'Skull'], ['face-cowboy', 'Cowboy'],
+    ['face-devil', 'Devil'], ['face-angel', 'Angel'], ['face-nerd', 'Nerd'],
+    ['thumbs-up', 'Thumbs Up'], ['thumbs-down', 'Thumbs Down'], ['ok', 'OK Sign'],
+    ['question', 'Question Mark'], ['exclamation', 'Exclamation'], ['tombstone', 'Tombstone'],
+    ['skull', 'Skull & Crossbones'], ['heart', 'Heart'], ['surviv', 'Surviv Logo'],
+    ['chicken', 'Chicken'], ['crown', 'Crown'], ['fire', 'Fire'], ['dab', 'Dab'],
+    ['gg', 'GG'], ['pan', 'Pan'], ['potato', 'Potato'], ['egg', 'Egg'],
+    ['salt', 'Salt'], ['wave', 'Wave'], ['eyes', 'Eyes'], ['clown', 'Clown'],
+    ['flag-poland', 'Flag: Poland'], ['flag-usa', 'Flag: USA'], ['flag-china', 'Flag: China'],
+    ['flag-germany', 'Flag: Germany'], ['flag-france', 'Flag: France'], ['flag-uk', 'Flag: UK'],
+    ['flag-russia', 'Flag: Russia'], ['flag-brazil', 'Flag: Brazil'], ['flag-japan', 'Flag: Japan'],
+    ['flag-korea', 'Flag: Korea'], ['flag-canada', 'Flag: Canada'], ['flag-mexico', 'Flag: Mexico'],
+    ['flag-spain', 'Flag: Spain'], ['flag-italy', 'Flag: Italy'], ['flag-ukraine', 'Flag: Ukraine'],
+  ].map(([key, name]) => ({ key, name, imgUrl: '' }));
+
+  const emoteSlots = new Array(EMOTE_SLOT_COUNT).fill(null);
+  const emoteByKey = new Map();       // emoteKey -> { key, hash, name, label, mime, size, objectUrl, synced, b64 }
+  const emoteCatalog = new Map();     // emoteKey -> { key, name, imgUrl }
+  const emoteRemoteCache = new Map(); // hash -> { objectUrl, mime, name, ts }
+  const emoteIncomingChunks = new Map();
+  const emotePendingPlay = new Map();
+  const emoteRequested = new Map();
+  const emoteSentAudioAt = new Map();
+
+  for (const e of STARTER_EMOTE_CATALOG) emoteCatalog.set(e.key, { ...e });
+  try {
+    const savedCat = JSON.parse(localStorage.getItem(EMOTE_CATALOG_KEY) || '[]');
+    if (Array.isArray(savedCat)) {
+      for (const e of savedCat) {
+        if (e && typeof e.key === 'string' && e.key) {
+          const k = e.key.toLowerCase();
+          const prev = emoteCatalog.get(k);
+          emoteCatalog.set(k, { key: k, name: String(e.name || prev?.name || k), imgUrl: String(e.imgUrl || prev?.imgUrl || '') });
+        }
+      }
+    }
+  } catch (_) {}
+
+  const emoteNet = {
+    id: 'em_' + Math.random().toString(36).slice(2, 10),
+    ws: null,
+    status: 'offline',
+    brokerIdx: 0,
+    rxBuf: new Uint8Array(0),
+    pktId: 1,
+    pingTimer: 0,
+    topic: '',
+    lastSentAt: 0,
+    lastWheelFireAt: 0,
+    lastFrom: new Map(),
+    hooksInstalled: false,
+    loaded: false,
+    loadoutEl: null,
+    loadoutSig: '',
+    search: '',
+    filter: 'all', // 'all' | 'set' | 'unset'
+    wheelObserver: null,
+    observedWheel: null,
+    wheelOpen: false,
+    lastHoverDir: '',
+    lastHoverKey: '',
+    lastHoverName: '',
+    lastHoverImg: '',
+    lastHoverAt: 0,
+    mx: 0,
+    my: 0,
+    // v2.3.3
+    seenOutTypes: new Set(),
+    netSeen: false,
+    idToKey: new Map(),
+    domTimer: 0,
+    lastGestureKey: '',
+    lastGestureDir: '',
+    lastGestureAt: 0,
+    rmbDownX: 0,
+    rmbDownY: 0,
+    rmbDownAt: 0,
+    rmbUpX: 0,
+    rmbUpY: 0,
+    rmbUpAt: 0,
+    outbox: [],
+    announced: new Set(),
+    nextConnectAt: 0,
+    failStreak: 0,
+    blockedAudio: null,
+    gestureBound: false,
+    toldIds: new Set(),
+    linkQueue: [],
+    snapKey: '',
+    snapAt: 0,
+    snapDebug: '',
+    snapGeo: '',
+    lastDownBtn: -1,
+    lastDownAt: 0,
+    lastSnapMoveAt: 0,
+  };
+  try {
+    const savedMap = JSON.parse(localStorage.getItem(EMOTE_IDMAP_KEY) || '[]');
+    if (Array.isArray(savedMap)) for (const [id, key] of savedMap) if (Number.isInteger(id) && typeof key === 'string' && key) emoteNet.idToKey.set(id, key);
+  } catch (_) {}
+  function persistEmoteIdMap() {
+    try { localStorage.setItem(EMOTE_IDMAP_KEY, JSON.stringify([...emoteNet.idToKey.entries()].slice(-300))); } catch (_) {}
+  }
+
+  let saveCatTimer = 0;
+  function persistEmoteCatalog() {
+    clearTimeout(saveCatTimer);
+    saveCatTimer = setTimeout(() => {
+      try {
+        const arr = [...emoteCatalog.values()].slice(0, 260);
+        localStorage.setItem(EMOTE_CATALOG_KEY, JSON.stringify(arr));
+      } catch (_) {}
+    }, 350);
+  }
+
+  function normEmoteKey(k) {
+    return String(k || '').toLowerCase().replace(/^(emote[_-]|img[_-])/i, '').replace(/[^a-z0-9]/g, '');
+  }
+
+  function emoteSimpleHash(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(36);
+  }
+
+  function emoteHashBytes(u8) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < u8.length; i++) { h ^= u8[i]; h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(36) + '_' + u8.length.toString(36);
+  }
+
+  function emoteCleanLabel(raw) {
+    return String(raw || 'sound').replace(/\.[^.]+$/, '').replace(/[^\w\s.\-!?]/g, '').trim().slice(0, 22) || 'sound';
+  }
+
+  function prettifyEmoteKey(k) {
+    return String(k || '')
+      .replace(/^(emote[_-]|img[_-])/i, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, (ch) => ch.toUpperCase()) || String(k || 'Emote');
+  }
+
+  function recordEmoteInCatalog(info) {
+    if (!info || !info.key) return;
+    const k = String(info.key).toLowerCase().slice(0, 48);
+    if (!k || /^(top|right|bottom|left|middle|close|lock|blank|win|death)$/i.test(k)) return;
+    const prev = emoteCatalog.get(k);
+    const nextName = info.name && info.name !== k ? info.name : (prev?.name || prettifyEmoteKey(k));
+    const nextImg = info.imgUrl || prev?.imgUrl || '';
+    if (!prev || (nextImg && !prev.imgUrl) || (nextName && prev.name === prettifyEmoteKey(k) && nextName !== prev.name)) {
+      emoteCatalog.set(k, { key: k, name: nextName, imgUrl: nextImg });
+      persistEmoteCatalog();
+    }
+  }
+
+  function extractEmoteFromEl(el) {
+    if (!el) return null;
+    const ds = el.dataset || {};
+    const attrKey = ds.emote || ds.type || ds.id || ds.name || '';
+    const imgEl = (el.matches?.('.ui-emote-image, .customize-item-image, .customize-list-item-image, img') ? el : el.querySelector?.('.ui-emote-image, .customize-item-image, .customize-list-item-image, img')) || el;
+    let rawUrl = '';
+    if (imgEl.tagName === 'IMG') {
+      rawUrl = imgEl.currentSrc || imgEl.getAttribute('src') || '';
+    } else {
+      const bg = imgEl.style?.backgroundImage || getComputedStyle(imgEl).backgroundImage || '';
+      const m = bg.match(/url\(["']?([^"')]+)["']?\)/i);
+      if (m) rawUrl = m[1];
+    }
+    let slug = '';
+    if (rawUrl && !rawUrl.startsWith('data:')) {
+      const file = rawUrl.split('?')[0].split('#')[0].split('/').pop() || '';
+      slug = file.replace(/\.(svg|png|webp|img|jpe?g|gif)$/i, '').toLowerCase();
+    }
+    if (slug === 'close' || slug === 'lock' || slug === 'blank') return null;
+    const rawKey = slug || (attrKey && !/^(top|right|bottom|left|middle|win|death)$/i.test(attrKey) ? String(attrKey).toLowerCase() : '');
+    if (!rawKey) return null;
+    const titleTxt = el.getAttribute?.('title') || el.getAttribute?.('aria-label') || el.querySelector?.('.customize-list-item-name, .name')?.textContent || '';
+    const name = titleTxt.trim() ? titleTxt.trim().slice(0, 36) : prettifyEmoteKey(rawKey);
+    return { key: rawKey, name, imgUrl: rawUrl };
+  }
+
+  function scanEmoteCatalogFromDOM(silent = true) {
+    let added = 0;
+    const before = emoteCatalog.size;
+    const modal = document.getElementById('modal-customize');
+    if (modal && isLoadoutEmotesCategoryOpen(modal)) {
+      const items = modal.querySelectorAll('.customize-list-item, #customize-emote-wheel .ui-emote-parent, #customize-emote-autos .ui-emote-parent');
+      for (const el of items) {
+        const info = extractEmoteFromEl(el);
+        if (info) recordEmoteInCatalog(info);
+      }
+    }
+    const wheels = document.querySelectorAll('#ui-emotes, #ui-emote-wheel, .ui-emote-wheel');
+    for (const w of wheels) {
+      if (!w || w.id === 'ui-consumables' || w.id === 'customize-emote-wheel' || w.id === 'customize-emote-autos') continue;
+      for (const p of w.querySelectorAll('.ui-emote-parent')) {
+        const info = extractEmoteFromEl(p);
+        if (info) recordEmoteInCatalog(info);
+      }
+    }
+    added = emoteCatalog.size - before;
+    if (!silent) toast(added > 0 ? `Found ${added} new emote${added === 1 ? '' : 's'}! (${emoteCatalog.size} total)` : `Catalog synced (${emoteCatalog.size} emotes). Open Loadout → Emotes to scan all!`);
+    return added;
+  }
+
+  function getSoundForEmoteKey(emoteKey) {
+    if (!emoteKey) return null;
+    if (emoteByKey.has(emoteKey)) return emoteByKey.get(emoteKey);
+    const n = normEmoteKey(emoteKey);
+    if (!n) return null;
+    for (const [k, v] of emoteByKey.entries()) {
+      if (normEmoteKey(k) === n) return v;
+    }
+    return null;
+  }
+
+  function getEmoteSenderName() {
+    const custom = (S.chess?.username || '').trim();
+    if (custom) return custom.slice(0, 16);
+    const inp = document.querySelector('#player-name-input-solo');
+    const val = inp && inp.value ? inp.value.trim() : '';
+    if (val) return val.slice(0, 16);
+    return 'Danonane';
+  }
+
+  function getEmoteTopicInfo() {
+    if (S.emoteSfx.roomMode === 'match' && net.gameWs && net.gameUrl && !replay.active) {
+      let rawKey = String(net.gameUrl);
+      try {
+        const u = new URL(net.gameUrl, location.href);
+        // Only the game id: teammates can reach the same game through different host names / addresses.
+        rawKey = u.searchParams.get('gameId') || (u.host + u.pathname + u.search);
+      } catch (_) {}
+      return { topic: EMOTE_TOPIC_PREFIX + 'match/' + emoteSimpleHash(rawKey), label: 'Match' };
+    }
+    const code = String(S.emoteSfx.roomCode || 'LOBBY').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'LOBBY';
+    return { topic: EMOTE_TOPIC_PREFIX + 'room/' + code, label: 'Room: ' + code };
+  }
+
+  let activeEmoteAudio = null;
+  function playCustomAudioUrl(url, isRetry) {
+    if (!url || !S.emoteSfx.enabled || replay.active) return;
+
+    // Emote sounds share one playback channel. A new emote cuts off the
+    // previous sound so rapid wheel use never stacks several sounds.
+    if (activeEmoteAudio) {
+      const previous = activeEmoteAudio;
+      activeEmoteAudio = null;
+      try { previous.pause(); previous.currentTime = 0; } catch (_) {}
+    }
+
+    let a = null;
+    try {
+      a = new Audio(url);
+      activeEmoteAudio = a;
+      const clearIfCurrent = () => {
+        if (activeEmoteAudio === a) activeEmoteAudio = null;
+      };
+      a.addEventListener('ended', clearIfCurrent, { once: true });
+      a.addEventListener('error', clearIfCurrent, { once: true });
+      a.volume = clamp((Number(S.emoteSfx.volume) || 65) / 100, 0.05, 1);
+      const p = a.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          clearIfCurrent();
+          addDebugLog('Emote audio blocked: ' + ((err && err.message) || err) + (isRetry ? '' : ' (will retry on next click/key)'), 'warn');
+          if (!isRetry) emoteNet.blockedAudio = { url, at: Date.now() };
+        });
+      }
+    } catch (err) {
+      if (a && activeEmoteAudio === a) activeEmoteAudio = null;
+      addDebugLog('Emote audio error: ' + ((err && err.message) || err), 'warn');
+    }
+  }
+  // Browsers block audio that starts without a recent user gesture. Retry the last blocked sound on the next one.
+  function bindAudioGestureRetry() {
+    if (emoteNet.gestureBound) return;
+    emoteNet.gestureBound = true;
+    const retry = () => {
+      const b = emoteNet.blockedAudio;
+      if (!b) return;
+      emoteNet.blockedAudio = null;
+      if (Date.now() - b.at < 4000) playCustomAudioUrl(b.url, true);
+    };
+    window.addEventListener('pointerdown', retry, { capture: true, passive: true });
+    window.addEventListener('keydown', retry, { capture: true, passive: true });
+  }
+
+  function findLocalEmoteByHash(hash) {
+    if (!hash) return null;
+    for (const v of emoteByKey.values()) {
+      if (v && v.hash === hash) return v;
+    }
+    for (let i = 0; i < EMOTE_SLOT_COUNT; i++) {
+      const s = emoteSlots[i];
+      if (s && s.hash === hash) return s;
+    }
+    return null;
+  }
+
+  // Build a mono 16-bit WAV (<= EMOTE_SYNC_TARGET_BYTES) from any audio file the browser can decode.
+  function encodeWavMono16(samples, sampleRate) {
+    const n = samples.length;
+    const buf = new ArrayBuffer(44 + n * 2);
+    const dv = new DataView(buf);
+    const wr = (o, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); };
+    wr(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); wr(8, 'WAVE'); wr(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, sampleRate, true); dv.setUint32(28, sampleRate * 2, true);
+    dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); wr(36, 'data'); dv.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(-1, Math.min(1, samples[i]));
+      dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+    }
+    return new Uint8Array(buf);
+  }
+
+  async function makeCompressedSyncBytes(srcBytes) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!Ctx || !Off) throw new Error('Web Audio unavailable');
+    const ctx = new Ctx();
+    let decoded;
+    try {
+      decoded = await ctx.decodeAudioData(srcBytes.buffer.slice(srcBytes.byteOffset, srcBytes.byteOffset + srcBytes.byteLength));
+    } finally {
+      try { ctx.close(); } catch (_) {}
+    }
+    const maxBytes = EMOTE_SYNC_TARGET_BYTES - 44;
+    let sr = 8000;
+    for (const cand of [22050, 16000, 12000, 8000]) {
+      if (decoded.duration * cand * 2 <= maxBytes) { sr = cand; break; }
+    }
+    const maxSec = maxBytes / (sr * 2);
+    const sec = Math.min(decoded.duration, maxSec);
+    const frames = Math.max(1, Math.floor(sec * sr));
+    const off = new Off(1, frames, sr);
+    const src = off.createBufferSource();
+    src.buffer = decoded;
+    src.connect(off.destination);
+    src.start(0);
+    const rendered = await off.startRendering();
+    const data = rendered.getChannelData(0).slice();
+    if (sec < decoded.duration) { // trimmed: short fade-out so it does not click
+      const fade = Math.min(data.length, Math.floor(sr * 0.08));
+      for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade;
+    }
+    return encodeWavMono16(data, sr);
+  }
+
+  // Everything needed to play locally + relay to teammates, built from a stored IndexedDB record.
+  async function buildEmoteEntryFromRecord(rec, key) {
+    const bytes = new Uint8Array(await rec.blob.arrayBuffer());
+    const mime = rec.mime || rec.blob.type || 'audio/mpeg';
+    let syncBytes = null, syncMime = mime, compressed = false;
+    if (bytes.length <= EMOTE_MAX_SYNC_BYTES) {
+      syncBytes = bytes;
+    } else if (rec.syncBlob) {
+      syncBytes = new Uint8Array(await rec.syncBlob.arrayBuffer());
+      syncMime = rec.syncMime || 'audio/wav';
+      compressed = true;
+    } else {
+      try {
+        syncBytes = await makeCompressedSyncBytes(bytes);
+        syncMime = 'audio/wav';
+        compressed = true;
+        rec.syncBlob = new Blob([syncBytes], { type: 'audio/wav' });
+        rec.syncMime = 'audio/wav';
+        try { // cache so we only compress once
+          const db = await assetsIdbOpen();
+          await new Promise((resolve) => {
+            const tx = db.transaction(ASSETS_STORE, 'readwrite');
+            tx.objectStore(ASSETS_STORE).put(rec);
+            tx.oncomplete = () => resolve(); tx.onerror = () => resolve();
+          });
+        } catch (_) {}
+      } catch (err) {
+        addDebugLog('Emote sound too large to sync and could not be compressed: ' + ((err && err.message) || err), 'warn');
+      }
+    }
+    if (syncBytes && syncBytes.length > EMOTE_MAX_SYNC_BYTES) syncBytes = null;
+    const synced = !!syncBytes;
+    const entry = {
+      hash: synced ? emoteHashBytes(syncBytes) : (rec.hash || emoteHashBytes(bytes)),
+      name: rec.name || 'sound',
+      label: emoteCleanLabel(rec.name),
+      mime,
+      syncMime,
+      size: bytes.length,
+      objectUrl: URL.createObjectURL(rec.blob),
+      synced,
+      compressed,
+      b64: synced ? uint8ToBase64(syncBytes) : '',
+    };
+    if (key) entry.key = key;
+    return entry;
+  }
+
+  async function loadCustomEmoteSlots() {
+    if (emoteNet.loaded) return;
+    emoteNet.loaded = true;
+    try {
+      const db = await assetsIdbOpen();
+      const all = await new Promise((resolve) => {
+        const tx = db.transaction(ASSETS_STORE, 'readonly');
+        const req = tx.objectStore(ASSETS_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+      for (const rec of all) {
+        if (!rec || !rec.blob || typeof rec.id !== 'string') continue;
+        try {
+          if (rec.id.startsWith(CUSTOM_EMOTE_AUDIO_PREFIX)) {
+            const idx = Number(rec.id.slice(CUSTOM_EMOTE_AUDIO_PREFIX.length));
+            if (!Number.isInteger(idx) || idx < 0 || idx >= EMOTE_SLOT_COUNT) continue;
+            emoteSlots[idx] = await buildEmoteEntryFromRecord(rec, '');
+          } else if (rec.id.startsWith(CUSTOM_EMOTE_KEY_PREFIX)) {
+            const key = rec.id.slice(CUSTOM_EMOTE_KEY_PREFIX.length).toLowerCase();
+            if (!key) continue;
+            emoteByKey.set(key, await buildEmoteEntryFromRecord(rec, key));
+            recordEmoteInCatalog({ key, name: rec.emoteName || prettifyEmoteKey(key) });
+          }
+        } catch (err) {
+          addDebugLog('Emote sound load error (' + rec.id + '): ' + ((err && err.message) || err), 'warn');
+        }
+        refreshAllEmoteUIs();
+      }
+    } catch (err) {
+      addDebugLog('Emote audio DB load error: ' + err.message, 'warn');
+    }
+    refreshAllEmoteUIs();
+  }
+
+  async function saveAudioEntry(id, extra, file) {
+    if (!file) return null;
+    const okType = /^audio\//i.test(file.type || '') || /\.(mp3|wav|ogg|m4a|flac|aac|webm)$/i.test(file.name || '');
+    if (!okType) { toast('Unsupported audio file. Use MP3, WAV, OGG, M4A, FLAC, or AAC.'); return null; }
+    if (file.size > EMOTE_MAX_LOCAL_BYTES) { toast('File too large (max 3 MB).'); return null; }
+    let bytes;
+    try { bytes = new Uint8Array(await file.arrayBuffer()); } catch (err) { toast('Could not read audio file: ' + err.message); return null; }
+    const mime = EMOTE_MIME_RE.test(file.type || '') ? file.type : 'audio/mpeg';
+    const rec = { id, ...extra, blob: file, mime, name: file.name || 'sound.mp3', size: bytes.length, hash: emoteHashBytes(bytes) };
+    let entry;
+    try { entry = await buildEmoteEntryFromRecord(rec, ''); } catch (err) { toast('Could not process sound: ' + err.message); return null; }
+    try {
+      const db = await assetsIdbOpen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSETS_STORE, 'readwrite');
+        tx.objectStore(ASSETS_STORE).put(rec); // rec now also carries the compressed sync copy when needed
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) { toast('Could not save sound: ' + err.message); return null; }
+    return entry;
+  }
+
+  async function saveCustomEmoteSlotFile(idx, file) {
+    if (idx < 0 || idx >= EMOTE_SLOT_COUNT) return;
+    const obj = await saveAudioEntry(CUSTOM_EMOTE_AUDIO_PREFIX + idx, { slot: idx }, file);
+    if (!obj) return;
+    const prev = emoteSlots[idx]?.objectUrl;
+    emoteSlots[idx] = obj;
+    if (prev) setTimeout(() => URL.revokeObjectURL(prev), 600);
+    emoteNet.loadoutSig = '';
+    refreshAllEmoteUIs();
+    playCustomAudioUrl(obj.objectUrl);
+    toast(`${EMOTE_SLOT_META[idx].name} set: ${obj.label} (${obj.synced ? (obj.compressed ? 'synced, auto-compressed' : 'synced') : 'local only'})`);
+  }
+
+  async function saveCustomEmoteForKey(emoteKey, emoteName, file) {
+    const k = String(emoteKey || '').toLowerCase();
+    if (!k) return;
+    const obj = await saveAudioEntry(CUSTOM_EMOTE_KEY_PREFIX + k, { emoteKey: k, emoteName: emoteName || prettifyEmoteKey(k) }, file);
+    if (!obj) return;
+    obj.key = k;
+    const prev = emoteByKey.get(k)?.objectUrl;
+    emoteByKey.set(k, obj);
+    recordEmoteInCatalog({ key: k, name: emoteName || prettifyEmoteKey(k) });
+    if (prev) setTimeout(() => URL.revokeObjectURL(prev), 600);
+    emoteNet.loadoutSig = '';
+    refreshAllEmoteUIs();
+    playCustomAudioUrl(obj.objectUrl);
+    toast(`${emoteName || k} set: ${obj.label} (${obj.synced ? (obj.compressed ? 'synced, auto-compressed' : 'synced') : 'local only'})`);
+  }
+
+  async function clearDbKey(id) {
+    try {
+      const db = await assetsIdbOpen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSETS_STORE, 'readwrite');
+        tx.objectStore(ASSETS_STORE).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
+  }
+
+  async function clearCustomEmoteSlot(idx) {
+    await clearDbKey(CUSTOM_EMOTE_AUDIO_PREFIX + idx);
+    const prev = emoteSlots[idx]?.objectUrl;
+    emoteSlots[idx] = null;
+    if (prev) setTimeout(() => URL.revokeObjectURL(prev), 600);
+    emoteNet.loadoutSig = '';
+    refreshAllEmoteUIs();
+    toast(`${EMOTE_SLOT_META[idx].name} cleared`);
+  }
+
+  async function clearCustomEmoteForKey(emoteKey) {
+    const k = String(emoteKey || '').toLowerCase();
+    await clearDbKey(CUSTOM_EMOTE_KEY_PREFIX + k);
+    const prev = emoteByKey.get(k)?.objectUrl;
+    emoteByKey.delete(k);
+    if (prev) setTimeout(() => URL.revokeObjectURL(prev), 600);
+    emoteNet.loadoutSig = '';
+    refreshAllEmoteUIs();
+    toast(`Cleared sound for ${emoteCatalog.get(k)?.name || k}`);
+  }
+
+  function getEmoteStatusBadge() {
+    const info = getEmoteTopicInfo();
+    if (!S.emoteSfx.enabled || !S.emoteSfx.syncOthers) return ['Local only', ''];
+    if (emoteNet.status === 'online') return [`Connected · ${info.label}`, 'on'];
+    if (emoteNet.status === 'connecting') return ['Connecting…', 'warn'];
+    if (emoteNet.status === 'error') return ['Relay offline', 'error'];
+    return ['Offline', ''];
+  }
+
+  function refreshEmoteStatusUI() {
+    const [txt, tone] = getEmoteStatusBadge();
+    if (ui.emoteStatus && ui.emoteStatus.isConnected) { ui.emoteStatus.className = 'chip ' + tone; ui.emoteStatus.textContent = txt; }
+    const loChip = document.getElementById('pl-lo-status');
+    if (loChip) { loChip.className = 'pl-lo-chip ' + tone; loChip.textContent = txt; }
+  }
+
+  function disconnectEmoteRelay() {
+    clearInterval(emoteNet.pingTimer);
+    if (emoteNet.ws) {
+      try { if (emoteNet.ws.readyState === 1) emoteNet.ws.send(new Uint8Array([0xe0, 0x00])); emoteNet.ws.close(); } catch (_) {}
+    }
+    emoteNet.ws = null; emoteNet.status = 'offline'; emoteNet.topic = ''; emoteNet.rxBuf = new Uint8Array(0);
+    refreshEmoteStatusUI();
+  }
+
+  function sendEmoteRaw(bytes) {
+    if (!emoteNet.ws || emoteNet.ws.readyState !== 1) return false;
+    try { emoteNet.ws.send(bytes); return true; } catch (_) { return false; }
+  }
+
+  function syncEmoteRelay() {
+    if (!S.emoteSfx.enabled || !S.emoteSfx.syncOthers || replay.active) {
+      if (emoteNet.ws) disconnectEmoteRelay(); else refreshEmoteStatusUI();
+      return;
+    }
+    const wantTopic = getEmoteTopicInfo().topic;
+    if (emoteNet.status === 'online' && emoteNet.ws && emoteNet.ws.readyState === 1) {
+      if (emoteNet.topic !== wantTopic) {
+        if (emoteNet.topic) sendEmoteRaw(mqttBuildUnsubscribe(emoteNet.pktId++, [emoteNet.topic]));
+        emoteNet.topic = wantTopic;
+        sendEmoteRaw(mqttBuildSubscribe(emoteNet.pktId++, [wantTopic]));
+        addDebugLog('Emote relay channel: ' + wantTopic.replace(EMOTE_TOPIC_PREFIX, ''));
+        flushEmoteOutbox();
+      }
+      refreshEmoteStatusUI();
+      return;
+    }
+    if (emoteNet.ws && (emoteNet.ws.readyState === 0 || emoteNet.ws.readyState === 1)) return;
+    if (Date.now() < emoteNet.nextConnectAt) return; // backoff after a drop
+    const url = CHESS_MQTT_BROKERS[emoteNet.brokerIdx % CHESS_MQTT_BROKERS.length];
+    emoteNet.status = 'connecting'; emoteNet.rxBuf = new Uint8Array(0); refreshEmoteStatusUI();
+    let ws, connectedOnce = false;
+    try { ws = new NativeWS(url, ['mqtt']); ws.binaryType = 'arraybuffer'; } catch (_) { emoteNet.status = 'error'; emoteNet.nextConnectAt = Date.now() + 4000; refreshEmoteStatusUI(); return; }
+    emoteNet.ws = ws;
+    const timer = setTimeout(() => { if (!connectedOnce && emoteNet.ws === ws) { try { ws.close(); } catch (_) {} } }, 6000);
+    ws.onopen = () => { if (emoteNet.ws === ws) sendEmoteRaw(mqttBuildConnect('dnem2_' + emoteNet.id + '_' + Math.floor(Math.random() * 999), '', '')); };
+    ws.onmessage = async (ev) => {
+      if (emoteNet.ws !== ws) return;
+      let chunk;
+      if (ev.data instanceof ArrayBuffer) chunk = new Uint8Array(ev.data);
+      else if (ev.data instanceof Blob) chunk = new Uint8Array(await ev.data.arrayBuffer());
+      else return;
+      const merged = new Uint8Array(emoteNet.rxBuf.length + chunk.length);
+      merged.set(emoteNet.rxBuf, 0); merged.set(chunk, emoteNet.rxBuf.length);
+      emoteNet.rxBuf = mqttParseFrames(merged, (pkt) => {
+        if (pkt.type === 2) {
+          if (pkt.body && pkt.body.length >= 2 && pkt.body[1] !== 0) { // CONNACK refused
+            addDebugLog('Emote relay refused by ' + url + ' (code ' + pkt.body[1] + ')', 'warn');
+            try { ws.close(); } catch (_) {}
+            return;
+          }
+          clearTimeout(timer); connectedOnce = true; emoteNet.status = 'online'; emoteNet.failStreak = 0;
+          const info = getEmoteTopicInfo(); emoteNet.topic = info.topic;
+          sendEmoteRaw(mqttBuildSubscribe(emoteNet.pktId++, [info.topic]));
+          addDebugLog('Emote relay online via ' + url.replace(/^wss?:\/\//, '').split('/')[0] + ' · ' + info.label);
+          clearInterval(emoteNet.pingTimer);
+          emoteNet.pingTimer = setInterval(() => { if (emoteNet.status === 'online') sendEmoteRaw(new Uint8Array([0xc0, 0x00])); }, 20000);
+          refreshEmoteStatusUI();
+          flushEmoteOutbox();
+        } else if (pkt.type === 3) handleIncomingEmotePacket(pkt.topic, pkt.payload);
+      });
+    };
+    ws.onerror = () => clearTimeout(timer);
+    ws.onclose = () => {
+      clearTimeout(timer); if (emoteNet.ws !== ws) return;
+      emoteNet.ws = null; emoteNet.topic = ''; clearInterval(emoteNet.pingTimer);
+      if (!connectedOnce) {
+        emoteNet.failStreak++;
+        addDebugLog('Emote relay could not connect to ' + url.replace(/^wss?:\/\//, '').split('/')[0] + ' — trying next broker', 'warn');
+        emoteNet.brokerIdx = (emoteNet.brokerIdx + 1) % CHESS_MQTT_BROKERS.length;
+        emoteNet.status = 'connecting';
+        emoteNet.nextConnectAt = Date.now() + Math.min(8000, 300 + emoteNet.failStreak * 700);
+      } else {
+        addDebugLog('Emote relay connection dropped — reconnecting', 'warn');
+        emoteNet.status = 'error';
+        emoteNet.nextConnectAt = Date.now() + 1200;
+      }
+      refreshEmoteStatusUI();
+    };
+  }
+
+  // Publish now if connected, otherwise hold the message for a few seconds and flush it as soon as we are online.
+  function emotePublish(obj) {
+    syncEmoteRelay(); // make sure we are on the current match channel before publishing
+    const payload = JSON.stringify(obj);
+    if (emoteNet.status === 'online' && emoteNet.topic && sendEmoteRaw(mqttBuildPublish(emoteNet.topic, payload, false))) return true;
+    emoteNet.outbox.push({ payload, at: Date.now() });
+    if (emoteNet.outbox.length > 8) emoteNet.outbox.shift();
+    syncEmoteRelay();
+    return false;
+  }
+
+  function flushEmoteOutbox() {
+    if (emoteNet.status !== 'online' || !emoteNet.topic || !emoteNet.outbox.length) return;
+    const now = Date.now();
+    const items = emoteNet.outbox.splice(0);
+    for (const it of items) {
+      if (now - it.at > 6000) continue;
+      sendEmoteRaw(mqttBuildPublish(emoteNet.topic, it.payload, false));
+    }
+  }
+
+  function emoteSendAudioChunks(local, targetId) {
+    if (!local || !local.synced || !local.b64) return;
+    const total = Math.ceil(local.b64.length / EMOTE_CHUNK_CHARS);
+    if (total < 1 || total > 20) return;
+    for (let i = 0; i < total; i++) {
+      const part = local.b64.slice(i * EMOTE_CHUNK_CHARS, (i + 1) * EMOTE_CHUNK_CHARS);
+      setTimeout(() => {
+        if (emoteNet.status === 'online' && emoteNet.topic) {
+          sendEmoteRaw(mqttBuildPublish(emoteNet.topic, JSON.stringify({ t: 'chunk', senderId: emoteNet.id, targetId, hash: local.hash, mime: local.syncMime || local.mime, name: local.label, idx: i, total, data: part }), false));
+        }
+      }, i * 30);
+    }
+  }
+
+  function handleIncomingEmotePacket(topic, payloadStr) {
+    if (topic !== emoteNet.topic || !S.emoteSfx.enabled || replay.active) return;
+    let msg; try { msg = JSON.parse(payloadStr); } catch (_) { return; }
+    if (!msg || typeof msg !== 'object' || msg.senderId === emoteNet.id) return;
+
+    if (msg.t === 'play') {
+      if (S.emoteSfx.muteOthers) return;
+      if (typeof msg.hash !== 'string' || !/^[a-z0-9_]{3,28}$/i.test(msg.hash)) return;
+      if (typeof msg.ts === 'number' && Math.abs(Date.now() - msg.ts) > 60000) return;
+      const now = performance.now(), prev = emoteNet.lastFrom.get(msg.senderId) || 0;
+      if (now - prev < 700) return;
+      if (emoteNet.lastFrom.size > 100) emoteNet.lastFrom.clear();
+      emoteNet.lastFrom.set(msg.senderId, now);
+      const safeName = String(msg.name || 'Danonane Player').replace(/[^\w\s.\-!?]/g, '').slice(0, 16) || 'Player';
+      const safeLabel = emoteCleanLabel(msg.label || 'emote');
+      const local = findLocalEmoteByHash(msg.hash), cached = emoteRemoteCache.get(msg.hash);
+      const hitUrl = local?.objectUrl || cached?.objectUrl;
+      addDebugLog(`Emote sound from ${safeName}: ${safeLabel}${hitUrl ? '' : ' (downloading)'}`);
+      if (hitUrl) {
+        if (cached) cached.ts = Date.now();
+        playCustomAudioUrl(hitUrl);
+        if (S.emoteSfx.showPopup) toast(`🔊 ${safeName}: ${safeLabel}`);
+        return;
+      }
+      emotePendingPlay.set(msg.hash, { name: safeName, label: safeLabel, at: Date.now() });
+      // The sender normally pushes the audio right after "play". Only ask for it if it has not shown up shortly.
+      setTimeout(() => {
+        const pend = emotePendingPlay.get(msg.hash);
+        if (!pend || emoteRemoteCache.has(msg.hash)) return;
+        const t = performance.now();
+        if (t - (emoteRequested.get(msg.hash) || 0) < 4000) return;
+        emoteRequested.set(msg.hash, t);
+        if (emoteNet.status === 'online' && emoteNet.topic) {
+          sendEmoteRaw(mqttBuildPublish(emoteNet.topic, JSON.stringify({ t: 'need', senderId: emoteNet.id, targetId: msg.senderId, hash: msg.hash, ts: Date.now() }), false));
+        }
+      }, 700);
+    } else if (msg.t === 'need') {
+      if (msg.targetId !== emoteNet.id) return;
+      const local = findLocalEmoteByHash(msg.hash);
+      if (!local || !local.synced || !local.b64) return;
+      const rk = msg.senderId + ':' + msg.hash, now = performance.now();
+      if (now - (emoteSentAudioAt.get(rk) || 0) < 1500) return;
+      emoteSentAudioAt.set(rk, now); if (emoteSentAudioAt.size > 120) emoteSentAudioAt.clear();
+      emoteSendAudioChunks(local, msg.senderId);
+    } else if (msg.t === 'chunk') {
+      if (msg.targetId !== emoteNet.id && msg.targetId !== '*') return;
+      if (typeof msg.hash !== 'string' || !/^[a-z0-9_]{3,28}$/i.test(msg.hash)) return;
+      if (findLocalEmoteByHash(msg.hash) || emoteRemoteCache.has(msg.hash)) return; // already have it
+      if (typeof msg.data !== 'string' || msg.data.length > EMOTE_CHUNK_CHARS + 64) return;
+      const total = Number(msg.total), idx = Number(msg.idx);
+      if (!Number.isInteger(total) || !Number.isInteger(idx) || total < 1 || total > 20 || idx < 0 || idx >= total) return;
+      const mime = EMOTE_MIME_RE.test(msg.mime || '') ? msg.mime : 'audio/mpeg';
+      const nowMs = Date.now();
+      for (const [k, v] of emoteIncomingChunks.entries()) if (nowMs - v.createdAt > 15000) emoteIncomingChunks.delete(k);
+      const ck = msg.senderId + ':' + msg.hash;
+      let entry = emoteIncomingChunks.get(ck);
+      if (!entry) { entry = { total, got: 0, parts: new Array(total), mime, name: emoteCleanLabel(msg.name), hash: msg.hash, createdAt: nowMs }; emoteIncomingChunks.set(ck, entry); }
+      if (!entry.parts[idx]) { entry.parts[idx] = msg.data; entry.got++; }
+      if (entry.got === entry.total) {
+        emoteIncomingChunks.delete(ck);
+        try {
+          const bytes = base64ToUint8(entry.parts.join(''));
+          if (!bytes.length || bytes.length > EMOTE_MAX_SYNC_BYTES + 1024) return;
+          const url = URL.createObjectURL(new Blob([bytes], { type: entry.mime }));
+          if (emoteRemoteCache.size >= EMOTE_MAX_REMOTE_CACHE) {
+            let oldK = null, oldTs = Infinity;
+            for (const [k, v] of emoteRemoteCache.entries()) if (v.ts < oldTs) { oldTs = v.ts; oldK = k; }
+            if (oldK) { URL.revokeObjectURL(emoteRemoteCache.get(oldK).objectUrl); emoteRemoteCache.delete(oldK); }
+          }
+          emoteRemoteCache.set(entry.hash, { objectUrl: url, mime: entry.mime, name: entry.name, ts: Date.now() });
+          addDebugLog(`Received emote sound "${entry.name}" (${fmtBytes(bytes.length)})`);
+          const pend = emotePendingPlay.get(entry.hash); emotePendingPlay.delete(entry.hash);
+          if (pend && Date.now() - pend.at < 8000 && !S.emoteSfx.muteOthers) { playCustomAudioUrl(url); if (S.emoteSfx.showPopup) toast(`🔊 ${pend.name}: ${pend.label}`); }
+        } catch (_) {}
+      }
+    }
+  }
+
+  function playAndBroadcastEmoteObj(obj, emoteKey = '') {
+    if (!obj || !obj.objectUrl || !S.emoteSfx.enabled || replay.active) return;
+    const now = performance.now();
+    if (now - emoteNet.lastSentAt < 500) return;
+    emoteNet.lastSentAt = now;
+    playCustomAudioUrl(obj.objectUrl);
+    if (S.emoteSfx.syncOthers && obj.synced && obj.hash) {
+      const info = getEmoteTopicInfo();
+      emotePublish({
+        t: 'play', senderId: emoteNet.id, name: getEmoteSenderName(),
+        emoteKey: emoteKey || '', hash: obj.hash, mime: obj.syncMime || obj.mime, label: obj.label, ts: Date.now(),
+      });
+      // First time this sound is used on this channel: push the audio to everyone so the first play is not missed.
+      const ak = info.topic + '|' + obj.hash;
+      if (!emoteNet.announced.has(ak)) {
+        emoteNet.announced.add(ak);
+        if (emoteNet.announced.size > 200) emoteNet.announced.clear();
+        setTimeout(() => emoteSendAudioChunks(obj, '*'), 60);
+      }
+    } else if (S.emoteSfx.syncOthers && !obj.synced) {
+      addDebugLog('Emote sound is local only (too large and could not be compressed) — teammates will not hear it', 'warn');
+    }
+  }
+
+  function triggerEmoteSfx(slotIdx) {
+    playAndBroadcastEmoteObj(emoteSlots[slotIdx], '');
+  }
+
+  function triggerEmoteForKeyOrDir(emoteKey, dir, altKey) {
+    const now = performance.now();
+    if (now - emoteNet.lastWheelFireAt < 320) return;
+    emoteNet.lastWheelFireAt = now;
+    const eqKey = (dir && dir in DIR_TO_SLOT && emoteNet.equippedKeys) ? emoteNet.equippedKeys[DIR_TO_SLOT[dir]] : '';
+    const useKey = emoteKey || eqKey;
+    const specific = (useKey ? getSoundForEmoteKey(useKey) : null) || (altKey ? getSoundForEmoteKey(altKey) : null);
+    const fallback = (dir && dir in DIR_TO_SLOT) ? emoteSlots[DIR_TO_SLOT[dir]] : null;
+    const chosen = specific || fallback;
+    addDebugLog(`Emote wheel: ${emoteKey || altKey || 'unknown'} (${dir || '?'})${specific ? ' [emote SFX]' : fallback ? ' [slot fallback]' : ' [no sound set]'}`);
+    if (chosen) playAndBroadcastEmoteObj(chosen, emoteKey || altKey || '');
+  }
+
+  function getFilteredEmoteCatalog(query, filter) {
+    const q = String(query || '').trim().toLowerCase();
+    const list = [...emoteCatalog.values()].filter((e) => {
+      const hasSfx = !!getSoundForEmoteKey(e.key);
+      const mm = /^id(\d+)$/.exec(e.key);
+      if (mm && !hasSfx) return false;              // unrecognised-emote placeholders: only shown once they hold a sound
+      if (!mm && !e.imgUrl && !hasSfx) return false; // guessed starter emotes without an icon
+      if (filter === 'set' && !hasSfx) return false;
+      if (filter === 'unset' && hasSfx) return false;
+      if (q && !e.name.toLowerCase().includes(q) && !e.key.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    list.sort((a, b) => {
+      const ha = getSoundForEmoteKey(a.key) ? 1 : 0, hb = getSoundForEmoteKey(b.key) ? 1 : 0;
+      if (ha !== hb) return hb - ha;
+      const ia = /^id\d+$/.test(a.key) ? 0 : 1, ib = /^id\d+$/.test(b.key) ? 0 : 1;
+      if (ia !== ib) return ia - ib;
+      return a.name.localeCompare(b.name);
+    });
+    return list;
+  }
+
+  function refreshEmoteHud() {
+    if (!ui.emoteHud) return;
+    ui.emoteHud.replaceChildren(
+      ...EMOTE_SLOT_META.map((m, idx) => {
+        const s = emoteSlots[idx];
+        return h('button', {
+          class: 'em-hud-btn' + (s ? '' : ' empty'),
+          title: s ? `${m.name} (${m.hk}): ${s.name}` : `${m.name} (${m.hk}): no sound uploaded`,
+          onclick: (e) => { e.stopPropagation(); triggerEmoteSfx(idx); },
+        }, s ? `${m.short} ${s.label.slice(0, 6)}` : m.short);
+      })
+    );
+  }
+
+  function renderEmoteCatalogGrid(gridEl) {
+    if (!gridEl) return;
+    const list = getFilteredEmoteCatalog(emoteNet.search, emoteNet.filter);
+    gridEl.textContent = '';
+    if (!list.length) {
+      gridEl.append(h('div', { class: 'hint', style: 'padding:12px;' }, 'No matching emotes. Open Loadout → Emotes and click "Scan Loadout" to pull every emote from your game!'));
+      return;
+    }
+    for (const em of list.slice(0, 120)) {
+      const sfx = getSoundForEmoteKey(em.key);
+      const ico = h('div', { class: 'em-cat-ico' });
+      if (em.imgUrl) {
+        const im = h('img', { src: em.imgUrl, alt: '', loading: 'lazy' });
+        im.addEventListener('error', () => { ico.textContent = em.name.slice(0, 2).toUpperCase(); });
+        ico.append(im);
+      } else {
+        ico.textContent = em.name.slice(0, 2).toUpperCase();
+      }
+      const fi = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm', style: 'display:none;' });
+      fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; if (f) saveCustomEmoteForKey(em.key, em.name, f); fi.value = ''; });
+      const meta = h('div', { class: 'em-cat-meta' },
+        h('div', { class: 'em-cat-name', title: em.key }, em.name),
+        h('div', { class: 'em-cat-sub' + (sfx ? ' set' : ''), title: sfx ? sfx.name : em.key }, sfx ? `${sfx.label} · ${fmtBytes(sfx.size)}${sfx.synced ? '' : ' (local)'}` : em.key)
+      );
+      const btns = h('div', { class: 'em-cat-btns' },
+        h('button', { class: 'btn active', onclick: () => fi.click() }, sfx ? '↻' : 'Upload'),
+        /^id\d+$/.test(em.key) ? null : h('button', { class: 'btn', title: 'Link: click, then use this emote once in a match', onclick: () => startEmoteLink([em.key]) }, '🎯'),
+        sfx ? h('button', { class: 'btn', onclick: () => playAndBroadcastEmoteObj(sfx, em.key) }, '▶') : null,
+        sfx ? h('button', { class: 'btn danger', onclick: () => clearCustomEmoteForKey(em.key) }, '×') : null
+      );
+      gridEl.append(h('div', { class: 'em-cat-card' + (sfx ? ' has-sfx' : '') }, fi, ico, meta, btns));
+    }
+  }
+
+  function refreshAllEmoteUIs() {
+    refreshEmoteHud();
+    refreshEmoteStatusUI();
+    emoteNet.loadoutSig = '';
+    syncLoadoutEmotePanel();
+    if (menuOpen && activeTab === 'emotes' && ui.emCatGrid?.isConnected) renderEmoteCatalogGrid(ui.emCatGrid);
+    else if (menuOpen && activeTab === 'emotes') renderTab();
+  }
+
+  function isLoadoutEmotesCategoryOpen(modal) {
+    if (!modal) return false;
+    if (isVisibleEl(modal.querySelector('#customize-emote-wheel')) || isVisibleEl(modal.querySelector('#customize-emote-autos'))) return true;
+    const sel = modal.querySelector('.modal-customize-cat-selected');
+    if (sel) {
+      const hay = [sel.dataset?.idx, sel.dataset?.category, sel.id, sel.getAttribute('title'), sel.getAttribute('aria-label'), sel.textContent, sel.innerHTML].join(' ');
+      if (/emote/i.test(hay)) return true;
+    }
+    return false;
+  }
+
+  function renderLoadoutCatalogList(container) {
+    if (!container) return;
+    const list = getFilteredEmoteCatalog(emoteNet.search, emoteNet.filter);
+    container.textContent = '';
+    if (!list.length) {
+      container.append(h('div', { class: 'pl-lo-note' }, 'No matching emotes.'));
+      return;
+    }
+    for (const em of list.slice(0, 90)) {
+      const sfx = getSoundForEmoteKey(em.key);
+      const card = document.createElement('div');
+      card.className = 'pl-lo-cat-card' + (sfx ? ' has-sfx' : '');
+      const ico = document.createElement('div'); ico.className = 'pl-lo-cat-ico';
+      if (em.imgUrl) {
+        const im = document.createElement('img'); im.src = em.imgUrl; im.alt = ''; im.loading = 'lazy';
+        im.addEventListener('error', () => { ico.textContent = em.name.slice(0, 2).toUpperCase(); });
+        ico.append(im);
+      } else ico.textContent = em.name.slice(0, 2).toUpperCase();
+
+      const fi = document.createElement('input');
+      fi.type = 'file'; fi.accept = 'audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm'; fi.style.display = 'none';
+      fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; if (f) saveCustomEmoteForKey(em.key, em.name, f); fi.value = ''; });
+
+      const meta = document.createElement('div'); meta.className = 'pl-lo-cat-meta';
+      const nm = document.createElement('div'); nm.className = 'pl-lo-cat-name'; nm.textContent = em.name; nm.title = em.key;
+      const sub = document.createElement('div'); sub.className = 'pl-lo-cat-sub' + (sfx ? ' set' : '');
+      const lid = linkedIdForKey(em.key);
+      sub.textContent = (sfx ? `${sfx.label} · ${sfx.synced ? 'SYNC' : 'LOCAL'}` : 'No sound') + (lid != null ? ` · linked #${lid}` : '');
+      meta.append(nm, sub);
+
+      const up = document.createElement('button'); up.className = 'pl-lo-btn up'; up.textContent = sfx ? '↻' : '📁'; up.title = 'Upload custom sound'; up.style.flex = '0 0 auto';
+      up.onclick = () => fi.click();
+      card.append(fi, ico, meta, up);
+      if (!/^id\d+$/.test(em.key)) {
+        const lk = document.createElement('button'); lk.className = 'pl-lo-btn'; lk.textContent = '🎯'; lk.style.flex = '0 0 auto';
+        lk.title = 'Link: click, then use this emote once in a match';
+        lk.onclick = () => { emoteNet.loadoutOpen = false; syncLoadoutEmotePanel(); startEmoteLink([em.key]); };
+        card.append(lk);
+      }
+      if (sfx) {
+        const pl = document.createElement('button'); pl.className = 'pl-lo-btn'; pl.textContent = '▶';
+        pl.onclick = () => playAndBroadcastEmoteObj(sfx, em.key);
+        const dl = document.createElement('button'); dl.className = 'pl-lo-btn del'; dl.textContent = '×';
+        dl.onclick = () => clearCustomEmoteForKey(em.key);
+        card.append(pl, dl);
+      }
+      container.append(card);
+    }
+  }
+
+  function saveEquippedFromLoadoutWheel() {
+    const wheel = document.getElementById('customize-emote-wheel');
+    if (!wheel) return;
+    if (!Array.isArray(emoteNet.equippedKeys)) emoteNet.equippedKeys = ['', '', '', ''];
+    let changed = false;
+    for (const p of wheel.querySelectorAll('.ui-emote-parent')) {
+      const slotAttr = String(p.dataset?.slot || p.dataset?.key || p.id || p.className || '').toLowerCase();
+      const idx = slotAttr.includes('top') ? 0 : slotAttr.includes('right') ? 1 : slotAttr.includes('bottom') ? 2 : slotAttr.includes('left') ? 3 : -1;
+      if (idx < 0) continue;
+      const info = extractEmoteFromEl(p);
+      if (info && info.key) {
+        if (emoteNet.equippedKeys[idx] !== info.key) {
+          emoteNet.equippedKeys[idx] = info.key;
+          changed = true;
+        }
+        recordEmoteInCatalog(info);
+      }
+    }
+    if (changed) {
+      try { localStorage.setItem('danonane.equippedEmotes.v1', JSON.stringify(emoteNet.equippedKeys)); } catch (_) {}
+    }
+  }
+  function ensureLoadoutPopupElements() {
+    if (!emoteNet.toggleBtn || !emoteNet.toggleBtn.isConnected) {
+      const btn = document.createElement('button');
+      btn.id = 'pl-lo-toggle-btn';
+      btn.type = 'button';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        emoteNet.loadoutOpen = !emoteNet.loadoutOpen;
+        emoteNet.loadoutSig = '';
+        syncLoadoutEmotePanel();
+      });
+      document.body.appendChild(btn);
+      emoteNet.toggleBtn = btn;
+    }
+    if (!emoteNet.backdrop || !emoteNet.backdrop.isConnected) {
+      const bd = document.createElement('div');
+      bd.id = 'pl-lo-backdrop';
+      bd.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.target === bd) {
+          emoteNet.loadoutOpen = false;
+          syncLoadoutEmotePanel();
+        }
+      });
+      ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'wheel'].forEach((ev) =>
+        bd.addEventListener(ev, (e) => e.stopPropagation(), ev === 'wheel' ? { passive: true } : false)
+      );
+      const card = document.createElement('div');
+      card.id = 'pl-loadout-emote-sfx';
+      card.addEventListener('click', (e) => e.stopPropagation());
+      bd.appendChild(card);
+      document.body.appendChild(bd);
+      emoteNet.backdrop = bd;
+      emoteNet.loadoutEl = card;
+      emoteNet.loadoutSig = '';
+    }
+    if (!emoteNet.escBound) {
+      emoteNet.escBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && emoteNet.loadoutOpen) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          emoteNet.loadoutOpen = false;
+          syncLoadoutEmotePanel();
+        }
+      }, true);
+    }
+  }
+
+  function syncLoadoutEmotePanel() {
+    if (!document.body) return;
+    // Keep slot identities fresh even when the loadout category is closed.
+    const wheel = document.getElementById('customize-emote-wheel');
+    if (wheel) saveEquippedFromLoadoutWheel();
+    const modal = document.getElementById('modal-customize');
+    const inLoadoutEmotes = !!S.emoteSfx.showInLoadout && !!modal && isVisibleEl(modal) && isLoadoutEmotesCategoryOpen(modal);
+    if (!inLoadoutEmotes) {
+      emoteNet.loadoutOpen = false;
+      if (emoteNet.toggleBtn) emoteNet.toggleBtn.style.display = 'none';
+      if (emoteNet.backdrop) emoteNet.backdrop.style.display = 'none';
+      return;
+    }
+
+    ensureLoadoutPopupElements();
+    scanEmoteCatalogFromDOM(true);
+
+    emoteNet.toggleBtn.style.display = 'inline-flex';
+    const setCount = emoteByKey.size + emoteSlots.filter(Boolean).length;
+    emoteNet.toggleBtn.textContent = setCount > 0 ? `🎵 Emote Sounds (${setCount})` : '🎵 Emote Sounds';
+
+    if (!emoteNet.loadoutOpen) {
+      emoteNet.backdrop.style.display = 'none';
+      return;
+    }
+    emoteNet.backdrop.style.display = 'flex';
+
+    const sig = emoteSlots.map((s) => s ? s.hash : '-').join('|') + '|' + emoteByKey.size + '|' + emoteCatalog.size + `|${S.emoteSfx.volume}|${S.emoteSfx.muteOthers ? 1 : 0}|${S.emoteSfx.roomCode}|${emoteNet.filter}`;
+    if (emoteNet.loadoutSig === sig) { refreshEmoteStatusUI(); return; }
+    emoteNet.loadoutSig = sig;
+
+    const [stTxt, stTone] = getEmoteStatusBadge();
+    const volInp = document.createElement('input');
+    volInp.type = 'range'; volInp.min = '5'; volInp.max = '100'; volInp.step = '5';
+    volInp.value = String(S.emoteSfx.volume || 65);
+    volInp.style.cssText = 'width:80px;accent-color:var(--pl-accent,#67a646);cursor:pointer;';
+    volInp.addEventListener('input', () => { S.emoteSfx.volume = Number(volInp.value); save(); });
+
+    const roomInp = document.createElement('input');
+    roomInp.type = 'text'; roomInp.className = 'pl-lo-room'; roomInp.maxLength = 16;
+    roomInp.value = S.emoteSfx.roomCode || 'LOBBY'; roomInp.placeholder = 'LOBBY';
+    const applyRoom = () => {
+      const clean = roomInp.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'LOBBY';
+      S.emoteSfx.roomCode = clean; roomInp.value = clean; save(); syncEmoteRelay();
+      toast('Emote room set to ' + clean);
+    };
+    roomInp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') applyRoom(); });
+
+    const muteBtn = document.createElement('button'); muteBtn.className = 'pl-lo-btn' + (S.emoteSfx.muteOthers ? ' del' : '');
+    muteBtn.textContent = S.emoteSfx.muteOthers ? '🔇 Muted' : '🔊 Others';
+    muteBtn.onclick = () => { S.emoteSfx.muteOthers = !S.emoteSfx.muteOthers; save(); emoteNet.loadoutSig = ''; syncLoadoutEmotePanel(); };
+
+    const setRoomBtn = document.createElement('button'); setRoomBtn.className = 'pl-lo-btn'; setRoomBtn.textContent = 'Set'; setRoomBtn.onclick = applyRoom;
+    const statusChip = document.createElement('span'); statusChip.id = 'pl-lo-status'; statusChip.className = 'pl-lo-chip ' + stTone; statusChip.textContent = stTxt;
+    const closeBtn = document.createElement('button'); closeBtn.className = 'pl-lo-close'; closeBtn.textContent = '✕ Close';
+    closeBtn.onclick = () => { emoteNet.loadoutOpen = false; syncLoadoutEmotePanel(); };
+
+    const head = document.createElement('div'); head.className = 'pl-lo-head';
+    const ttl = document.createElement('span'); ttl.className = 'pl-lo-title'; ttl.textContent = '🎵 Danonane Custom Emote Sounds';
+    const ctls = document.createElement('div'); ctls.className = 'pl-lo-controls';
+    ctls.append(document.createTextNode('Vol'), volInp, muteBtn, document.createTextNode('Room'), roomInp, setRoomBtn, statusChip, closeBtn);
+    head.append(ttl, ctls);
+
+    const scroll = document.createElement('div'); scroll.className = 'pl-lo-scroll';
+    const catList = document.createElement('div'); catList.className = 'pl-lo-cat-grid';
+    const searchInp = document.createElement('input');
+    searchInp.type = 'search'; searchInp.className = 'pl-lo-search'; searchInp.placeholder = 'Search any emote name (e.g. sunglasses, angry, flag, bruh)…';
+    searchInp.value = emoteNet.search;
+    searchInp.addEventListener('keydown', (e) => e.stopPropagation());
+    searchInp.addEventListener('input', () => { emoteNet.search = searchInp.value; renderLoadoutCatalogList(catList); });
+    const scanBtn = document.createElement('button'); scanBtn.className = 'pl-lo-btn'; scanBtn.textContent = '↻ Scan';
+    scanBtn.onclick = () => { scanEmoteCatalogFromDOM(false); saveEquippedFromLoadoutWheel(); renderLoadoutCatalogList(catList); };
+    const filterAll = document.createElement('button'); filterAll.className = 'pl-lo-btn' + (emoteNet.filter === 'all' ? ' active' : ''); filterAll.textContent = 'All';
+    const filterSet = document.createElement('button'); filterSet.className = 'pl-lo-btn' + (emoteNet.filter === 'set' ? ' active' : ''); filterSet.textContent = `With Sound (${emoteByKey.size})`;
+    filterAll.onclick = () => { emoteNet.filter = 'all'; emoteNet.loadoutSig = ''; syncLoadoutEmotePanel(); };
+    filterSet.onclick = () => { emoteNet.filter = 'set'; emoteNet.loadoutSig = ''; syncLoadoutEmotePanel(); };
+    const sRow = document.createElement('div'); sRow.className = 'pl-lo-search-row';
+    const linkWheelBtn = document.createElement('button'); linkWheelBtn.className = 'pl-lo-btn'; linkWheelBtn.textContent = '🎯 Link wheel';
+    linkWheelBtn.title = 'Link your 4 equipped wheel emotes: use top, right, bottom, left in a match';
+    linkWheelBtn.onclick = () => { saveEquippedFromLoadoutWheel(); emoteNet.loadoutOpen = false; syncLoadoutEmotePanel(); startEmoteLink((emoteNet.equippedKeys || []).slice(0, 4)); };
+    sRow.append(searchInp, filterAll, filterSet, scanBtn, linkWheelBtn);
+    renderLoadoutCatalogList(catList);
+
+    const slotLbl = document.createElement('div'); slotLbl.className = 'pl-lo-section-lbl';
+    slotLbl.textContent = 'Wheel Position Fallbacks (used automatically if that specific emote has no sound)';
+    const grid = document.createElement('div'); grid.className = 'pl-lo-grid';
+    for (let i = 0; i < 4; i++) {
+      const m = EMOTE_SLOT_META[i], s = emoteSlots[i];
+      const eq = emoteNet.equippedKeys?.[i] ? ` · ${emoteCatalog.get(emoteNet.equippedKeys[i])?.name || emoteNet.equippedKeys[i]}` : '';
+      const card = document.createElement('div'); card.className = 'pl-lo-slot';
+      const lbl = document.createElement('div'); lbl.className = 'pl-lo-slot-lbl'; lbl.textContent = `${m.short} ${m.name} (${m.hk})${eq}`;
+      const fn = document.createElement('div'); fn.className = 'pl-lo-slot-file';
+      fn.textContent = s ? `${s.label} · ${fmtBytes(s.size)} · ${s.synced ? 'SYNCED' : 'LOCAL'}` : 'No fallback';
+      const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm'; fi.style.display = 'none';
+      fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; if (f) saveCustomEmoteSlotFile(i, f); fi.value = ''; });
+      const upBtn = document.createElement('button'); upBtn.className = 'pl-lo-btn up'; upBtn.textContent = s ? '↻ Replace' : '📁 Upload'; upBtn.onclick = () => fi.click();
+      const plBtn = document.createElement('button'); plBtn.className = 'pl-lo-btn'; plBtn.textContent = '▶'; plBtn.disabled = !s; plBtn.onclick = () => triggerEmoteSfx(i);
+      const dlBtn = document.createElement('button'); dlBtn.className = 'pl-lo-btn del'; dlBtn.textContent = '×'; dlBtn.disabled = !s; dlBtn.onclick = () => clearCustomEmoteSlot(i);
+      const btns = document.createElement('div'); btns.className = 'pl-lo-slot-btns'; btns.append(upBtn, plBtn, dlBtn);
+      card.append(fi, lbl, fn, btns); grid.append(card);
+    }
+
+    const note = document.createElement('div'); note.className = 'pl-lo-note';
+    note.textContent = 'No built-in sounds — upload your own MP3/WAV/OGG. Sounds auto-sync (large files are compressed for sharing) to other Danonane users in your match or room.';
+    scroll.append(sRow, catList, slotLbl, grid, note);
+    emoteNet.loadoutEl.replaceChildren(head, scroll);
+  }
+
+  /* ---------- Fixed v2.3.3 In-Game Emote Wheel Tracker (Fixes 0x0 Anchor!) ---------- */
+  function isWheelVisible(w) {
+    if (!w || !w.isConnected) return false;
+    let cur = w;
+    for (let i = 0; i < 4 && cur && cur.nodeType === 1; i++, cur = cur.parentElement) {
+      const cs = getComputedStyle(cur);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') === 0) return false;
+    }
+    // Check child quarter rects because survev.io anchors #ui-emotes as a 0x0 element!
+    for (const p of w.querySelectorAll('.ui-emote-parent')) {
+      const r = p.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return true;
+    }
+    const rw = w.getBoundingClientRect();
+    return rw.width > 0 && rw.height > 0;
+  }
+
+  function getWheelBounds(w) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of w.querySelectorAll('.ui-emote-parent')) {
+      const r = p.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        if (r.left < minX) minX = r.left;
+        if (r.top < minY) minY = r.top;
+        if (r.right > maxX) maxX = r.right;
+        if (r.bottom > maxY) maxY = r.bottom;
+      }
+    }
+    if (minX < Infinity) return { width: maxX - minX, height: maxY - minY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+    const r = w.getBoundingClientRect();
+    return { width: r.width, height: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+  }
+
+  function findActiveGameEmoteWheel() {
+    const candidates = document.querySelectorAll('#ui-emotes, #ui-emote-wheel, #ui-emotes-wheel, .ui-emote-wheel');
+    for (const w of candidates) {
+      if (!w || w.id === 'ui-consumables' || w.id === 'customize-emote-wheel' || w.id === 'customize-emote-autos') continue;
+      if (w.closest('#modal-customize')) continue;
+      if (isWheelVisible(w)) return w;
+    }
+    for (const p of document.querySelectorAll('.ui-emote-parent')) {
+      if (p.closest('#modal-customize, #ui-consumables, #customize-emote-wheel, #customize-emote-autos')) continue;
+      const r = p.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && p.parentElement && isWheelVisible(p.parentElement)) return p.parentElement;
+    }
+    return null;
+  }
+
+  function dirFromQuarterEl(el) {
+    const k = String(el.dataset?.key || el.dataset?.slot || el.id || el.className || '').toLowerCase();
+    if (k.includes('middle')) return 'middle';
+    if (k.includes('top')) return 'top';
+    if (k.includes('right')) return 'right';
+    if (k.includes('bottom')) return 'bottom';
+    if (k.includes('left')) return 'left';
+    return '';
+  }
+
+  function detectHoveredWheelQuarter(wheel, mx, my) {
+    if (!wheel) return null;
+    const parents = wheel.querySelectorAll('.ui-emote-parent');
+    // Layer 1: Native .ui-emote-hl highlight — only trusted when exactly one quarter is highlighted
+    // (if every highlight is "visible" by default it tells us nothing).
+    const hlHits = [];
+    for (const p of parents) {
+      const hl = p.querySelector('.ui-emote-hl');
+      if (!hl) continue;
+      const cs = getComputedStyle(hl);
+      if (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.15) hlHits.push(p);
+    }
+    if (hlHits.length === 1) {
+      const dir = dirFromQuarterEl(hlHits[0]);
+      if (dir) return { dir, info: dir === 'middle' ? null : extractEmoteFromEl(hlHits[0]) };
+    }
+    // Layer 2: Direct hit-test under cursor
+    if (typeof document.elementsFromPoint === 'function') {
+      for (const el of document.elementsFromPoint(mx, my)) {
+        const p = el.closest?.('.ui-emote-parent');
+        if (p && wheel.contains(p)) {
+          const dir = dirFromQuarterEl(p);
+          if (dir) return { dir, info: dir === 'middle' ? null : extractEmoteFromEl(p) };
+        }
+      }
+    }
+    // Layer 3: Exact union-bounds angle math (with center × cancel deadzone)
+    const b = getWheelBounds(wheel);
+    if (!b.width || !b.height) return null;
+    const dx = mx - b.cx, dy = my - b.cy;
+    if (Math.hypot(dx, dy) < Math.max(22, b.width * 0.14)) return { dir: 'middle', info: null };
+    const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const dir = (deg >= -135 && deg < -45) ? 'top' : (deg >= -45 && deg < 45) ? 'right' : (deg >= 45 && deg < 135) ? 'bottom' : 'left';
+    const matchP = [...parents].find((p) => dirFromQuarterEl(p) === dir);
+    return { dir, info: matchP ? extractEmoteFromEl(matchP) : null };
+  }
+
+  function updateWheelHoverState(wheel) {
+    if (!wheel) return;
+    emoteNet.wheelOpen = true;
+    const res = detectHoveredWheelQuarter(wheel, emoteNet.mx, emoteNet.my);
+    if (!res) return;
+    emoteNet.lastHoverDir = res.dir;
+    emoteNet.lastHoverAt = Date.now();
+    if (res.dir === 'middle') {
+      emoteNet.lastHoverKey = '';
+      emoteNet.lastHoverName = '';
+      return;
+    }
+    if (res.info && res.info.key) {
+      recordEmoteInCatalog(res.info);
+      emoteNet.lastHoverKey = res.info.key;
+      emoteNet.lastHoverName = res.info.name;
+    } else if (res.dir in DIR_TO_SLOT && emoteNet.equippedKeys?.[DIR_TO_SLOT[res.dir]]) {
+      emoteNet.lastHoverKey = emoteNet.equippedKeys[DIR_TO_SLOT[res.dir]];
+    }
+    if (emoteNet.observedWheel !== wheel) {
+      if (emoteNet.wheelObserver) emoteNet.wheelObserver.disconnect();
+      emoteNet.observedWheel = wheel;
+      emoteNet.wheelObserver = new MutationObserver(() => {
+        if (emoteNet.wheelOpen && !isWheelVisible(wheel)) {
+          emoteNet.wheelOpen = false;
+          if (emoteNet.lastHoverDir && emoteNet.lastHoverDir !== 'middle' && Date.now() - emoteNet.lastHoverAt < 900) {
+            finishWheelGesture(emoteNet.lastHoverKey, emoteNet.lastHoverDir);
+          }
+          emoteNet.lastHoverDir = '';
+          emoteNet.lastHoverKey = '';
+        }
+      });
+      emoteNet.wheelObserver.observe(wheel, { attributes: true, attributeFilter: ['style', 'class'] });
+    }
+  }
+
+  /* ---------- v2.3.3: trigger from the game's own outgoing emote packet ---------- */
+  function hookOutgoingEmotes(ws) {
+    if (!ws || ws.__dnEmoteHooked || typeof ws.send !== 'function') return;
+    ws.__dnEmoteHooked = true;
+    emoteNet.seenOutTypes.clear();
+    const origSend = ws.send;
+    ws.send = function (data) {
+      try { inspectOutgoingGamePacket(data); } catch (_) {}
+      return origSend.apply(this, arguments);
+    };
+  }
+
+  function inspectOutgoingGamePacket(data) {
+    let b = null;
+    if (data instanceof ArrayBuffer) b = new Uint8Array(data);
+    else if (ArrayBuffer.isView(data)) b = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    if (!b || !b.length) return;
+    const type = b[0];
+    if (!emoteNet.seenOutTypes.has(type)) {
+      emoteNet.seenOutTypes.add(type);
+      addDebugLog(`Game packet type ${type} first sent (${b.length} bytes)${type === EMOTE_MSG_TYPE ? ' [emote]' : ''}`);
+    }
+    if (type !== EMOTE_MSG_TYPE || b.length < 7 || b.length > 24) return;
+    // Bit layout: 8 type | 16 x | 16 y | 10 emote id | 1 isPing
+    onOutgoingEmote((b[5] | (b[6] << 8)) & 0x3ff);
+  }
+
+  // DOM-structure-agnostic: whatever emote icon is under the cursor right now (the wheel is open at click/release time).
+  function snapEmoteAtPoint(x, y) {
+    if (typeof document.elementsFromPoint !== 'function') return;
+    const els = document.elementsFromPoint(x, y);
+    const dbg = [];
+    for (const el of els) {
+      if (!el || el.closest?.('#Danonane-root, #modal-customize, #pl-loadout-emote-sfx, #pl-lo-backdrop')) continue;
+      if (dbg.length < 5) dbg.push((el.tagName || '?').toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''));
+      const parent = el.closest?.('.ui-emote-parent');
+      if (!parent || parent.closest?.('#modal-customize, #customize-emote-wheel, #customize-emote-autos')) continue;
+      const info = extractEmoteFromEl(parent);
+      if (info && info.key) {
+        emoteNet.snapKey = info.key;
+        emoteNet.snapAt = Date.now();
+        recordEmoteInCatalog(info);
+        const dir = dirFromQuarterEl(parent);
+        if (dir && dir !== 'middle') {
+          emoteNet.lastGestureKey = info.key;
+          emoteNet.lastGestureDir = dir;
+          emoteNet.lastGestureAt = Date.now();
+        }
+        return;
+      }
+    }
+    if (snapWheelGeometric(x, y)) return;
+    emoteNet.snapDebug = dbg.join(' > ') + ' | ' + emoteNet.snapGeo;
+  }
+  // Fallback: find every visible in-game wheel quarter and pick the one under / in the direction of the pointer.
+  function snapWheelGeometric(x, y) {
+    const parents = [...document.querySelectorAll('.ui-emote-parent')].filter((p) => !p.closest('#modal-customize, #customize-emote-wheel, #customize-emote-autos, #Danonane-root'));
+    const vis = parents.map((p) => ({ p, r: p.getBoundingClientRect() })).filter((o) => o.r.width > 0 && o.r.height > 0);
+    emoteNet.snapGeo = `emote parents ${parents.length}, visible ${vis.length}`;
+    if (!vis.length) return false;
+    let hit = vis.find((o) => x >= o.r.left && x <= o.r.right && y >= o.r.top && y <= o.r.bottom);
+    if (!hit && vis.length > 1) {
+      const cx = vis.reduce((a, o) => a + o.r.left + o.r.width / 2, 0) / vis.length;
+      const cy = vis.reduce((a, o) => a + o.r.top + o.r.height / 2, 0) / vis.length;
+      const ang = Math.atan2(y - cy, x - cx);
+      let bd = Infinity;
+      for (const o of vis) {
+        const a = Math.atan2(o.r.top + o.r.height / 2 - cy, o.r.left + o.r.width / 2 - cx);
+        let d = Math.abs(a - ang); d = Math.min(d, Math.PI * 2 - d);
+        if (d < bd) { bd = d; hit = o; }
+      }
+    }
+    if (!hit) return false;
+    const info = extractEmoteFromEl(hit.p);
+    if (!info || !info.key) return false;
+    emoteNet.snapKey = info.key; emoteNet.snapAt = Date.now(); recordEmoteInCatalog(info);
+    return true;
+  }
+
+  function startEmoteLink(keys) {
+    const list = keys.filter(Boolean);
+    if (!list.length) { toast('No emotes to link yet - open Loadout → Emotes first.'); return; }
+    emoteNet.linkQueue = list.slice();
+    toast(`Close this and use "${emoteCatalog.get(list[0])?.name || list[0]}" in a match now`);
+  }
+  function linkedIdForKey(key) {
+    for (const [id, k] of emoteNet.idToKey.entries()) if (k === key) return id;
+    return null;
+  }
+
+  function dirFromDelta(dx, dy) {
+    if (Math.hypot(dx, dy) < 22) return 'middle';
+    const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    return (deg >= -135 && deg < -45) ? 'top' : (deg >= -45 && deg < 45) ? 'right' : (deg >= 45 && deg < 135) ? 'bottom' : 'left';
+  }
+
+  function onOutgoingEmote(emoteId) {
+    if (!S.emoteSfx.enabled || !S.emoteSfx.linkWheel || replay.active) return;
+    emoteNet.netSeen = true;
+    if (emoteNet.linkQueue.length) {
+      const lk = emoteNet.linkQueue.shift();
+      emoteNet.idToKey.set(emoteId, lk);
+      persistEmoteIdMap();
+      const nm = (n) => emoteCatalog.get(n)?.name || n;
+      toast(`Linked #${emoteId} → ${nm(lk)}` + (emoteNet.linkQueue.length ? ` · now use: ${nm(emoteNet.linkQueue[0])}` : ''));
+      emoteNet.loadoutSig = ''; refreshAllEmoteUIs();
+    }
+    clearTimeout(emoteNet.domTimer); // the packet is authoritative, drop the delayed wheel-HTML fallback
+    const now = Date.now();
+    const fresh = now - emoteNet.lastGestureAt < 1500;
+    let dir = fresh ? emoteNet.lastGestureDir : '';
+    let hoverKey = fresh ? emoteNet.lastGestureKey : '';
+    if (!hoverKey && now - emoteNet.snapAt < 1200) hoverKey = emoteNet.snapKey;
+    if (!dir && emoteNet.rmbUpAt && now - emoteNet.rmbUpAt < 1200 && emoteNet.rmbUpAt >= emoteNet.rmbDownAt) {
+      // No wheel HTML to read: the wheel is centred where the right button went down, so the release angle gives the slot.
+      const d = dirFromDelta(emoteNet.rmbUpX - emoteNet.rmbDownX, emoteNet.rmbUpY - emoteNet.rmbDownY);
+      if (d !== 'middle') dir = d;
+    }
+    const eqKey = (dir && dir in DIR_TO_SLOT) ? (emoteNet.equippedKeys?.[DIR_TO_SLOT[dir]] || '') : '';
+    // Prefer the current wheel slot when available; saved ID maps can be stale
+    // after changing loadout. Learn every confident match automatically.
+    let key = hoverKey || (dir && eqKey) || emoteNet.idToKey.get(emoteId) || '';
+    const previousKey = emoteNet.idToKey.get(emoteId);
+    if (key && previousKey !== key) {
+      emoteNet.idToKey.set(emoteId, key);
+      persistEmoteIdMap();
+      emoteNet.loadoutSig = '';
+      refreshAllEmoteUIs();
+      addDebugLog('Auto-linked emote id ' + emoteId + ' -> ' + key);
+    }
+    const idKey = 'id' + emoteId;
+    const isNew = !key && !emoteCatalog.has(idKey);
+    if (!key) recordEmoteInCatalog({ key: idKey, name: '★ In-game emote #' + emoteId });
+    if (!key && emoteNet.snapDebug) addDebugLog('Could not recognise emote; under cursor: ' + emoteNet.snapDebug, 'warn');
+    addDebugLog(`Emote packet sent (id ${emoteId}${key ? ', ' + key : ''}${dir ? ', ' + dir : ''}; last click btn ${emoteNet.lastDownBtn} ${emoteNet.lastDownAt ? now - emoteNet.lastDownAt : '?'}ms ago)`);
+    if (isNew) { emoteNet.loadoutSig = ''; refreshAllEmoteUIs(); }
+    if (!key && !getSoundForEmoteKey(idKey) && !emoteNet.toldIds.has(emoteId)) {
+      emoteNet.toldIds.add(emoteId);
+      toast('Could not recognise that emote automatically. Open Emote Sounds → 🎯 Link wheel to teach it once.');
+    }
+    triggerEmoteForKeyOrDir(key, dir, idKey);
+  }
+
+  // Wheel closed over a quarter: remember it for the packet handler; if no packet ever shows up, fall back to the HTML-based guess.
+  function finishWheelGesture(key, dir) {
+    emoteNet.lastGestureKey = key || '';
+    emoteNet.lastGestureDir = dir || '';
+    emoteNet.lastGestureAt = Date.now();
+    if (emoteNet.netSeen) return;
+    clearTimeout(emoteNet.domTimer);
+    emoteNet.domTimer = setTimeout(() => triggerEmoteForKeyOrDir(key, dir), 150);
+  }
+
+  function installEmoteHooks() {
+    if (emoteNet.hooksInstalled) return;
+    emoteNet.hooksInstalled = true;
+    bindAudioGestureRetry();
+    try {
+      const eq = JSON.parse(localStorage.getItem('danonane.equippedEmotes.v1') || '["","","",""]');
+      if (Array.isArray(eq) && eq.length === 4) emoteNet.equippedKeys = eq;
+    } catch (_) { emoteNet.equippedKeys = ['', '', '', '']; }
+
+    const onTrack = (e) => {
+      emoteNet.mx = e.clientX; emoteNet.my = e.clientY;
+      if (e.type === 'pointerdown' || e.type === 'mousedown') { emoteNet.lastDownBtn = e.button; emoteNet.lastDownAt = Date.now(); try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {} }
+      else if (e.type === 'pointermove' || e.type === 'mousemove') {
+        const now = performance.now();
+        if (now - emoteNet.lastSnapMoveAt >= 32) {
+          emoteNet.lastSnapMoveAt = now;
+          try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {}
+        }
+      }
+      if (e.button === 2 && (e.type === 'pointerdown' || e.type === 'mousedown')) {
+        emoteNet.rmbDownX = e.clientX; emoteNet.rmbDownY = e.clientY; emoteNet.rmbDownAt = Date.now();
+      }
+      if (!S.emoteSfx.enabled || !S.emoteSfx.linkWheel || !net.gameWs || replay.active || menuOpen || vanillaModalOpen) return;
+      const w = findActiveGameEmoteWheel();
+      if (w) updateWheelHoverState(w);
+    };
+    window.addEventListener('pointerdown', onTrack, { capture: true, passive: true });
+    window.addEventListener('mousedown', onTrack, { capture: true, passive: true });
+    window.addEventListener('pointermove', onTrack, { capture: true, passive: true });
+    window.addEventListener('mousemove', onTrack, { capture: true, passive: true });
+
+    const onRelease = (e) => {
+      emoteNet.mx = e.clientX; emoteNet.my = e.clientY;
+      if (e.button === 2) { emoteNet.rmbUpX = e.clientX; emoteNet.rmbUpY = e.clientY; emoteNet.rmbUpAt = Date.now(); }
+      try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {}
+      if (!S.emoteSfx.enabled || !S.emoteSfx.linkWheel || !net.gameWs || replay.active || menuOpen || vanillaModalOpen) return;
+      const w = findActiveGameEmoteWheel();
+      if (w) updateWheelHoverState(w);
+      if (emoteNet.lastHoverDir && emoteNet.lastHoverDir !== 'middle' && Date.now() - emoteNet.lastHoverAt < 900) {
+        if (w || emoteNet.wheelOpen) {
+          finishWheelGesture(emoteNet.lastHoverKey, emoteNet.lastHoverDir);
+          emoteNet.wheelOpen = false;
+          emoteNet.lastHoverDir = '';
+          emoteNet.lastHoverKey = '';
+        }
+      }
+    };
+    window.addEventListener('pointerup', onRelease, true);
+    window.addEventListener('mouseup', onRelease, true);
+
+    window.addEventListener('keydown', (e) => {
+      if (rebinding || booting || isTypingTarget(e) || replay.active || !S.emoteSfx.enabled || e.repeat) return;
+      if (e.altKey && !e.ctrlKey && /^Digit[1-6]$/.test(e.code)) {
+        e.preventDefault();
+        triggerEmoteSfx(Number(e.code.slice(5)) - 1);
+      } else if (/^Numpad[1-6]$/.test(e.code) && !menuOpen && !vanillaModalOpen) {
+        triggerEmoteSfx(Number(e.code.slice(6)) - 1);
+      }
+    }, true);
   }
 
   function setMenu(open) {
@@ -9355,6 +12133,9 @@ select:focus { border-color: #67a646; }
     makeDraggable(ui.stats, 'stats');
     makeDraggable(ui.keys, 'keys');
     makeDraggable(ui.hudMusic, 'musicHud');
+    ui.emoteHud = h('div', { class: 'panel emote-hud', hidden: true });
+    refreshEmoteHud();
+    makeDraggable(ui.emoteHud, 'emoteHud');
 
     /* ---------- Dedicated Playlist Manager GUI Modal ---------- */
     const plHeadTitle = h('h3', {}, '📑 PLAYLIST MANAGER');
@@ -9512,6 +12293,7 @@ select:focus { border-color: #67a646; }
     isolate(ui.playlistModal, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'keypress']);
     isolate(ui.chessInvite, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
     isolate(ui.hudMusic, ['mousedown', 'mouseup', 'click', 'dblclick']);
+    isolate(ui.emoteHud, ['mousedown', 'mouseup', 'click', 'dblclick', 'pointerdown', 'pointerup']);
     isolate(ui.replayHud, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
     isolate(ui.specCard, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
 
@@ -9523,6 +12305,7 @@ select:focus { border-color: #67a646; }
       ui.stats,
       ui.keys,
       ui.hudMusic,
+      ui.emoteHud,
       ui.specCard,
       ui.replayHud,
       ui.replayFileInput,
@@ -9548,6 +12331,9 @@ select:focus { border-color: #67a646; }
     setTimeout(probeAllRegions, 600);
     setInterval(probeAllRegions, 60000);
     loadSavedReplays();
+    loadLobbyWallpaper();
+    loadCustomKillSound();
+    loadCustomEmoteSlots();
 
     setInterval(() => {
       resolveBars();
@@ -9556,11 +12342,17 @@ select:focus { border-color: #67a646; }
       checkKillEventsAndKillfeed();
       updateServerDropdownPings();
       updateLobbyReplaysButton();
+      syncLobbyWallpaper();
+      syncLobbyParticles();
+      syncEmoteRelay();
+      syncLoadoutEmotePanel();
     }, 350);
 
     setInterval(tickChessClocks, 100);
     if (S.chess.unlocked && S.chess.stayOnline) chessConnectRelay();
-    window.addEventListener('beforeunload', () => chessDisconnectRelay());
+    installEmoteHooks();
+    syncEmoteRelay();
+    window.addEventListener('beforeunload', () => { chessDisconnectRelay(); disconnectEmoteRelay(); });
 
     addDebugLog(`DANONANE Client v${VERSION} mounted cleanly.`);
     runBootSequence();
