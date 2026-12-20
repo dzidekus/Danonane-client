@@ -24,9 +24,7 @@
   const NativeWS = window.WebSocket;
   const NativeFetch = window.fetch;
 
-  /* =====================================================================
-   *  Diagnostics & Logging
-   * ===================================================================== */
+  /* Diagnostics & Logging */
   const debugLogs = [];
   const ui = {};
   function renderDebugLog() {
@@ -58,9 +56,7 @@
     addDebugLog(`Unhandled Promise: ${e.reason}`, 'error');
   });
 
-  /* =====================================================================
-   *  Region Mapping & Weapon Calibers (Guns Only)
-   * ===================================================================== */
+  /* Region Mapping & Weapon Calibers (Guns Only) */
   const REGION_SERVERS = {
     eu: 'wss://eur.mathsiscoolfun.com:8001/ptc',
     na: 'wss://usr.mathsiscoolfun.com:8001/ptc',
@@ -110,9 +106,7 @@
     'PMG-134': '#A56A2B', 'Rainbow Blaster': '#FF00FF'
   };
 
-  /* =====================================================================
-   *  Settings & Storage
-   * ===================================================================== */
+  /* Settings & Storage */
   const DEFAULTS = {
     menuKey: 'ShiftRight',
     accent: '#67a646',
@@ -305,9 +299,7 @@
     }, 200);
   }
 
-  /* =====================================================================
-   *  Helpers
-   * ===================================================================== */
+  /* Helpers */
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const pad2 = (n) => String(n).padStart(2, '0');
   const fmtTime = (sec) => {
@@ -396,9 +388,7 @@
     return new Uint8Array(0);
   }
 
-  /* =====================================================================
-   *  Web Audio Kill Sound Synthesizer
-   * ===================================================================== */
+  /* Web Audio Kill Sound Synthesizer */
   let audioCtx = null;
   function getAudioCtx() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -616,9 +606,7 @@
     } catch (_) {}
   }
 
-  /* =====================================================================
-   *  IndexedDB Storage (Replays + Uploaded Visual Assets)
-   * ===================================================================== */
+  /* IndexedDB Storage (Replays + Uploaded Visual Assets) */
   const REPLAY_DB_NAME = 'DanonaneReplaysDB';
   const REPLAY_STORE = 'replays';
   let armTimeout = 0;
@@ -1171,9 +1159,7 @@
     }
   }
 
-  /* =====================================================================
-   *  FakeReplayWebSocket
-   * ===================================================================== */
+  /* FakeReplayWebSocket */
   class FakeReplayWebSocket extends EventTarget {
     constructor(url, recData) {
       super();
@@ -1382,9 +1368,7 @@
     }
   }
 
-  /* =====================================================================
-   *  Network Intercepts (find_game pass-through + WebSocket + Multi-Region Ping)
-   * ===================================================================== */
+  /* Network Intercepts (find_game pass-through + WebSocket + Multi-Region Ping) */
   function extractUrl(input) {
     if (typeof input === 'string') return input;
     if (input && typeof input.url === 'string') return input.url;
@@ -1739,9 +1723,7 @@
     },
   });
 
-  /* =====================================================================
-   *  YouTube Music Engine (Light DOM Bridge)
-   * ===================================================================== */
+  /* YouTube Music Engine (Light DOM Bridge) */
   const music = {
     player: null,
     apiLoading: false,
@@ -2269,9 +2251,7 @@
     }
   }
 
-  /* =====================================================================
-   *  Procedural Audio Visualizer Engine
-   * ===================================================================== */
+  /* Procedural Audio Visualizer Engine */
   // YouTube's iframe is cross-origin, so its audio can't be analysed: the motion is simulated.
   const VIZ_BARS = 48;
   const viz = { level: new Float32Array(VIZ_BARS), peak: new Float32Array(VIZ_BARS), energy: 0, last: 0 };
@@ -2346,9 +2326,7 @@
     ctx.globalAlpha = 1;
   }
 
-  /* =====================================================================
-   *  Custom Crosshairs (10 Styles)
-   * ===================================================================== */
+  /* Custom Crosshairs (10 Styles) */
   function crosshairSVG(c) {
     const t = Number(c.thickness) || 2;
     const g = Number(c.gap) || 0;
@@ -2591,9 +2569,7 @@
     }
   }
 
-  /* =====================================================================
-   *  Secret Chess Lounge (Engine, Premoves, Bot AI & Online Challenges)
-   * ===================================================================== */
+  /* Secret Chess Lounge (Engine, Premoves, Bot AI & Online Challenges) */
   const CHESS_FILES = 'abcdefgh';
   const CHESS_RANKS = '87654321';
   const CHESS_PIECE_VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
@@ -3761,7 +3737,7 @@
     }
     return `${san} is solid and keeps the game moving in the right direction.`;
   }
-  /* ---------- Chess.com Audio Synthesizer ---------- */
+  /* Chess.com Audio Synthesizer */
   function playChessSound(kind) {
     if (!S.chess.sound) return;
     try {
@@ -3811,7 +3787,7 @@
     } catch (_) {}
   }
 
-  /* ---------- Crisp Inline SVG Staunton Chess Pieces ---------- */
+  /* Crisp Inline SVG Staunton Chess Pieces */
   const SVG_NS = 'http://www.w3.org/2000/svg';
   function svgEl(tag, attrs, ...kids) {
     const el = document.createElementNS(SVG_NS, tag);
@@ -3887,7 +3863,7 @@
     return rootSvg;
   }
 
-  /* ---------- Pure-JS MQTT 3.1.1 Over WebSocket Relay ---------- */
+  /* Pure-JS MQTT 3.1.1 Over WebSocket Relay */
   const CHESS_MQTT_BROKERS = [
     'wss://broker.emqx.io:8084/mqtt',
     'wss://broker.hivemq.com:8884/mqtt',
@@ -3981,7 +3957,7 @@
     return buf.subarray(off);
   }
 
-  /* ---------- Chess State & Multiplayer Controller ---------- */
+  /* Chess State & Multiplayer Controller */
   const chessNet = {
     id: 'dn_' + Math.random().toString(36).slice(2, 10),
     ws: null,
@@ -4538,7 +4514,7 @@
       renderChessAll();
     }
   }
-  /* ---------- Chess Game Loop, Premoves & Board Interactions ---------- */
+  /* Chess Game Loop, Premoves & Board Interactions */
   function resetChessGame(opts = {}) {
     chess.botSearchToken = (chess.botSearchToken || 0) + 1;
     chess.botDepthLabel = '';
@@ -5166,7 +5142,7 @@
     }
   }
 
-  /* ---------- Chess UI Builder & Updater ---------- */
+  /* Chess UI Builder & Updater */
   function fmtChessClock(ms, timed) {
     if (!timed) return '∞';
     const clamped = Math.max(0, ms);
@@ -6138,9 +6114,7 @@
       updateBarClock(chess.ui.botBar, botColor);
     }
   }
-  /* =====================================================================
-   *  UI 2 (Modern): overrides layered on top of the Classic styles
-   * ===================================================================== */
+  /* UI 2 (Modern): overrides layered on top of the Classic styles */
   const MODERN_CSS = `
 .panel, .panel.replay-hud { background: rgba(12,10,18,0.78); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-left: 3px solid var(--accent); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
 :host(.glow) .panel { box-shadow: 0 8px 24px rgba(0,0,0,0.45), 0 0 18px color-mix(in srgb, var(--accent) 42%, transparent); }
@@ -6257,9 +6231,7 @@ input[type=color] { border: 0; border-radius: 7px; }
 .pl-vr-btn.fav-on { background: rgba(255,209,102,0.2); }
 `;
 
-  /* =====================================================================
-   *  Page Global CSS & Vanilla Replays Modal (Light DOM)
-   * ===================================================================== */
+  /* Page Global CSS & Vanilla Replays Modal (Light DOM) */
   const gstyle = document.createElement('style');
   gstyle.id = 'pinkline-global-style';
   (document.head || document.documentElement).appendChild(gstyle);
@@ -6785,9 +6757,7 @@ body.pl-wp-active #background::after {
   }
   applyCss();
 
-  /* =====================================================================
-   *  Shadow DOM Styles
-   * ===================================================================== */
+  /* Shadow DOM Styles */
   const SHADOW_CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; font-family: 'Roboto Condensed', 'Segoe UI', system-ui, -apple-system, sans-serif; }
@@ -7385,9 +7355,7 @@ select:focus { border-color: #67a646; }
   let rebinding = false;
   let activeTab = 'hud';
 
-  /* =====================================================================
-   *  Menu Configuration Schema
-   * ===================================================================== */
+  /* Menu Configuration Schema */
   const SWATCHES = ['#67a646', '#ff4fa3', '#a370ff', '#34d6ff', '#4ade80', '#ffb347', '#ff5c5c'];
   const THEME_PRESETS = [
     { name: 'Vanilla Green', accent: '#67a646', glow: false },
@@ -7964,9 +7932,7 @@ select:focus { border-color: #67a646; }
   const changelogIndex = TABS.findIndex((tab) => tab.id === 'changelog');
   if (changelogIndex >= 0) TABS.push(TABS.splice(changelogIndex, 1)[0]);
 
-  /* =====================================================================
-   *  UI Builder
-   * ===================================================================== */
+  /* UI Builder */
   function commit(path, value) {
     setPath(S, path, value);
     if (path === 'crosshair.size' || path === 'crosshair.gap') {
@@ -8758,9 +8724,7 @@ select:focus { border-color: #67a646; }
     if (ui.previewImg) ui.previewImg.src = crosshairURI(S.crosshair);
   }
 
-  /* =====================================================================
-   *  Main Menu Replays Button & Vanilla survev.io-styled Replays Modal
-   * ===================================================================== */
+  /* Main Menu Replays Button & Vanilla survev.io-styled Replays Modal */
   function updateServerDropdownPings() {
     const selects = [
       document.getElementById('server-select-main'),
@@ -9029,9 +8993,7 @@ select:focus { border-color: #67a646; }
     if (vanillaModalOpen) renderVanillaReplaysModal();
   }
 
-  /* =====================================================================
-   *  Custom Lobby Wallpaper (IndexedDB Assets + URL + Live Video Pause)
-   * ===================================================================== */
+  /* Custom Lobby Wallpaper (IndexedDB Assets + URL + Live Video Pause) */
   const ASSETS_DB_NAME = 'DanonaneAssetsDB';
   const ASSETS_STORE = 'assets';
   const WP_ASSET_KEY = 'lobby_wallpaper';
@@ -9320,9 +9282,7 @@ select:focus { border-color: #67a646; }
     }
   }
 
-  /* =====================================================================
-   *  Ambient Lobby Particles Engine (14 Styles, Wind, Mouse, Colors)
-   * ===================================================================== */
+  /* Ambient Lobby Particles Engine (14 Styles, Wind, Mouse, Colors) */
   const MATRIX_CHARS = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ';
   const PARTICLE_STYLES = ['sakura', 'snow', 'embers', 'rain', 'fireflies', 'dust', 'stars', 'hearts', 'bubbles', 'confetti', 'matrix', 'leaves', 'shooting', 'sparks'];
   const ptState = {
@@ -9619,9 +9579,7 @@ select:focus { border-color: #67a646; }
     }
   }
 
-  /* =====================================================================
-   *  Replay UI Updaters (In-Game Interactive Timeline + Pins)
-   * ===================================================================== */
+  /* Replay UI Updaters (In-Game Interactive Timeline + Pins) */
   function renderTimelineMarkers() {
     if (!ui.rhMarkers) return;
     ui.rhMarkers.textContent = '';
@@ -9680,9 +9638,7 @@ select:focus { border-color: #67a646; }
     }
   }
 
-  /* =====================================================================
-   *  Playlist Modal Renderer with Drag & Drop
-   * ===================================================================== */
+  /* Playlist Modal Renderer with Drag & Drop */
   let draggedTrackIdx = null;
   let playlistSearch = '';
 
@@ -9833,12 +9789,10 @@ select:focus { border-color: #67a646; }
     }
   }
 
-  /* =====================================================================
-   *  Diagnostics & Profile Export
-   * ===================================================================== */
+  /* Diagnostics & Profile Export */
   async function exportDiagnostics() {
     const diag = [
-      `=== DANONANE CLIENT DIAGNOSTICS ===`,
+      `DANONANE CLIENT DIAGNOSTICS`,
       `Version: ${VERSION}`,
       `Date: ${new Date().toISOString()}`,
       `Ping: ${net.ping != null ? net.ping + 'ms' : 'Unknown'} (Min: ${net.minPing}ms, Max: ${net.maxPing}ms)`,
@@ -9848,7 +9802,6 @@ select:focus { border-color: #67a646; }
       `Playlists: ${S.music.playlists.length} | Tracks: ${getActivePlaylist().tracks.length}`,
       `Settings JSON:\n${JSON.stringify(S, null, 2)}`,
       `Recent Logs:\n${debugLogs.join('\n')}`,
-      `===================================`,
     ].join('\n');
 
     try {
@@ -9899,9 +9852,7 @@ select:focus { border-color: #67a646; }
     toastTimer = setTimeout(() => ui.toast?.classList.remove('show'), 2600);
   }
 
-  /* =====================================================================
-   *  Draggable Overlays
-   * ===================================================================== */
+  /* Draggable Overlays */
   function statRow(label) {
     const v = h('span', { class: 'v' }, '--');
     return { row: h('div', { class: 'stat' }, h('span', { class: 'k' }, label), v), v };
@@ -9947,9 +9898,7 @@ select:focus { border-color: #67a646; }
     });
   }
 
-  /* =====================================================================
-   *  Apply All Settings
-   * ===================================================================== */
+  /* Apply All Settings */
   function applyAll() {
     applyCss();
     if (!root) return;
@@ -9991,9 +9940,7 @@ select:focus { border-color: #67a646; }
     updateWeaponBorders();
   }
 
-  /* =====================================================================
-   *  Live Stats Loop
-   * ===================================================================== */
+  /* Live Stats Loop */
   const clicks = [];
   function tone(el, cls) {
     el.classList.remove('good', 'ok', 'bad');
@@ -10054,9 +10001,7 @@ select:focus { border-color: #67a646; }
     requestAnimationFrame(tick);
   }
 
-  /* =====================================================================
-   *  Health, Adrenaline & Spectator Corner Card
-   * ===================================================================== */
+  /* Health, Adrenaline & Spectator Corner Card */
   let bars = { hp: null, boost: [] };
   let observer = null;
   let vignetteEl = null;
@@ -10172,9 +10117,7 @@ select:focus { border-color: #67a646; }
     updateSpectatorCard(hp, avgBoost);
   }
 
-  /* =====================================================================
-   *  Gun Caliber Borders
-   * ===================================================================== */
+  /* Gun Caliber Borders */
   function updateWeaponBorders() {
     const slots = document.querySelectorAll('.ui-weapon-switch');
     if (!slots || !slots.length) return;
@@ -10202,9 +10145,7 @@ select:focus { border-color: #67a646; }
     }
   }
 
-  /* =====================================================================
-   *  Input Monitoring & Hotkeys
-   * ===================================================================== */
+  /* Input Monitoring & Hotkeys */
   function isTypingTarget(e) {
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return true;
@@ -10372,9 +10313,7 @@ select:focus { border-color: #67a646; }
     document.getElementById('team-server-select')?.addEventListener('change', onRegionChange);
   }
 
-  /* =====================================================================
-   *  Custom-Only Emote SFX v2.3.1 (Per-Emote Search + Fixed Wheel + MQTT)
-   * ===================================================================== */
+  /* Custom-Only Emote SFX v2.3.1 (Per-Emote Search + Fixed Wheel + MQTT) */
   const CUSTOM_EMOTE_AUDIO_PREFIX = 'emote_slot_';
   const CUSTOM_EMOTE_KEY_PREFIX = 'emote_key:';
   const EMOTE_CATALOG_KEY = 'danonane.emoteCatalog.v1';
@@ -11500,7 +11439,7 @@ select:focus { border-color: #67a646; }
     emoteNet.loadoutEl.replaceChildren(head, scroll);
   }
 
-  /* ---------- Fixed v2.3.3 In-Game Emote Wheel Tracker (Fixes 0x0 Anchor!) ---------- */
+  /* Fixed v2.3.3 In-Game Emote Wheel Tracker (Fixes 0x0 Anchor!) */
   function isWheelVisible(w) {
     if (!w || !w.isConnected) return false;
     let cur = w;
@@ -11631,7 +11570,7 @@ select:focus { border-color: #67a646; }
     }
   }
 
-  /* ---------- v2.3.3: trigger from the game's own outgoing emote packet ---------- */
+  /* v2.3.3: trigger from the game's own outgoing emote packet */
   function hookOutgoingEmotes(ws) {
     if (!ws || ws.__dnEmoteHooked || typeof ws.send !== 'function') return;
     ws.__dnEmoteHooked = true;
@@ -11857,9 +11796,7 @@ select:focus { border-color: #67a646; }
     readBars();
   }
 
-  /* =====================================================================
-   *  Boot Loader & UI Variant Picker
-   * ===================================================================== */
+  /* Boot Loader & UI Variant Picker */
   const VARIANT_ACCENT = { classic: '#67a646', modern: '#ff4fa3' };
 
   function setVariant(id) {
@@ -11985,9 +11922,7 @@ select:focus { border-color: #67a646; }
     }, 30);
   }
 
-  /* =====================================================================
-   *  Mount & Initialize
-   * ===================================================================== */
+  /* Mount & Initialize */
   function mount() {
     addDebugLog('Mounting Danonane Client DOM...');
     root = document.createElement('div');
@@ -12137,7 +12072,7 @@ select:focus { border-color: #67a646; }
     refreshEmoteHud();
     makeDraggable(ui.emoteHud, 'emoteHud');
 
-    /* ---------- Dedicated Playlist Manager GUI Modal ---------- */
+    /* Dedicated Playlist Manager GUI Modal */
     const plHeadTitle = h('h3', {}, '📑 PLAYLIST MANAGER');
     ui.plCloseBtn = h('button', { class: 'x' }, '✕');
     ui.plCloseBtn.addEventListener('click', (e) => {
@@ -12260,7 +12195,7 @@ select:focus { border-color: #67a646; }
     ui.playlistModal = h('div', { class: 'pl-modal' }, plHead, plBody);
     makeDraggable(ui.playlistModal, 'playlistModal', plHead);
 
-    /* ---------- Main Settings Menu ---------- */
+    /* Main Settings Menu */
     const backdrop = h('div', { class: 'backdrop' });
     ui.tabBtns = {};
     const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION));
