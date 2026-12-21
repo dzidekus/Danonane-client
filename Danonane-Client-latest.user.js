@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.3.8
+// @version      2.3.9
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.3.8';
+  const VERSION = '2.3.9';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -236,6 +236,7 @@
       hideNews: false,
       hideKillfeed: false,
       hideKillLeader: false,
+      updateCheck: true,
     },
     chess: {
       unlocked: false,
@@ -301,6 +302,11 @@
 
   /* Helpers */
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  // Run non-urgent startup work once the browser is idle so it doesn't compete with the game loading.
+  const whenIdle = (fn, timeout = 3000) => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => fn(), { timeout });
+    else setTimeout(fn, 1500);
+  };
   const pad2 = (n) => String(n).padStart(2, '0');
   const fmtTime = (sec) => {
     if (isNaN(sec) || sec < 0) return '00:00';
@@ -745,7 +751,8 @@
         }
       }
 
-      replay.list = repairedItems;
+      const loadedIds = new Set(repairedItems.map((r) => r.id));
+      replay.list = repairedItems.concat(replay.list.filter((r) => !loadedIds.has(r.id)));
       sortReplayList();
       if (!replay.selectedId && replay.list.length) replay.selectedId = replay.list[0].id;
       refreshReplayUI();
@@ -7537,8 +7544,23 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.3.7',
+              version: '2.3.9',
               date: 'Current',
+              title: 'Faster Loading, Playlist Files & Safer Copy Buttons',
+              items: [
+                'Faster page load: the fake 2-second loading screen is gone. With "Ask which UI to load" off there is no loading screen at all, and with it on the UI picker appears immediately.',
+                'Saved replays, the custom kill sound and the server ping checks now load after the page is idle instead of competing with the game while it loads.',
+                'Playlists can be saved to a file (💾 File) and loaded from one (📂 File) in the playlist window, next to the share code buttons.',
+                'Copy Share Code no longer says it copied when the browser blocked the clipboard. All copy buttons now try the clipboard, then a fallback, then show a prompt so you can copy by hand.',
+                'Importing a share code or file skips broken tracks, rejects bad codes before saving anything and trims overly long names.',
+                'Copy diagnostics now hides private info (wallpaper link, playlists, chess name, emote room code, game ids) so it is safe to paste in a bug report.',
+                'New option in Settings: check for a new version once a day (reads only the version number from GitHub, can be turned off).',
+                'Fixed a blocked wallpaper video being logged as an emote audio problem.',
+              ],
+            },
+            {
+              version: '2.3.7',
+              date: 'Previous',
               title: 'Emote Sounds: Cleaner List & Sturdier Recognition',
               items: [
                 'Emote list now only shows real emotes with icons (the guessed placeholder emotes without icons and the "★ In-game emote" entries are hidden unless they already hold a sound).',
@@ -7897,7 +7919,7 @@ select:focus { border-color: #67a646; }
         {
           type: 'buttons', label: 'Diagnostics export',
           buttons: [
-            { text: '📋 Copy diagnostics', run: () => exportDiagnostics() },
+            { text: '📋 Copy diagnostics (private info hidden)', run: () => exportDiagnostics() },
             { text: 'Clear logs', run: () => { debugLogs.length = 0; renderDebugLog(); toast('Debug logs cleared'); } },
           ],
         },
@@ -7909,7 +7931,8 @@ select:focus { border-color: #67a646; }
       rows: [
         { section: 'Interface Style' },
         { type: 'uiVariant' },
-        { type: 'toggle', path: 'ui.askVariant', label: 'Ask which UI to load on page load', hint: 'Off: the loader goes straight to your last choice' },
+        { type: 'toggle', path: 'ui.askVariant', label: 'Ask which UI to load on page load', hint: 'Off: the loader goes straight to your last choice, with no loading screen' },
+        { type: 'toggle', path: 'ui.updateCheck', label: 'Check for new versions once a day', hint: 'Reads the version number from GitHub. Turn off to never contact GitHub.' },
         { section: 'Theme Accent' },
         { type: 'swatches' },
         { type: 'color', path: 'accent', label: 'Custom accent color' },
@@ -9243,7 +9266,7 @@ select:focus { border-color: #67a646; }
     }
     if (isVideo && wpState.vid.paused) {
       const p = wpState.vid.play();
-      if (p && typeof p.catch === 'function') p.catch((err) => addDebugLog('Emote audio blocked: ' + err.message, 'warn'));
+      if (p && typeof p.catch === 'function') p.catch((err) => addDebugLog('Wallpaper video blocked: ' + err.message, 'warn'));
     }
   }
 
@@ -9758,68 +9781,126 @@ select:focus { border-color: #67a646; }
     }
   }
 
-  function exportPlaylistShareCode() {
+  async function exportPlaylistShareCode() {
     const pl = getActivePlaylist();
     const data = { name: pl.name, tracks: pl.tracks.map((t) => ({ id: t.id, title: t.title, author: t.author })) };
     const code = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
-    try {
-      navigator.clipboard.writeText(code);
-      toast('Share Code copied to clipboard!');
-    } catch (_) {
-      window.prompt('Copy playlist share code:', code);
-    }
+    if (await copyText(code)) toast('Share Code copied to clipboard!');
+    else window.prompt('Copy playlist share code:', code);
+  }
+
+  const PLAYLIST_ID_RE = /^[\w-]{11}$/;
+
+  // Turns untrusted playlist data (share code or file) into a safe { name, tracks } object, or throws.
+  function sanitizeImportedPlaylist(decoded) {
+    if (!decoded || typeof decoded.name !== 'string' || !decoded.name || !Array.isArray(decoded.tracks)) throw new Error('bad shape');
+    const tracks = decoded.tracks
+      .filter((t) => t && typeof t.id === 'string' && PLAYLIST_ID_RE.test(t.id))
+      .map((t) => ({
+        id: t.id,
+        title: String(t.title || 'Untitled video').slice(0, 200),
+        author: String(t.author || 'YouTube').slice(0, 120),
+      }));
+    if (decoded.tracks.length && !tracks.length) throw new Error('no valid tracks');
+    return { name: decoded.name.slice(0, 80), tracks };
+  }
+
+  function addImportedPlaylist(decoded) {
+    const clean = sanitizeImportedPlaylist(decoded);
+    const id = 'pl_' + Date.now();
+    S.music.playlists.push({ id, name: clean.name + ' (Imported)', tracks: clean.tracks });
+    S.music.activePlaylistId = id;
+    S.music.currentTrackIndex = 0;
+    save();
+    renderPlaylistModal();
+    playTrackByIndex(0);
+    return clean.tracks.length;
   }
 
   function importPlaylistShareCode() {
     const code = window.prompt('Paste Playlist Share Code:');
     if (!code) return;
     try {
-      const decoded = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
-      if (!decoded.name || !Array.isArray(decoded.tracks)) throw new Error();
-      const id = 'pl_' + Date.now();
-      S.music.playlists.push({ id, name: decoded.name + ' (Imported)', tracks: decoded.tracks });
-      S.music.activePlaylistId = id;
-      S.music.currentTrackIndex = 0;
-      save();
-      renderPlaylistModal();
-      playTrackByIndex(0);
+      addImportedPlaylist(JSON.parse(decodeURIComponent(escape(atob(code.trim())))));
       toast('Playlist imported successfully!');
     } catch (_) {
       toast('Invalid Playlist Share Code');
     }
   }
 
+  function exportPlaylistFile() {
+    const pl = getActivePlaylist();
+    const payload = {
+      format: 'danonane-playlist',
+      version: 1,
+      name: pl.name,
+      tracks: pl.tracks.map((t) => ({ id: t.id, title: t.title, author: t.author })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeName = String(pl.name || 'playlist').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 60) || 'playlist';
+    a.href = url;
+    a.download = `danonane-playlist-${safeName}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Playlist file downloaded!');
+  }
+
+  async function importPlaylistFile(file) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast('Playlist file is too large (max 2 MB)');
+      return;
+    }
+    try {
+      const count = addImportedPlaylist(JSON.parse(await file.text()));
+      toast(`Playlist imported (${count} track${count === 1 ? '' : 's'})`);
+    } catch (_) {
+      toast('Invalid playlist file');
+    }
+  }
+
   /* Diagnostics & Profile Export */
+  // A copy of the settings that is safe to paste in a bug report: no URLs, names, room codes or playlists.
+  function redactedSettings() {
+    const safe = clone(S);
+    const hide = (v) => (v ? '[hidden]' : '');
+    safe.visuals.wallpaperUrl = hide(safe.visuals.wallpaperUrl);
+    safe.visuals.wallpaperName = hide(safe.visuals.wallpaperName);
+    safe.visuals.killSoundName = hide(safe.visuals.killSoundName);
+    safe.chess.username = hide(safe.chess.username);
+    safe.emoteSfx.roomCode = hide(safe.emoteSfx.roomCode);
+    safe.music.playlists = safe.music.playlists.map((pl) => ({ name: '[hidden]', tracks: pl.tracks.length }));
+    return safe;
+  }
+
   async function exportDiagnostics() {
+    const stripQuery = (text) => String(text).replace(/(wss?:\/\/[^\s?]+)\?\S*/g, '$1');
     const diag = [
       `DANONANE CLIENT DIAGNOSTICS`,
       `Version: ${VERSION}`,
       `Date: ${new Date().toISOString()}`,
       `Ping: ${net.ping != null ? net.ping + 'ms' : 'Unknown'} (Min: ${net.minPing}ms, Max: ${net.maxPing}ms)`,
-      `Game Socket: ${net.gameUrl || 'Lobby'}`,
+      `Game Socket: ${net.gameUrl ? stripQuery(net.gameUrl) : 'Lobby'}`,
       `Saved Replays: ${replay.list.length} (${replay.list.filter(r => r.favorite).length} fav)`,
       `Health Hook: ${document.getElementById('ui-health-actual') ? 'OK' : 'Missing'}`,
       `Playlists: ${S.music.playlists.length} | Tracks: ${getActivePlaylist().tracks.length}`,
-      `Settings JSON:\n${JSON.stringify(S, null, 2)}`,
-      `Recent Logs:\n${debugLogs.join('\n')}`,
+      `Privacy: wallpaper, playlist, chess name and room code details are hidden in this report.`,
+      `Settings JSON:\n${JSON.stringify(redactedSettings(), null, 2)}`,
+      `Recent Logs:\n${debugLogs.map(stripQuery).join('\n')}`,
     ].join('\n');
 
-    try {
-      await navigator.clipboard.writeText(diag);
-      toast('Diagnostics copied to clipboard!');
-    } catch (_) {
-      window.prompt('Copy diagnostics:', diag);
-    }
+    if (await copyText(diag)) toast('Diagnostics copied to clipboard!');
+    else window.prompt('Copy diagnostics:', diag);
   }
 
   async function exportCfg() {
     const txt = JSON.stringify(S);
-    try {
-      await navigator.clipboard.writeText(txt);
-      toast('Settings copied to clipboard');
-    } catch (_) {
-      window.prompt('Copy Danonane settings JSON:', txt);
-    }
+    if (await copyText(txt)) toast('Settings copied to clipboard');
+    else window.prompt('Copy Danonane settings JSON:', txt);
   }
   function importCfg() {
     const txt = window.prompt('Paste settings JSON:');
@@ -9834,6 +9915,54 @@ select:focus { border-color: #67a646; }
       toast('Invalid settings JSON');
     }
   }
+  const UPDATE_URL = 'https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-latest.user.js';
+  const UPDATE_CHECK_KEY = 'pinkline.updatecheck.v1';
+  const versionParts = (v) => String(v).split('.').map((n) => parseInt(n, 10) || 0);
+  function isNewerVersion(remote, local) {
+    const a = versionParts(remote);
+    const b = versionParts(local);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const d = (a[i] || 0) - (b[i] || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  }
+
+  // Reads only the first chunk of the script from GitHub (the version is in its header), at most once a day.
+  async function checkForUpdate() {
+    if (!S.ui.updateCheck) return;
+    try {
+      const last = Number(localStorage.getItem(UPDATE_CHECK_KEY)) || 0;
+      if (Date.now() - last < 24 * 60 * 60 * 1000) return;
+      localStorage.setItem(UPDATE_CHECK_KEY, String(Date.now()));
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      let head = '';
+      try {
+        const res = await NativeFetch(UPDATE_URL, { cache: 'no-store', signal: ctrl.signal, headers: { Range: 'bytes=0-2047' } });
+        if (!res.ok) return;
+        if (res.body && res.body.getReader) {
+          const reader = res.body.getReader();
+          const { value } = await reader.read();
+          reader.cancel().catch(() => {});
+          head = new TextDecoder().decode(value || new Uint8Array(0));
+        } else {
+          head = (await res.text()).slice(0, 2048);
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+      const remote = /@version\s+([\d.]+)/.exec(head)?.[1];
+      if (!remote) return;
+      if (isNewerVersion(remote, VERSION)) {
+        addDebugLog(`Update available: v${remote} (running v${VERSION})`);
+        toast(`Update available: v${remote} (you have v${VERSION}). Loader users: just refresh.`);
+      } else {
+        addDebugLog(`Client is up to date (v${VERSION})`);
+      }
+    } catch (_) {}
+  }
+
   function resetCfg() {
     if (!window.confirm('Reset all Danonane settings back to default?')) return;
     S = clone(DEFAULTS);
@@ -11848,11 +11977,14 @@ select:focus { border-color: #67a646; }
 
   let booting = false;
   function runBootSequence() {
+    // No fake loading screen: with the picker off, go straight to the saved UI without blocking the page.
+    if (!S.ui.askVariant) {
+      setVariant(S.ui.variant);
+      toast(`${S.ui.variant === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
+      return;
+    }
     booting = true;
-    const fill = h('div', { class: 'boot-fill' });
-    const status = h('span', {}, 'Starting…');
-    const pct = h('span', {}, '0%');
-    const stage = h('div', { class: 'boot-stage' }, h('div', { class: 'boot-track' }, fill), h('div', { class: 'boot-status' }, status, pct));
+    const stage = h('div', { class: 'boot-stage' });
     const card = h('div', { class: 'boot-card' }, h('div', { class: 'boot-logo' }, 'DANONANE'), h('div', { class: 'boot-sub' }, 'CLIENT v' + VERSION), stage);
     const overlay = h('div', { class: 'boot' }, card);
     ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'wheel'].forEach((ev) =>
@@ -11906,20 +12038,7 @@ select:focus { border-color: #67a646; }
       window.addEventListener('keydown', onKey, true);
     };
 
-    const steps = [[0, 'Starting…'], [18, 'Loading settings…'], [40, 'Hooking HUD…'], [62, 'Preparing replays…'], [82, 'Warming up music player…'], [100, 'Ready']];
-    const DURATION = 1800;
-    const t0 = performance.now();
-    // A timer (not rAF) so the loader still finishes in a background tab.
-    const timer = setInterval(() => {
-      const k = Math.min(1, (performance.now() - t0) / DURATION);
-      const p = Math.round((1 - Math.pow(1 - k, 2)) * 100);
-      fill.style.width = p + '%';
-      pct.textContent = p + '%';
-      status.textContent = [...steps].reverse().find(([at]) => p >= at)[1];
-      if (k < 1) return;
-      clearInterval(timer);
-      setTimeout(() => (S.ui.askVariant ? showPicker() : finish(S.ui.variant)), 250);
-    }, 30);
+    showPicker();
   }
 
   /* Mount & Initialize */
@@ -12122,6 +12241,20 @@ select:focus { border-color: #67a646; }
     importPlBtn.title = 'Import Playlist Code';
     importPlBtn.addEventListener('click', () => importPlaylistShareCode());
 
+    const exportFileBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '💾 File');
+    exportFileBtn.title = 'Download this playlist as a file';
+    exportFileBtn.addEventListener('click', () => exportPlaylistFile());
+
+    ui.playlistFileInput = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none;' });
+    ui.playlistFileInput.addEventListener('change', () => {
+      const f = ui.playlistFileInput.files && ui.playlistFileInput.files[0];
+      if (f) importPlaylistFile(f);
+      ui.playlistFileInput.value = '';
+    });
+    const importFileBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '📂 File');
+    importFileBtn.title = 'Import a playlist from a file';
+    importFileBtn.addEventListener('click', () => ui.playlistFileInput.click());
+
     const delPlBtn = h('button', { class: 'btn danger', style: 'padding: 4px 8px; font-size: 11px;' }, '🗑');
     delPlBtn.title = 'Delete Playlist';
     delPlBtn.addEventListener('click', () => {
@@ -12160,7 +12293,7 @@ select:focus { border-color: #67a646; }
     playFirstBtn.title = 'Play the first track in the current playlist';
     playFirstBtn.addEventListener('click', () => playTrackByIndex(0));
 
-    const plTopBar = h('div', { class: 'pl-top-bar' }, ui.plSelect, playFirstBtn, newPlBtn, renamePlBtn, sharePlBtn, importPlBtn, clearTracksBtn, delPlBtn);
+    const plTopBar = h('div', { class: 'pl-top-bar' }, ui.plSelect, playFirstBtn, newPlBtn, renamePlBtn, sharePlBtn, importPlBtn, exportFileBtn, importFileBtn, ui.playlistFileInput, clearTracksBtn, delPlBtn);
 
     ui.plSearch = h('input', { type: 'search', placeholder: 'Search this playlist…', autocomplete: 'off' });
     ui.plSummary = h('span', { class: 'pl-summary' }, '0 tracks');
@@ -12263,11 +12396,11 @@ select:focus { border-color: #67a646; }
     installInput();
     startLoop();
     startPing();
-    setTimeout(probeAllRegions, 600);
+    setTimeout(probeAllRegions, 4000);
     setInterval(probeAllRegions, 60000);
-    loadSavedReplays();
+    whenIdle(loadSavedReplays);
     loadLobbyWallpaper();
-    loadCustomKillSound();
+    whenIdle(loadCustomKillSound);
     loadCustomEmoteSlots();
 
     setInterval(() => {
@@ -12291,6 +12424,7 @@ select:focus { border-color: #67a646; }
 
     addDebugLog(`DANONANE Client v${VERSION} mounted cleanly.`);
     runBootSequence();
+    setTimeout(() => whenIdle(checkForUpdate), 8000);
   }
 
   if (document.readyState === 'loading') {

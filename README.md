@@ -1,6 +1,6 @@
 # Danonane Client
 
-Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/). The current release is **2.3.8 (beta)**.
+Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/). The current release is **2.3.9 (beta)**. See the [changelog](CHANGELOG.md) for what's new.
 
 ## Features
 
