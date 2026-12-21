@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.5.0
+// @version      2.6.0
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -11,12 +11,553 @@
 // @grant        none
 // ==/UserScript==
 
+// === DANONANE_MAP_ENGINE_START ===
+(function initDanonaneMapEngine() {
+  if (window.__DANONANE_MAP_ENGINE__ && window.__DANONANE_MAP_ENGINE__.version === '2.6.0') return;
+
+  const STORAGE_SNAP_KEY = 'danonane_map_snapshots_v1';
+  const STORAGE_PREF_KEY = 'danonane_map_prefs_v1';
+  const MAX_SNAPSHOTS = 14;
+
+  const MODE_ALIASES = {
+    main: 'classic', normal: 'classic', standard: 'classic', solo: 'classic', duo: 'classic', squad: 'classic',
+    snow: 'winter', xmas: 'winter', christmas: 'winter', holiday: 'winter', woods_snow: 'winter', main_snow: 'winter',
+    '50v50': 'faction', big: 'faction',
+    spooky: 'halloween', spook: 'halloween',
+    summer: 'beach',
+    thanksgiving: 'turkey'
+  };
+
+  const MODE_PALETTES = {
+    winter: {
+      label: 'WINTER', ocean: '#135059', oceanGrid: '#0e3f47', beach: '#ccb775', beachEdge: '#a79355',
+      ground: '#b7bab8', groundGrid: '#a5a8a7', river: '#226774', riverBank: '#8d7c55',
+      tree: '#647f52', treeDark: '#476138', rock: '#5f6363', dock: '#6d4c2d',
+      asphalt: '#686c6f', roofRed: '#691919', roofDark: '#2f3742', roofBrown: '#5c4134', roofGreen: '#3d5836'
+    },
+    classic: {
+      label: 'CLASSIC', ocean: '#14557a', oceanGrid: '#0f4463', beach: '#d7be72', beachEdge: '#b59c56',
+      ground: '#7da33d', groundGrid: '#6f9334', river: '#297a96', riverBank: '#9b8552',
+      tree: '#4b7a2c', treeDark: '#365b1e', rock: '#646666', dock: '#704f30',
+      asphalt: '#6b6f72', roofRed: '#6d1717', roofDark: '#2d3640', roofBrown: '#614436', roofGreen: '#395a2b'
+    },
+    woods: {
+      label: 'WOODS', ocean: '#144b66', oceanGrid: '#0f3b52', beach: '#b6a367', beachEdge: '#94824c',
+      ground: '#4b7329', groundGrid: '#3f6321', river: '#216178', riverBank: '#7c6e46',
+      tree: '#2b5218', treeDark: '#1c380f', rock: '#585b59', dock: '#664628',
+      asphalt: '#595d5e', roofRed: '#5c1818', roofDark: '#283038', roofBrown: '#533b2d', roofGreen: '#294821'
+    },
+    desert: {
+      label: 'DESERT', ocean: '#195e75', oceanGrid: '#124c60', beach: '#dfc484', beachEdge: '#bc9f5f',
+      ground: '#cfa96a', groundGrid: '#be9758', river: '#2c7b8c', riverBank: '#a8844c',
+      tree: '#7a7a3a', treeDark: '#5b5b28', rock: '#7d6e5c', dock: '#7b5835',
+      asphalt: '#7c7468', roofRed: '#78261d', roofDark: '#3d3935', roofBrown: '#6f4e37', roofGreen: '#5a6334'
+    },
+    savannah: {
+      label: 'SAVANNAH', ocean: '#16576c', oceanGrid: '#114557', beach: '#d4bc73', beachEdge: '#b09853',
+      ground: '#9fa347', groundGrid: '#8f933c', river: '#277285', riverBank: '#94824f',
+      tree: '#66722d', treeDark: '#49531d', rock: '#6d695f', dock: '#735331',
+      asphalt: '#6e6d66', roofRed: '#6e211b', roofDark: '#35383c', roofBrown: '#634733', roofGreen: '#4e5f2d'
+    },
+    cobalt: {
+      label: 'COBALT', ocean: '#113d59', oceanGrid: '#0c2f46', beach: '#949da6', beachEdge: '#737c85',
+      ground: '#5b748a', groundGrid: '#4e657a', river: '#1d5a7a', riverBank: '#6f7780',
+      tree: '#3a556a', treeDark: '#283d4e', rock: '#4b5661', dock: '#5c4e43',
+      asphalt: '#4a5561', roofRed: '#5d2630', roofDark: '#222d38', roofBrown: '#494240', roofGreen: '#2f4e52'
+    },
+    potato: {
+      label: 'POTATO', ocean: '#14557a', oceanGrid: '#0f4463', beach: '#d2b970', beachEdge: '#ae9652',
+      ground: '#7a9c3e', groundGrid: '#6c8c35', river: '#287691', riverBank: '#917d4f',
+      tree: '#527c2e', treeDark: '#3b5c1f', rock: '#6c6356', dock: '#6e4d2e',
+      asphalt: '#696c6e', roofRed: '#6e1e1e', roofDark: '#2f3742', roofBrown: '#634535', roofGreen: '#42612d'
+    },
+    faction: {
+      label: '50v50', ocean: '#124b6b', oceanGrid: '#0d3c57', beach: '#cdb36b', beachEdge: '#a8904e',
+      ground: '#6c8f37', groundGrid: '#5f7f2f', river: '#236b88', riverBank: '#8c794c',
+      tree: '#416b25', treeDark: '#2e4e19', rock: '#5f6262', dock: '#6b4b2b',
+      asphalt: '#64686b', roofRed: '#751818', roofDark: '#253952', roofBrown: '#5d4232', roofGreen: '#355628'
+    },
+    halloween: {
+      label: 'HALLOWEEN', ocean: '#161224', oceanGrid: '#100d1b', beach: '#6c5848', beachEdge: '#4f3f33',
+      ground: '#473642', groundGrid: '#3b2c37', river: '#292140', riverBank: '#59453a',
+      tree: '#5c3926', treeDark: '#3e2518', rock: '#4b454d', dock: '#4e3528',
+      asphalt: '#3e3740', roofRed: '#5d141b', roofDark: '#221e29', roofBrown: '#462c24', roofGreen: '#313d29'
+    },
+    beach: {
+      label: 'BEACH', ocean: '#0f6b8c', oceanGrid: '#0b5875', beach: '#e7cf85', beachEdge: '#c6ad63',
+      ground: '#94b54a', groundGrid: '#83a33e', river: '#1f85a6', riverBank: '#c8b06b',
+      tree: '#598b34', treeDark: '#3d6620', rock: '#787670', dock: '#855f38',
+      asphalt: '#74787a', roofRed: '#852424', roofDark: '#314252', roofBrown: '#73533c', roofGreen: '#487035'
+    },
+    spring: {
+      label: 'SPRING', ocean: '#155c78', oceanGrid: '#104961', beach: '#dcc682', beachEdge: '#b8a260',
+      ground: '#8cb353', groundGrid: '#7da247', river: '#287e99', riverBank: '#9a8758',
+      tree: '#b06f90', treeDark: '#874c6b', rock: '#6a6d6c', dock: '#755333',
+      asphalt: '#6e7275', roofRed: '#78222a', roofDark: '#303945', roofBrown: '#664939', roofGreen: '#486b3a'
+    },
+    inferno: {
+      label: 'INFERNO', ocean: '#2b1715', oceanGrid: '#21100f', beach: '#694534', beachEdge: '#4f3124',
+      ground: '#52352b', groundGrid: '#452b22', river: '#a8391c', riverBank: '#3d251e',
+      tree: '#3a2621', treeDark: '#261814', rock: '#483f3d', dock: '#4d3023',
+      asphalt: '#3e3533', roofRed: '#7d1b15', roofDark: '#241e1e', roofBrown: '#472a20', roofGreen: '#3b3324'
+    },
+    turkey: {
+      label: 'TURKEY', ocean: '#144f66', oceanGrid: '#0f3e52', beach: '#cfaf6b', beachEdge: '#ab8d4f',
+      ground: '#8c7d3b', groundGrid: '#7c6e32', river: '#246b7d', riverBank: '#856d44',
+      tree: '#9c5627', treeDark: '#733b17', rock: '#666159', dock: '#6e4c2c',
+      asphalt: '#67645e', roofRed: '#6e2318', roofDark: '#333438', roofBrown: '#5e422f', roofGreen: '#525729'
+    }
+  };
+
+  function loadPrefs() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_PREF_KEY) || '{}'); } catch (_) { return {}; }
+  }
+  function savePrefs(patch) {
+    const next = Object.assign({ modeOverride: 'auto', dimAlpha: 0.15, showPlaces: true, showBuildings: true }, loadPrefs(), patch);
+    try { localStorage.setItem(STORAGE_PREF_KEY, JSON.stringify(next)); } catch (_) {}
+    return next;
+  }
+
+  function normalizeMode(raw) {
+    if (!raw) return null;
+    const s = String(raw).toLowerCase().trim();
+    for (const k of Object.keys(MODE_PALETTES)) {
+      if (s === k || s.includes(k)) return k;
+    }
+    for (const [alias, target] of Object.entries(MODE_ALIASES)) {
+      if (s === alias || s.includes(alias)) return target;
+    }
+    return null;
+  }
+
+  function classifyColorPixel(r, g, b) {
+    // Snow ground in survev.io winter is cool neutral light gray (~175..210)
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), sat = max - min;
+    if (r > 155 && g > 155 && b > 155 && sat < 24) return 'winter';
+    if (r > 170 && g > 130 && b < 125 && r > b + 35) return 'desert';
+    if (r > 125 && g > 130 && b < 95 && Math.abs(r - g) < 30) return 'savannah';
+    if (g > r + 15 && g > b + 15 && g < 130) return 'woods';
+    if (b > r + 12 && b > g && max < 165) return 'cobalt';
+    if (r < 95 && g < 80 && b < 90) return 'halloween';
+    if (g > r + 15 && g > b + 20) return 'classic';
+    return null;
+  }
+
+  function detectMode(opts = {}) {
+    const prefs = loadPrefs();
+    if (prefs.modeOverride && prefs.modeOverride !== 'auto' && MODE_PALETTES[prefs.modeOverride]) {
+      return prefs.modeOverride;
+    }
+    const candidates = [opts.hint, opts.mapName, window.__SURVEV_MAP_MODE__];
+    // Scan survev lobby/HUD selectors when available
+    try {
+      const modeNodes = document.querySelectorAll('[id*="play"], [class*="mode"], #btn-start-mode-0, #ui-map-info, .menu-option');
+      modeNodes.forEach(el => { if (el && el.textContent && el.textContent.length < 48) candidates.push(el.textContent); });
+    } catch (_) {}
+    for (const c of candidates) {
+      const norm = normalizeMode(c);
+      if (norm) return norm;
+    }
+    if (opts.mapCanvas) {
+      try {
+        const ctx = opts.mapCanvas.getContext('2d');
+        if (ctx) {
+          const w = opts.mapCanvas.width, h = opts.mapCanvas.height;
+          const p = ctx.getImageData(Math.floor(w * 0.25), Math.floor(h * 0.25), 1, 1).data;
+          const byColor = classifyColorPixel(p[0], p[1], p[2]);
+          if (byColor) return byColor;
+        }
+      } catch (_) {}
+    }
+    return 'classic';
+  }
+
+  function getSnapshots() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_SNAP_KEY) || '[]'); } catch (_) { return []; }
+  }
+
+  function saveSnapshot(canvas, meta = {}) {
+    try {
+      const thumb = document.createElement('canvas');
+      thumb.width = 720; thumb.height = 720;
+      const tctx = thumb.getContext('2d');
+      tctx.drawImage(canvas, 0, 0, 720, 720);
+      const dataUrl = thumb.toDataURL('image/webp', 0.82);
+      const detected = detectMode({ hint: meta.mode, mapCanvas: thumb });
+      const list = getSnapshots();
+      list.unshift({ ts: Date.now(), mode: detected, dataUrl });
+      localStorage.setItem(STORAGE_SNAP_KEY, JSON.stringify(list.slice(0, MAX_SNAPSHOTS)));
+      window.__SURVEV_MAP_MODE__ = detected;
+    } catch (_) {}
+  }
+
+  function getBestSnapshot(tsMs, mode) {
+    const list = getSnapshots();
+    if (!list.length) return null;
+    let best = null, bestDiff = Infinity;
+    for (const item of list) {
+      const diff = tsMs ? Math.abs(item.ts - tsMs) : 0;
+      if (!mode || item.mode === mode || diff < 120000) {
+        if (diff < bestDiff) { best = item; bestDiff = diff; }
+      }
+    }
+    return best ? best.dataUrl : list[0].dataUrl;
+  }
+
+  function installLiveCaptureHook() {
+    if (window.__DANONANE_CAPTURE_HOOKED__) return;
+    window.__DANONANE_CAPTURE_HOOKED__ = true;
+    const seen = new WeakSet();
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+      const ctx = origGetContext.apply(this, [type, ...args]);
+      if (type === '2d' && !seen.has(this)) {
+        seen.add(this);
+        const canvas = this;
+        // Check shortly after offscreen minimap canvas finishes drawing
+        setTimeout(() => {
+          const w = canvas.width, h = canvas.height;
+          if (w >= 400 && w <= 1600 && Math.abs(w - h) <= 4) {
+            try {
+              const c = canvas.getContext('2d');
+              const corner = c.getImageData(4, 4, 1, 1).data;
+              const center = c.getImageData(Math.floor(w * 0.35), Math.floor(h * 0.35), 1, 1).data;
+              // Ocean corner + opaque interior indicates generated island map texture
+              if (corner[3] > 230 && center[3] > 230 && (corner[0] !== center[0] || corner[1] !== center[1])) {
+                saveSnapshot(canvas, {});
+              }
+            } catch (_) {}
+          }
+        }, 650);
+      }
+      return ctx;
+    };
+  }
+
+  function makeRng(seed) {
+    let s = (seed >>> 0) || 133742;
+    return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+
+  const PLACES_STANDARD = [
+    { name: 'Tarkhany', x: 112, y: 82 }, { name: 'Sweatbath', x: 602, y: 122 },
+    { name: 'Ranchito Pollo', x: 356, y: 185 }, { name: 'Ytyk-Kyuyol', x: 162, y: 278 },
+    { name: 'Fowl Forest', x: 520, y: 342 }, { name: 'The Killpit', x: 376, y: 452 },
+    { name: 'Pineapple', x: 146, y: 562 }, { name: 'Todesfelde', x: 584, y: 604 }
+  ];
+  const PLACES_HALLOWEEN = [
+    { name: 'Tarscary', x: 112, y: 82 }, { name: 'Bloodbath', x: 602, y: 122 },
+    { name: 'Ranchito Muerto', x: 356, y: 185 }, { name: 'Strashnyy Prizrak', x: 162, y: 278 },
+    { name: 'Haunted Hollow', x: 520, y: 342 }, { name: 'The Killpit', x: 376, y: 452 },
+    { name: 'Pumpkin', x: 146, y: 562 }, { name: 'Fields of Death', x: 584, y: 604 }
+  ];
+
+  function drawJaggedIsland(ctx, pad, size, rng, fill, stroke, lw) {
+    const steps = 48, min = pad, max = size - pad;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const x = min + (max - min) * (i / steps), y = min + (rng() - 0.5) * 8;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    for (let i = 1; i <= steps; i++) {
+      const y = min + (max - min) * (i / steps), x = max + (rng() - 0.5) * 8;
+      ctx.lineTo(x, y);
+    }
+    for (let i = 1; i <= steps; i++) {
+      const x = max - (max - min) * (i / steps), y = max + (rng() - 0.5) * 8;
+      ctx.lineTo(x, y);
+    }
+    for (let i = 1; i < steps; i++) {
+      const y = max - (max - min) * (i / steps), x = min + (rng() - 0.5) * 8;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+  }
+
+  function renderDetailedMapBase(ctx, canvasSize, opts = {}) {
+    const mode = MODE_PALETTES[opts.mode] ? opts.mode : 'classic';
+    const pal = MODE_PALETTES[mode];
+    const mapSize = opts.mapSize || 720;
+    const s = canvasSize / mapSize;
+    ctx.save();
+    if (opts.zoom && opts.zoom > 1 && opts.focus) {
+      ctx.translate(canvasSize / 2, canvasSize / 2);
+      ctx.scale(opts.zoom, opts.zoom);
+      ctx.translate(-opts.focus.x * s, -opts.focus.y * s);
+    }
+
+    if (opts.snapshotImg && opts.snapshotImg.complete && opts.snapshotImg.naturalWidth > 0) {
+      ctx.drawImage(opts.snapshotImg, 0, 0, canvasSize, canvasSize);
+    } else {
+      const rng = makeRng(opts.seed || 20261221);
+      // 1. Ocean & Grid
+      ctx.fillStyle = pal.ocean;
+      ctx.fillRect(0, 0, canvasSize, canvasSize);
+      ctx.strokeStyle = pal.oceanGrid;
+      ctx.lineWidth = Math.max(1, s);
+      for (let g = 0; g <= mapSize; g += 45) {
+        ctx.beginPath(); ctx.moveTo(g * s, 0); ctx.lineTo(g * s, canvasSize); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, g * s); ctx.lineTo(canvasSize, g * s); ctx.stroke();
+      }
+
+      // 2. Beach & Landmass
+      drawJaggedIsland(ctx, 42 * s, canvasSize, rng, pal.beach, pal.beachEdge, 2 * s);
+      drawJaggedIsland(ctx, 56 * s, canvasSize, rng, pal.ground, null, 0);
+
+      // Ground Grid (clipped visually to inner landmass area)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(58 * s, 58 * s, (mapSize - 116) * s, (mapSize - 116) * s);
+      ctx.clip();
+      ctx.strokeStyle = pal.groundGrid;
+      ctx.lineWidth = Math.max(0.8, 0.9 * s);
+      for (let g = 45; g < mapSize; g += 45) {
+        ctx.beginPath(); ctx.moveTo(g * s, 55 * s); ctx.lineTo(g * s, (mapSize - 55) * s); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(55 * s, g * s); ctx.lineTo((mapSize - 55) * s, g * s); ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. Docks along shoreline
+      const docks = [
+        { x: 560, y: 12, w: 6, h: 36, bx: 553, by: 4, color: '#f4b24e' },
+        { x: 18, y: 580, w: 34, h: 6, bx: 12, by: 573, color: '#f4b24e' },
+        { x: 110, y: 668, w: 6, h: 36, bx: 103, by: 696, color: '#f4b24e' },
+        { x: 378, y: 668, w: 6, h: 36, bx: 371, by: 696, color: '#f4b24e' },
+        { x: 422, y: 668, w: 6, h: 36, bx: 415, by: 696, color: '#8ab058' }
+      ];
+      docks.forEach(d => {
+        ctx.fillStyle = pal.dock;
+        ctx.fillRect(d.x * s, d.y * s, d.w * s, d.h * s);
+        ctx.fillStyle = d.color;
+        ctx.fillRect(d.bx * s, d.by * s, 18 * s, 18 * s);
+      });
+
+      // 4. Rivers + Bridges
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const drawRiver = (pts, width) => {
+        ctx.beginPath();
+        pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0] * s, p[1] * s) : ctx.lineTo(p[0] * s, p[1] * s));
+        ctx.strokeStyle = pal.riverBank; ctx.lineWidth = (width + 10) * s; ctx.stroke();
+        ctx.strokeStyle = pal.river; ctx.lineWidth = width * s; ctx.stroke();
+      };
+      if (mode === 'faction') {
+        drawRiver([[44, 355], [220, 368], [410, 345], [560, 362], [676, 352]], 34);
+        [155, 360, 565].forEach(bx => {
+          ctx.fillStyle = pal.dock;
+          ctx.fillRect((bx - 12) * s, 328 * s, 24 * s, 56 * s);
+        });
+      } else {
+        drawRiver([[46, 322], [116, 386], [235, 422], [356, 488], [442, 594], [520, 674]], 26);
+        // Wooden bridge near center
+        ctx.save();
+        ctx.translate(295 * s, 455 * s);
+        ctx.rotate(0.48);
+        ctx.fillStyle = pal.dock;
+        ctx.fillRect(-10 * s, -22 * s, 20 * s, 44 * s);
+        ctx.restore();
+      }
+
+      // 5. Buildings & Landmarks
+      if (opts.showBuildings !== false) {
+        // East Shipyard / Docks complex
+        ctx.fillStyle = pal.asphalt;
+        ctx.fillRect(534 * s, 290 * s, 134 * s, 122 * s);
+        ctx.fillStyle = '#e5c93a';
+        ctx.fillRect(664 * s, 304 * s, 6 * s, 96 * s);
+        ctx.fillStyle = pal.roofDark;
+        ctx.fillRect(552 * s, 304 * s, 52 * s, 26 * s);
+        ctx.fillRect(612 * s, 304 * s, 42 * s, 26 * s);
+        ctx.fillRect(584 * s, 376 * s, 68 * s, 26 * s);
+        ctx.fillStyle = '#b44141';
+        ctx.fillRect(560 * s, 344 * s, 16 * s, 8 * s);
+        ctx.fillRect(622 * s, 348 * s, 16 * s, 8 * s);
+
+        // Tarkhany Mansion
+        ctx.fillStyle = pal.roofBrown;
+        ctx.fillRect(104 * s, 152 * s, 46 * s, 36 * s);
+        // Ranchito Pollo Police Station & Barns
+        ctx.fillStyle = pal.roofDark;
+        ctx.fillRect(272 * s, 174 * s, 84 * s, 28 * s);
+        ctx.fillRect(306 * s, 156 * s, 26 * s, 20 * s);
+        ctx.fillStyle = pal.roofRed;
+        ctx.fillRect(344 * s, 72 * s, 30 * s, 28 * s);
+        ctx.fillRect(386 * s, 78 * s, 28 * s, 30 * s);
+        // Fowl Forest Complex
+        ctx.fillStyle = pal.roofRed;
+        ctx.fillRect(404 * s, 294 * s, 56 * s, 54 * s);
+        // Club / Pineapple Pool & Barns
+        ctx.fillStyle = pal.river;
+        ctx.fillRect(236 * s, 522 * s, 28 * s, 38 * s);
+        ctx.fillStyle = pal.roofGreen;
+        ctx.fillRect(130 * s, 424 * s, 28 * s, 44 * s);
+        ctx.fillRect(444 * s, 396 * s, 26 * s, 44 * s);
+        ctx.fillStyle = pal.roofRed;
+        ctx.fillRect(476 * s, 490 * s, 28 * s, 30 * s);
+        ctx.fillRect(590 * s, 498 * s, 30 * s, 30 * s);
+        // Silos / Bunkers
+        [[148, 118], [568, 198], [546, 286], [242, 616], [548, 434]].forEach(([bx, by]) => {
+          ctx.beginPath(); ctx.arc(bx * s, by * s, 9 * s, 0, Math.PI * 2);
+          ctx.fillStyle = '#383a3b'; ctx.fill();
+        });
+      }
+
+      // 6. Trees, Rocks & Crates
+      for (let i = 0; i < 240; i++) {
+        const tx = (68 + rng() * (mapSize - 136)) * s;
+        const ty = (68 + rng() * (mapSize - 136)) * s;
+        const type = rng();
+        if (type < 0.62) {
+          const r = (3.2 + rng() * 3.8) * s;
+          ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2);
+          ctx.fillStyle = rng() > 0.45 ? pal.tree : pal.treeDark;
+          ctx.fill();
+        } else if (type < 0.85) {
+          ctx.beginPath(); ctx.arc(tx, ty, (2.4 + rng() * 2.5) * s, 0, Math.PI * 2);
+          ctx.fillStyle = pal.rock; ctx.fill();
+        } else {
+          ctx.fillStyle = pal.dock;
+          ctx.fillRect(tx, ty, 4.5 * s, 4.5 * s);
+        }
+      }
+
+      // 7. Place Labels
+      if (opts.showPlaces !== false) {
+        const places = mode === 'halloween' ? PLACES_HALLOWEEN : PLACES_STANDARD;
+        ctx.font = `700 ${Math.max(10, Math.round(13 * s))}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        places.forEach(pl => {
+          ctx.lineWidth = 3 * s;
+          ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+          ctx.strokeText(pl.name, pl.x * s, pl.y * s);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(pl.name, pl.x * s, pl.y * s);
+        });
+      }
+    }
+
+    if (opts.dimAlpha && opts.dimAlpha > 0) {
+      ctx.fillStyle = `rgba(9, 10, 16, ${opts.dimAlpha})`;
+      ctx.fillRect(0, 0, canvasSize, canvasSize);
+    }
+    ctx.restore();
+  }
+
+  function renderZoneOverlay(ctx, canvasSize, zone, mapSize = 720, zoomOpts = {}) {
+    if (!zone || !zone.r) return;
+    const s = canvasSize / mapSize;
+    ctx.save();
+    if (zoomOpts.zoom && zoomOpts.zoom > 1 && zoomOpts.focus) {
+      ctx.translate(canvasSize / 2, canvasSize / 2);
+      ctx.scale(zoomOpts.zoom, zoomOpts.zoom);
+      ctx.translate(-zoomOpts.focus.x * s, -zoomOpts.focus.y * s);
+    }
+    // Red danger mask outside safe circle
+    ctx.beginPath();
+    ctx.rect(-mapSize * s, -mapSize * s, mapSize * 3 * s, mapSize * 3 * s);
+    ctx.arc(zone.x * s, zone.y * s, zone.r * s, 0, Math.PI * 2, true);
+    ctx.fillStyle = 'rgba(204, 24, 38, 0.28)';
+    ctx.fill('evenodd');
+
+    // White Safe Circle
+    ctx.beginPath();
+    ctx.arc(zone.x * s, zone.y * s, zone.r * s, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = Math.max(1.5, 2 * s);
+    ctx.stroke();
+
+    // Optional Next Zone Ring
+    if (zone.nextR) {
+      ctx.setLineDash([6 * s, 5 * s]);
+      ctx.beginPath();
+      ctx.arc(zone.nextX * s, zone.nextY * s, zone.nextR * s, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = Math.max(1, 1.3 * s);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function attachModalObserver() {
+    if (window.__DANONANE_MODAL_OBS__) return;
+    window.__DANONANE_MODAL_OBS__ = true;
+    const obs = new MutationObserver(() => {
+      const headers = Array.from(document.querySelectorAll('div, span, h2, h3')).filter(
+        el => el.textContent && el.textContent.trim().startsWith('Match Review & Map Timelapse')
+      );
+      headers.forEach(h => {
+        const modal = h.closest('div[style], div[class]') || h.parentElement?.parentElement;
+        if (!modal || modal.dataset.danonaneEnhanced === '1') return;
+        modal.dataset.danonaneEnhanced = '1';
+        const bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px;padding:6px 10px;background:#1c192b;border:1px solid #352f4d;border-radius:10px;font-size:12px;color:#e6e1f7;';
+        const prefs = loadPrefs();
+        const select = document.createElement('select');
+        select.style.cssText = 'background:#100f18;color:#fff;border:1px solid #3c3657;border-radius:6px;padding:3px 6px;font-size:12px;';
+        [['auto', 'Mode: Auto-Detect'], ...Object.entries(MODE_PALETTES).map(([k, v]) => [k, 'Mode: ' + v.label])].forEach(([val, lbl]) => {
+          const opt = document.createElement('option');
+          opt.value = val; opt.textContent = lbl;
+          if (prefs.modeOverride === val) opt.selected = true;
+          select.appendChild(opt);
+        });
+        select.onchange = () => savePrefs({ modeOverride: select.value });
+
+        const snapCount = getSnapshots().length;
+        const badge = document.createElement('span');
+        badge.style.cssText = 'color:#38d98a;font-weight:700;';
+        badge.textContent = `HD Map Engine v2.6.0 (${snapCount} live snapshots cached)`;
+
+        const exportBtn = document.createElement('button');
+        exportBtn.textContent = 'Export PNG';
+        exportBtn.style.cssText = 'margin-left:auto;background:#ff4d94;color:#fff;border:none;border-radius:6px;padding:4px 9px;cursor:pointer;font-weight:600;font-size:12px;';
+        exportBtn.onclick = () => {
+          const c = modal.querySelector('canvas');
+          if (!c) return;
+          const a = document.createElement('a');
+          a.download = `danonane-timelapse-${Date.now()}.png`;
+          a.href = c.toDataURL('image/png');
+          a.click();
+        };
+
+        bar.append(badge, select, exportBtn);
+        h.parentElement?.parentElement?.insertBefore(bar, h.parentElement.nextSibling);
+      });
+    });
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  installLiveCaptureHook();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attachModalObserver, { once: true });
+  } else {
+    attachModalObserver();
+  }
+
+  window.__DANONANE_MAP_ENGINE__ = {
+    version: '2.6.0',
+    MODE_PALETTES,
+    normalizeMode,
+    detectMode,
+    getSnapshots,
+    getBestSnapshot,
+    renderDetailedMapBase,
+    renderZoneOverlay,
+    getDimAlpha: () => loadPrefs().dimAlpha || 0
+  };
+})();
+// === DANONANE_MAP_ENGINE_END ===
+
+
 (function () {
   'use strict';
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.5.0';
+  const VERSION = '2.6.0';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
