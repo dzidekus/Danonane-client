@@ -2,6 +2,18 @@
 
 All notable changes to Danonane Client are listed here, newest first.
 
+## [2.6.0-beta] - 2026-12-21
+### Added
+- **HD Map Engine (`__DANONANE_MAP_ENGINE__`):**
+  - Live match minimap snapshot capturer saving exact per-seed island terrain, docks, rivers, bridges, buildings, bunkers, containers, and place labels locally.
+  - Full 13-mode procedural fallback & preview palette support: `Winter (Snow)`, `Classic`, `Woods`, `Desert`, `Savannah`, `Cobalt`, `Potato`, `50v50 (Faction)`, `Halloween`, `Beach`, `Spring`, `Inferno`, and `Turkey`.
+  - Red Zone danger mask + crisp white Safe Zone & dashed next-zone circle rendering.
+  - Match Review modal control bar with live mode override selector (`Auto` / manual mode) and 1-click **Export PNG**.
+- **Web Upgrader & Map Studio (`danonane-upgrader.html`):** Offline HTML tool to preview all 13 modes, inspect timelapse anchors, bump versions, syntax-check, and upgrade `Danonane-Client-latest.user.js`.
+
+### Improved
+- Fixed seasonal/event mode detection (e.g., **Winter / Snow** maps mislabeled as `CLASSIC` and rendered with bright green grass) using multi-signal DOM + pixel-color fingerprinting.
+
 ## 2.5.0 (beta)
 
 ### New
