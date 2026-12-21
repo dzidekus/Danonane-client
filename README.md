@@ -1,33 +1,68 @@
 # Danonane Client
 
-Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/). The current release is **2.3.9 (beta)**. See the [changelog](CHANGELOG.md) for what's new.
+Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
+
+- **Client:** 2.3.9 (beta)
+- **Loader:** 3.0.0
+- **Release notes:** [CHANGELOG.md](CHANGELOG.md)
+
+The loader is the recommended installation. It stays small and downloads the latest client whenever you visit survev.io, so client updates do not require reinstalling the userscript.
+
+## Installation
+
+1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
+2. Open the script you want to install:
+
+| Installation | Script | Updates |
+| --- | --- | --- |
+| **Recommended** | [`Danonane-Client-8-Loader.user.js`](Danonane-Client-8-Loader.user.js) | Loads the current client automatically from GitHub |
+| **Standalone** | [`Danonane-Client-latest.user.js`](Danonane-Client-latest.user.js) | Update this userscript manually |
+
+3. Confirm the userscript-manager installation prompt.
+4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
+
+## New in 2.3.9
+
+- Faster startup and deferred idle-time loading
+- Portable playlist backup and restore with `.json` files
+- Optional once-per-day update checks
+- Safer copy and playlist import fallbacks
+- Privacy-filtered diagnostics
+
+See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
 
 ## Features
 
-- In-game HUD for FPS, ping, match time, health, adrenaline, keystrokes, and clicks per second
-- Replay recording, playback controls, bookmarks, and replay import/export
-- Customizable crosshairs, weapon caliber borders, and kill sounds
-- YouTube music player with playlists and an audio visualizer
-- Spectator stats, lobby themes, and custom emote sound effects
-- Optional chess lounge and post-game review tools
-
-## Install
-
-Install either script with a userscript manager such as Tampermonkey or Violentmonkey:
-
-- **Recommended:** [`Danonane-Client-8-Loader.user.js`](Danonane-Client-8-Loader.user.js) downloads the latest client from this repository when you visit survev.io.
-- **Standalone:** [`Danonane-Client-latest.user.js`](Danonane-Client-latest.user.js) installs the client directly. Update it manually when a new version is released.
-
-After installation, open or refresh [survev.io](https://survev.io/). The client is enabled on survev.io pages.
+- **In-game HUD:** FPS, ping, match time, health, adrenaline, keystrokes, and clicks per second
+- **Replays:** Recording, playback, cinema mode, bookmarks, and replay import/export
+- **Combat visuals:** Custom crosshairs, weapon caliber borders, kill sounds, and low-health alerts
+- **Music:** YouTube playlists, an embedded player, and an audio visualizer
+- **Lobby and spectator tools:** Lobby themes, spectator stats, emote sounds, wallpapers, and particles
+- **Extras:** Optional chess lounge, post-game review tools, and diagnostics
 
 ## Controls
 
-- **Right Shift** opens or closes the settings menu. Change the hotkey in settings.
-- **H** adds a replay bookmark by default.
-- **J** toggles replay cinema mode by default.
+| Control | Default action |
+| --- | --- |
+| Right Shift | Open or close the settings menu |
+| H | Add a replay bookmark |
+| J | Toggle replay cinema mode |
 
-Replay hotkeys can be turned on or off in the replay settings.
+The settings menu hotkey and replay hotkeys can be changed or disabled in settings.
 
-## Data and compatibility
+## Data and privacy
 
-Settings are stored in the browser for survev.io. Replays and uploaded client assets are stored locally in IndexedDB. This is a beta userscript and may need updates if survev.io changes.
+- Settings are saved locally in the browser.
+- Replays and uploaded assets such as wallpapers, music metadata, and custom sounds are stored locally in IndexedDB.
+- The loader downloads the latest client script from GitHub when the game page opens.
+- The optional update check reads only the latest userscript version from GitHub once per day.
+- The update check can be disabled in Settings.
+
+Danonane Client is a beta userscript. Game updates may require a matching client update.
+
+## Troubleshooting
+
+- **The client did not appear:** Refresh survev.io and confirm the userscript is enabled for `survev.io` and subdomains.
+- **The loader could not load:** Check that the userscript manager has network access and try refreshing the page.
+- **A feature stopped working after a game update:** Reload once, then update or reinstall the loader/standalone script.
+- **You want to return to a previous build:** Install the standalone script to use a fixed client version.
