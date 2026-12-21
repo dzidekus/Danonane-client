@@ -2,6 +2,14 @@
 
 All notable changes to Danonane Client are listed here, newest first.
 
+## 2.5.0 (beta)
+
+### New
+- **Post-Game Map Timelapse.** Records your match route, kills, red-zone gas circle, rivers, places, and mode-specific terrain (Classic, Woods, Desert, Cobalt, Winter, Halloween, Savannah, Potato, 50v50) and lets you scrub or replay your path with a glowing dot and trail.
+- **Weapon & Combat Breakdown.** Tracks active weapon time, shots fired, and kills per weapon alongside total damage dealt, damage taken, damage/min, and damage/kill in the post-game Match Review modal.
+- **Match History & Replay Map View.** Saves up to 15 recent match summaries locally under **Extras > Match History & Timelapse**, and adds a **🗺️ Map** button on saved replays in the **Replay** tab to view a timelapse from any saved replay.
+- **Floating Post-Game Pill.** Displays a non-blocking **Match Review** button when a match ends (toggleable under **Interface**).
+
 ## 2.4.0 (beta)
 
 ### Fixed
