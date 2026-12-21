@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.3.9
+// @version      2.4.0
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.3.9';
+  const VERSION = '2.4.0';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -25,35 +25,155 @@
   const NativeFetch = window.fetch;
 
   /* Diagnostics & Logging */
-  const debugLogs = [];
+  // Every log line is a structured entry so the Debug tab can filter, search and export it.
+  //   src 'client'  - this script's own messages
+  //   src 'console' - what the game page itself prints to the browser console (kept in memory only)
+  //   src 'error'   - uncaught errors, unhandled promises and failed resource loads
+  const DEBUG_LEVELS = ['info', 'warn', 'error', 'debug'];
+  const DEBUG_SOURCES = [['all', 'All sources'], ['client', 'Client'], ['console', 'Game console'], ['error', 'Errors']];
+  const DEBUG_MAX_ENTRIES = 600;   // kept in memory
+  const DEBUG_RENDER_MAX = 400;    // drawn at once, so a long session never slows the menu down
+  const debugEntries = [];
+  const debugStats = { total: 0, info: 0, warn: 0, error: 0, debug: 0, suppressed: 0, startedAt: Date.now() };
+  const debugView = { levels: { info: true, warn: true, error: true, debug: true }, src: 'all', query: '', paused: false, follow: true };
   const ui = {};
+  let debugSeq = 0;
+  let debugRenderTimer = 0;
+
+  const debugP2 = (n) => String(n).padStart(2, '0');
+  function debugTime(t) {
+    const d = new Date(t);
+    return `${debugP2(d.getHours())}:${debugP2(d.getMinutes())}:${debugP2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+  }
+  // Query strings can carry room codes or tokens, so they are dropped from anything that leaves the menu.
+  const stripUrlQuery = (text) => String(text).replace(/(\b(?:wss?|https?|blob):\/\/[^\s?]+)\?\S*/g, '$1');
+  function formatDebugEntry(e) {
+    return `[${debugTime(e.t)}] [${e.level.toUpperCase()}] [${e.src}] ${e.msg}`;
+  }
+  function addDebugLog(msg, level = 'info', src = 'client') {
+    const lv = DEBUG_LEVELS.includes(level) ? level : 'info';
+    debugEntries.push({ id: ++debugSeq, t: Date.now(), level: lv, src, msg: String(msg) });
+    debugStats.total++;
+    debugStats[lv]++;
+    if (debugEntries.length > DEBUG_MAX_ENTRIES) debugEntries.shift();
+    scheduleDebugRender();
+  }
+  function debugEntryVisible(e) {
+    if (!debugView.levels[e.level]) return false;
+    if (debugView.src !== 'all' && e.src !== debugView.src) return false;
+    return !debugView.query || `${e.src} ${e.level} ${e.msg}`.toLowerCase().includes(debugView.query);
+  }
+  const getVisibleDebugEntries = () => debugEntries.filter(debugEntryVisible);
+  // Lines this script wrote plus real errors. Game console output is left out because it can hold private details.
+  const getShareableDebugText = () => debugEntries.filter((e) => e.src !== 'console').slice(-100).map((e) => stripUrlQuery(formatDebugEntry(e))).join('\n');
+
+  function scheduleDebugRender() {
+    if (debugRenderTimer || !ui.debugLogEl || debugView.paused) return;
+    debugRenderTimer = setTimeout(() => { debugRenderTimer = 0; renderDebugLog(); }, 120);
+  }
   function renderDebugLog() {
     const el = ui.debugLogEl;
     if (!el) return;
-    const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-    el.textContent = '';
-    for (const line of debugLogs.length ? debugLogs : ['Waiting for log entries…']) {
+    const list = getVisibleDebugEntries();
+    const frag = document.createDocumentFragment();
+    if (!list.length) {
       const row = document.createElement('div');
-      const lvl = /\[(WARN|ERROR)\]/.exec(line);
-      row.className = 'log-line' + (lvl ? ' ' + lvl[1].toLowerCase() : '');
-      row.textContent = line;
-      el.appendChild(row);
+      row.className = 'log-line debug';
+      row.textContent = debugEntries.length ? 'No log lines match the current filters.' : 'Waiting for log entries…';
+      frag.appendChild(row);
     }
-    if (stick) el.scrollTop = el.scrollHeight;
+    for (const e of list.slice(-DEBUG_RENDER_MAX)) {
+      const row = document.createElement('div');
+      row.className = `log-line ${e.level} src-${e.src}`;
+      const time = document.createElement('span');
+      time.className = 'log-time';
+      time.textContent = debugTime(e.t);
+      const src = document.createElement('span');
+      src.className = 'log-src';
+      src.textContent = e.src === 'console' ? 'PAGE' : e.src === 'error' ? 'ERR' : 'CLIENT';
+      const body = document.createElement('span');
+      body.className = 'log-msg';
+      body.textContent = e.msg;
+      row.append(time, src, body);
+      frag.appendChild(row);
+    }
+    // Keep the reader's place when they have scrolled up (not following the newest line).
+    const prevTop = el.scrollTop;
+    el.replaceChildren(frag);
+    el.scrollTop = debugView.follow ? el.scrollHeight : prevTop;
+    if (ui.debugCountEl) {
+      ui.debugCountEl.textContent = `${list.length} of ${debugEntries.length} lines · ${debugStats.warn} warnings · ${debugStats.error} errors this session`
+        + (debugStats.suppressed ? ` · ${debugStats.suppressed} flooded lines skipped` : '');
+    }
   }
-  function addDebugLog(msg, level = 'info') {
-    const time = new Date().toLocaleTimeString();
-    const entry = `[${time}] [${level.toUpperCase()}] ${msg}`;
-    debugLogs.push(entry);
-    if (debugLogs.length > 100) debugLogs.shift();
-    if (ui.debugLogEl) renderDebugLog();
+  function clearDebugLogs() {
+    debugEntries.length = 0;
+    renderDebugLog();
   }
 
+  /* Live game console capture (in memory only; never saved or sent anywhere) */
+  const consoleFlood = { windowStart: 0, count: 0 };
+  // Lets lines through at a sane rate so a game that spams the console can't fill the buffer or slow the page down.
+  function allowConsoleLine() {
+    const now = Date.now();
+    if (now - consoleFlood.windowStart > 1000) { consoleFlood.windowStart = now; consoleFlood.count = 0; }
+    if (consoleFlood.count >= 40) { debugStats.suppressed++; return false; }
+    consoleFlood.count++;
+    return true;
+  }
+  function describeConsoleArg(a) {
+    try {
+      if (typeof a === 'string') return a;
+      if (a instanceof Error) return a.stack ? a.stack.split('\n').slice(0, 3).join(' | ') : `${a.name}: ${a.message}`;
+      if (a === null || a === undefined || (typeof a !== 'object' && typeof a !== 'function')) return String(a);
+      if (typeof a === 'function') return `[function ${a.name || 'anonymous'}]`;
+      if (Array.isArray(a)) return `[Array(${a.length})]`;
+      if (a.nodeType === 1) return `<${String(a.tagName).toLowerCase()}${a.id ? '#' + a.id : ''}>`;
+      // Plain objects: show a few primitive values without running any getters.
+      const keys = Object.keys(a);
+      const parts = keys.slice(0, 6).map((k) => {
+        const v = Object.getOwnPropertyDescriptor(a, k)?.value;
+        return typeof v === 'object' || typeof v === 'function' ? `${k}: …` : `${k}: ${String(v).slice(0, 40)}`;
+      });
+      return `{${parts.join(', ')}${keys.length > 6 ? ', …' : ''}}`;
+    } catch (_) {
+      return '[unreadable]';
+    }
+  }
+  function captureConsoleLine(level, args) {
+    if (!allowConsoleLine()) return;
+    let list = Array.from(args);
+    // console.log('%cstyled', 'css'): drop the %c markers and the CSS strings that follow them.
+    if (typeof list[0] === 'string' && list[0].includes('%c')) {
+      const n = (list[0].match(/%c/g) || []).length;
+      list = [list[0].replace(/%c/g, ''), ...list.slice(1 + n)];
+    }
+    const msg = list.map(describeConsoleArg).join(' ').trim();
+    if (!msg) return;
+    addDebugLog(msg.length > 600 ? msg.slice(0, 600) + '…' : msg, level, 'console');
+  }
+  (function installConsoleCapture() {
+    const levels = { log: 'info', info: 'info', debug: 'debug', warn: 'warn', error: 'error' };
+    for (const [method, level] of Object.entries(levels)) {
+      const original = console[method];
+      if (typeof original !== 'function') continue;
+      console[method] = function (...args) {
+        try { if (S.debug.captureConsole) captureConsoleLine(level, args); } catch (_) {}
+        return original.apply(this, args);
+      };
+    }
+  })();
+
   window.addEventListener('error', (e) => {
-    addDebugLog(`Uncaught Error: ${e.message} at ${e.filename}:${e.lineno}`, 'error');
-  });
+    if (e.target && e.target !== window && (e.target.src || e.target.href)) {
+      // A failed <img>/<script>/<video> load (these errors don't bubble, so this listener captures).
+      if (allowConsoleLine()) addDebugLog(`Failed to load <${String(e.target.tagName).toLowerCase()}>: ${stripUrlQuery(e.target.currentSrc || e.target.src || e.target.href)}`, 'warn', 'error');
+      return;
+    }
+    addDebugLog(`Uncaught Error: ${e.message} at ${stripUrlQuery(e.filename)}:${e.lineno}`, 'error', 'error');
+  }, true);
   window.addEventListener('unhandledrejection', (e) => {
-    addDebugLog(`Unhandled Promise: ${e.reason}`, 'error');
+    addDebugLog(`Unhandled Promise: ${e.reason}`, 'error', 'error');
   });
 
   /* Region Mapping & Weapon Calibers (Guns Only) */
@@ -263,6 +383,9 @@
       showInLoadout: true,
       roomMode: 'match',
       roomCode: 'LOBBY',
+    },
+    debug: {
+      captureConsole: true,
     },
   };
 
@@ -7098,6 +7221,16 @@ select:focus { border-color: #67a646; }
 .log-line { font-family: ui-monospace, Consolas, monospace; font-size: 11px; line-height: 1.6; padding: 0 8px; color: rgba(255,255,255,0.72); white-space: pre-wrap; word-break: break-word; border-left: 2px solid transparent; }
 .log-line.warn { color: #ffd166; border-left-color: #ffd166; }
 .log-line.error { color: #ff8a8a; border-left-color: #ff6b6b; background: rgba(255,107,107,0.08); }
+.log-line.debug { color: rgba(255,255,255,0.45); }
+.log-time { color: rgba(255,255,255,0.38); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.log-src { display: inline-block; min-width: 46px; margin-right: 8px; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: var(--accent); }
+.log-line.src-console .log-src { color: #7fb3ff; }
+.log-line.src-error .log-src { color: #ff8a8a; }
+.debug-term { height: 260px; min-height: 120px; resize: vertical; }
+.debug-console { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.debug-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.debug-toolbar .btn { text-transform: capitalize; }
+.debug-count { margin: 0 2px; }
 
 .toast {
   position: fixed; z-index: 20; left: 50%; bottom: 42px;
@@ -7544,8 +7677,22 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.3.9',
+              version: '2.4.0',
               date: 'Current',
+              title: 'Wallpaper Only In Lobby, Ping Fix & A Real Debug Console',
+              items: [
+                'The animated wallpaper now only shows on the main menu and in your team lobby. It no longer appears on the leaderboards, stats pages or anywhere else on survev.io, and "lobby only" particles follow the same rule.',
+                'Team pings are no longer treated as emotes. They no longer trigger "Could not recognise that emote", never play an emote sound and never get saved as a fake emote. The ping is detected from the game\'s own packet, and ping icons are ignored when the wheel is read.',
+                'The "Could not recognise that emote" hint now shows at most once per session instead of once per emote.',
+                'Debug tab: the log is now a live console. It also shows what the game prints to the browser console, plus uncaught errors and failed image/script loads, with 600 lines of history.',
+                'Debug console tools: filter by level (info, warn, error, debug) and by source, search, pause, auto-follow, copy, save as .txt and clear. Capturing game console output can be turned off, and it is kept in memory only.',
+                'Debug telemetry has new cards: Emote sounds (emotes sent, pings ignored), Lobby wallpaper (why it is shown or hidden), Game packets sent, and Client (uptime, log buffer, browser memory).',
+                'Copy diagnostics still hides private info and leaves game console output out of the report.',
+              ],
+            },
+            {
+              version: '2.3.9',
+              date: 'Previous',
               title: 'Faster Loading, Playlist Files & Safer Copy Buttons',
               items: [
                 'Faster page load: the fake 2-second loading screen is gone. With "Ask which UI to load" off there is no loading screen at all, and with it on the UI picker appears immediately.',
@@ -7915,12 +8062,13 @@ select:focus { border-color: #67a646; }
         { section: 'Live telemetry' },
         { type: 'advancedTelemetry' },
         { section: 'Live console logs' },
+        { type: 'toggle', path: 'debug.captureConsole', label: 'Capture the game\'s console output', hint: 'Adds what the game prints to the browser console to the log below. Kept in memory only: never saved or sent anywhere.' },
         { type: 'debugTerminal' },
         {
           type: 'buttons', label: 'Diagnostics export',
           buttons: [
             { text: '📋 Copy diagnostics (private info hidden)', run: () => exportDiagnostics() },
-            { text: 'Clear logs', run: () => { debugLogs.length = 0; renderDebugLog(); toast('Debug logs cleared'); } },
+            { text: 'Clear logs', run: () => { clearDebugLogs(); toast('Debug logs cleared'); } },
           ],
         },
       ],
@@ -8413,9 +8561,71 @@ select:focus { border-color: #67a646; }
 
     if (r.type === 'debugTerminal') {
       ui.debugLogEl = h('div', { class: 'debug-term' });
-      renderDebugLog();
-      requestAnimationFrame(() => { if (ui.debugLogEl) ui.debugLogEl.scrollTop = ui.debugLogEl.scrollHeight; });
-      return ui.debugLogEl;
+      ui.debugCountEl = h('div', { class: 'hint debug-count' });
+
+      const levelBtns = DEBUG_LEVELS.map((lv) => {
+        const b = h('button', { class: 'btn' + (debugView.levels[lv] ? ' active' : ''), title: `Show or hide ${lv} lines` }, lv);
+        b.addEventListener('click', () => { debugView.levels[lv] = !debugView.levels[lv]; b.classList.toggle('active', debugView.levels[lv]); renderDebugLog(); });
+        return b;
+      });
+      const srcSel = h('select', {}, DEBUG_SOURCES.map(([v, t]) => h('option', { value: v }, t)));
+      srcSel.value = debugView.src;
+      srcSel.addEventListener('change', () => { debugView.src = srcSel.value; renderDebugLog(); });
+      const search = h('input', { type: 'search', placeholder: 'Filter log lines…', value: debugView.query, style: 'flex:1 1 120px; min-width:100px;' });
+      search.addEventListener('input', () => { debugView.query = search.value.trim().toLowerCase(); renderDebugLog(); });
+
+      const pauseBtn = h('button', { class: 'btn' + (debugView.paused ? ' active' : ''), title: 'Freeze the view so you can read it; lines keep being recorded' }, debugView.paused ? '▶ Resume' : '⏸ Pause');
+      pauseBtn.addEventListener('click', () => {
+        debugView.paused = !debugView.paused;
+        pauseBtn.classList.toggle('active', debugView.paused);
+        pauseBtn.textContent = debugView.paused ? '▶ Resume' : '⏸ Pause';
+        if (!debugView.paused) renderDebugLog();
+      });
+      const followBtn = h('button', { class: 'btn' + (debugView.follow ? ' active' : ''), title: 'Keep scrolled to the newest line' }, '⤓ Follow');
+      followBtn.addEventListener('click', () => {
+        debugView.follow = !debugView.follow;
+        followBtn.classList.toggle('active', debugView.follow);
+        if (debugView.follow) ui.debugLogEl.scrollTop = ui.debugLogEl.scrollHeight;
+      });
+      // Scrolling up stops following; scrolling back to the bottom resumes it.
+      ui.debugLogEl.addEventListener('scroll', () => {
+        const el = ui.debugLogEl;
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        if (atBottom !== debugView.follow) { debugView.follow = atBottom; followBtn.classList.toggle('active', atBottom); }
+      }, { passive: true });
+
+      const visibleText = () => getVisibleDebugEntries().map((e) => stripUrlQuery(formatDebugEntry(e))).join('\n');
+      const copyBtn = h('button', { class: 'btn', title: 'Copy the lines currently shown' }, 'Copy shown');
+      copyBtn.addEventListener('click', async () => {
+        const text = visibleText();
+        if (!text) { toast('No log lines to copy'); return; }
+        if (await copyText(text)) toast('Log lines copied');
+        else window.prompt('Copy log lines:', text);
+      });
+      const saveBtn = h('button', { class: 'btn', title: 'Download the lines currently shown as a .txt file' }, 'Save .txt');
+      saveBtn.addEventListener('click', () => {
+        const text = visibleText();
+        if (!text) { toast('No log lines to save'); return; }
+        const url = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/plain' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `danonane-log-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      });
+      const clearBtn = h('button', { class: 'btn danger' }, 'Clear');
+      clearBtn.addEventListener('click', () => { clearDebugLogs(); toast('Debug logs cleared'); });
+
+      setTimeout(() => { renderDebugLog(); if (ui.debugLogEl) ui.debugLogEl.scrollTop = ui.debugLogEl.scrollHeight; }, 0);
+      return h('div', { class: 'debug-console' },
+        h('div', { class: 'debug-toolbar' }, levelBtns, srcSel, search),
+        h('div', { class: 'debug-toolbar' }, pauseBtn, followBtn, copyBtn, saveBtn, clearBtn),
+        ui.debugLogEl,
+        ui.debugCountEl,
+        h('div', { class: 'hint' }, 'Lines from the game console are shown as-is, so check them before you share them. Copy diagnostics leaves them out.')
+      );
     }
     if (r.type === 'debugOverview') {
       ui.debugOverview = h('div', { class: 'debug-overview' });
@@ -8508,6 +8718,10 @@ select:focus { border-color: #67a646; }
     const text = (sel) => document.querySelector(sel)?.textContent || '';
     const alive = text('#ui-players-alive') || text('#ui-alive-counter') || text('.ui-players-alive');
     const ms = (v) => (v ? v + ' ms' : '--');
+    const ago = (t) => fmtShortDuration(Date.now() - t) + ' ago';
+    const wpSrc = getWallpaperSource();
+    const topTypes = [...emoteNet.outCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `#${t} ×${n}`).join('  ');
+    const mem = performance && performance.memory ? performance.memory.usedJSHeapSize : 0;
     const card = (title, status, tone, lines) =>
       h(
         'div',
@@ -8545,6 +8759,27 @@ select:focus { border-color: #67a646; }
         ['Tracks', getActivePlaylist().tracks.length],
         ['Loop', S.music.loop ? 'On' : 'Off'],
         ['Volume', S.music.volume + '%'],
+      ]),
+      card('Emote sounds', S.emoteSfx.enabled ? 'On' : 'Off', S.emoteSfx.enabled ? 'on' : '', [
+        ['Emote ids learned', emoteNet.idToKey.size],
+        ['Emotes sent', `${emoteNet.emoteCount}${emoteNet.lastEmoteAt ? ' · ' + ago(emoteNet.lastEmoteAt) : ''}`],
+        ['Pings ignored', `${emoteNet.pingCount}${emoteNet.lastPingAt ? ' · ' + ago(emoteNet.lastPingAt) : ''}`],
+        ['Sync channel', emoteNet.status],
+      ]),
+      card('Lobby wallpaper', wpState.lastActive ? 'Showing' : S.visuals.wallpaperEnabled ? 'Hidden' : 'Off', wpState.lastActive ? 'on' : '', [
+        ['Why', wpState.reason || '--'],
+        ['Media', wpSrc.src ? (wpSrc.isVideo ? 'Video' : 'Image') : 'None'],
+        ['Page', location.pathname || '/'],
+      ]),
+      card('Game packets sent', net.gameWs ? 'Live' : 'Idle', net.gameWs ? 'on' : '', [
+        ['Total this session', emoteNet.outTotal],
+        ['Busiest types', topTypes || '--'],
+        ['Types seen', emoteNet.seenOutTypes.size],
+      ]),
+      card('Client', 'v' + VERSION, '', [
+        ['Running for', fmtTime((Date.now() - debugStats.startedAt) / 1000)],
+        ['Log buffer', `${debugEntries.length} / ${DEBUG_MAX_ENTRIES}`],
+        ['Browser memory', mem ? fmtBytes(mem) : 'Not exposed'],
       ])
     );
   }
@@ -8607,7 +8842,11 @@ select:focus { border-color: #67a646; }
     if (replay.recording?.pendingPackets) lines.push(`${replay.recording.pendingPackets} packet conversion${replay.recording.pendingPackets === 1 ? '' : 's'} still pending.`);
     if (net.ping != null) lines.push(`Network sample: ${net.ping} ms ping${net.maxPing > net.minPing ? `, ${net.maxPing - net.minPing} ms jitter range` : ''}.`);
     if (music.playing) lines.push(`Music is playing: ${getCurrentTrack()?.title || 'current track'}.`);
-    if (debugLogs.length) lines.push(`Latest log: ${debugLogs[debugLogs.length - 1].replace(/^\[[^\]]+\]\s*/, '')}`);
+    const lastClientLog = [...debugEntries].reverse().find((e) => e.src !== 'console');
+    if (lastClientLog) lines.push(`Latest log: ${lastClientLog.msg}`);
+    if (emoteNet.lastPingAt || emoteNet.lastEmoteAt) {
+      lines.push(`Last in-game action: ${emoteNet.lastPingAt > emoteNet.lastEmoteAt ? 'a team ping (ignored by emote sounds)' : 'an emote'}.`);
+    }
 
     ui.debugActivity.replaceChildren(
       ...lines.map((line, i) => h('div', { class: 'debug-activity-line' }, h('span', { class: 'debug-activity-dot ' + (i === 0 ? 'on' : '') }), line))
@@ -8723,6 +8962,7 @@ select:focus { border-color: #67a646; }
     ui.previewImg = null;
     ui.debugGrid = null;
     ui.debugLogEl = null;
+    ui.debugCountEl = null;
     ui.debugOverview = null;
     ui.debugActivity = null;
     for (const r of tab.rows) ui.content.append(buildRow(r));
@@ -9031,6 +9271,8 @@ select:focus { border-color: #67a646; }
     vid: null,
     dim: null,
     loaded: false,
+    reason: '',
+    lastActive: null,
   };
 
   function assetsIdbOpen() {
@@ -9217,12 +9459,31 @@ select:focus { border-color: #67a646; }
     return wpState.el;
   }
 
+  // Where lobby visuals (wallpaper, "lobby only" particles) may show: the main menu and the team lobby
+  // on the game page. Other survev.io pages (leaderboards/stats, etc.) have no start menu at all, so a
+  // missing menu must count as "not a lobby" instead of "lobby".
+  function getLobbyContext() {
+    if (net.gameWs) return { ok: false, reason: 'In a match' };
+    const path = String(location.pathname || '/').toLowerCase().replace(/\/+$/, '');
+    if (path && path !== '/index.html') return { ok: false, reason: `Not the game page (${path})` };
+    const menuWrap = document.getElementById('start-menu-wrapper');
+    if (!menuWrap) return { ok: false, reason: 'Main menu not found' };
+    const cs = getComputedStyle(menuWrap);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return { ok: false, reason: 'Menu hidden' };
+    const team = document.getElementById('team-menu');
+    return { ok: true, reason: team && isVisibleEl(team) ? 'Team lobby' : 'Main menu' };
+  }
+
   function syncLobbyWallpaper() {
     if (!document.body) return;
     const { src, isVideo } = getWallpaperSource();
-    const menuWrap = document.getElementById('start-menu-wrapper');
-    const inLobby = !net.gameWs && (!menuWrap || menuWrap.style.display !== 'none');
-    const active = !!S.visuals.wallpaperEnabled && !!src && inLobby;
+    const lobby = getLobbyContext();
+    const active = !!S.visuals.wallpaperEnabled && !!src && lobby.ok;
+    wpState.reason = !S.visuals.wallpaperEnabled ? 'Wallpaper off' : !src ? 'No wallpaper set' : lobby.reason;
+    if (wpState.lastActive !== active) {
+      wpState.lastActive = active;
+      addDebugLog(`Lobby wallpaper ${active ? 'shown' : 'hidden'}: ${wpState.reason}`);
+    }
 
     document.body.classList.toggle('pl-wp-active', active);
     if (!active) {
@@ -9520,8 +9781,7 @@ select:focus { border-color: #67a646; }
   function syncLobbyParticles() {
     if (!document.body) return;
     const onlyLobby = S.visuals.particlesOnlyLobby !== false;
-    const menuWrap = document.getElementById('start-menu-wrapper');
-    const inLobby = !net.gameWs && (!menuWrap || menuWrap.style.display !== 'none');
+    const inLobby = getLobbyContext().ok;
     const active = !!S.visuals.particlesEnabled && !document.hidden && (!onlyLobby || inLobby);
 
     ptState.active = active;
@@ -9890,7 +10150,7 @@ select:focus { border-color: #67a646; }
       `Playlists: ${S.music.playlists.length} | Tracks: ${getActivePlaylist().tracks.length}`,
       `Privacy: wallpaper, playlist, chess name and room code details are hidden in this report.`,
       `Settings JSON:\n${JSON.stringify(redactedSettings(), null, 2)}`,
-      `Recent Logs:\n${debugLogs.map(stripQuery).join('\n')}`,
+      `Recent Logs (client messages and errors only; game console output is not included):\n${getShareableDebugText()}`,
     ].join('\n');
 
     if (await copyText(diag)) toast('Diagnostics copied to clipboard!');
@@ -10569,6 +10829,14 @@ select:focus { border-color: #67a646; }
     lastDownBtn: -1,
     lastDownAt: 0,
     lastSnapMoveAt: 0,
+    // Packet statistics (shown in the Debug tab) and ping separation
+    outTotal: 0,
+    outCounts: new Map(),
+    emoteCount: 0,
+    lastEmoteAt: 0,
+    pingCount: 0,
+    lastPingAt: 0,
+    toldUnknown: false,
   };
   try {
     const savedMap = JSON.parse(localStorage.getItem(EMOTE_IDMAP_KEY) || '[]');
@@ -10633,6 +10901,7 @@ select:focus { border-color: #67a646; }
 
   function extractEmoteFromEl(el) {
     if (!el) return null;
+    if (isPingWheelEl(el)) return null; // ping wheel icons are not emotes
     const ds = el.dataset || {};
     const attrKey = ds.emote || ds.type || ds.id || ds.name || '';
     const imgEl = (el.matches?.('.ui-emote-image, .customize-item-image, .customize-list-item-image, img') ? el : el.querySelector?.('.ui-emote-image, .customize-item-image, .customize-list-item-image, img')) || el;
@@ -10651,7 +10920,7 @@ select:focus { border-color: #67a646; }
     }
     if (slug === 'close' || slug === 'lock' || slug === 'blank') return null;
     const rawKey = slug || (attrKey && !/^(top|right|bottom|left|middle|win|death)$/i.test(attrKey) ? String(attrKey).toLowerCase() : '');
-    if (!rawKey) return null;
+    if (!rawKey || /^ping([-_]|$)/.test(rawKey)) return null;
     const titleTxt = el.getAttribute?.('title') || el.getAttribute?.('aria-label') || el.querySelector?.('.customize-list-item-name, .name')?.textContent || '';
     const name = titleTxt.trim() ? titleTxt.trim().slice(0, 36) : prettifyEmoteKey(rawKey);
     return { key: rawKey, name, imgUrl: rawUrl };
@@ -11605,11 +11874,11 @@ select:focus { border-color: #67a646; }
     const candidates = document.querySelectorAll('#ui-emotes, #ui-emote-wheel, #ui-emotes-wheel, .ui-emote-wheel');
     for (const w of candidates) {
       if (!w || w.id === 'ui-consumables' || w.id === 'customize-emote-wheel' || w.id === 'customize-emote-autos') continue;
-      if (w.closest('#modal-customize')) continue;
+      if (w.closest('#modal-customize') || isPingWheelEl(w)) continue;
       if (isWheelVisible(w)) return w;
     }
     for (const p of document.querySelectorAll('.ui-emote-parent')) {
-      if (p.closest('#modal-customize, #ui-consumables, #customize-emote-wheel, #customize-emote-autos')) continue;
+      if (p.closest('#modal-customize, #ui-consumables, #customize-emote-wheel, #customize-emote-autos') || isPingWheelEl(p)) continue;
       const r = p.getBoundingClientRect();
       if (r.width > 0 && r.height > 0 && p.parentElement && isWheelVisible(p.parentElement)) return p.parentElement;
     }
@@ -11717,13 +11986,44 @@ select:focus { border-color: #67a646; }
     else if (ArrayBuffer.isView(data)) b = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     if (!b || !b.length) return;
     const type = b[0];
+    emoteNet.outTotal++;
+    emoteNet.outCounts.set(type, (emoteNet.outCounts.get(type) || 0) + 1);
     if (!emoteNet.seenOutTypes.has(type)) {
       emoteNet.seenOutTypes.add(type);
-      addDebugLog(`Game packet type ${type} first sent (${b.length} bytes)${type === EMOTE_MSG_TYPE ? ' [emote]' : ''}`);
+      addDebugLog(`Game packet type ${type} first sent (${b.length} bytes)${type === EMOTE_MSG_TYPE ? ' [emote or ping]' : ''}`);
     }
     if (type !== EMOTE_MSG_TYPE || b.length < 7 || b.length > 24) return;
     // Bit layout: 8 type | 16 x | 16 y | 10 emote id | 1 isPing
-    onOutgoingEmote((b[5] | (b[6] << 8)) & 0x3ff);
+    // The isPing bit is bit 2 of byte 6. Team pings travel in the same packet as emotes, so
+    // they have to be told apart here before anything treats them as an emote.
+    const typeId = (b[5] | (b[6] << 8)) & 0x3ff;
+    if ((b[6] >> 2) & 1) onOutgoingPing(typeId);
+    else onOutgoingEmote(typeId);
+  }
+
+  // A team ping is not an emote: it must never play a sound, link an emote, learn an id or ask the
+  // player to "teach" anything. All wheel/cursor state captured while the ping wheel was open is dropped
+  // so it can't leak into the next real emote.
+  function onOutgoingPing(typeId) {
+    emoteNet.pingCount++;
+    emoteNet.lastPingAt = Date.now();
+    clearTimeout(emoteNet.domTimer);
+    emoteNet.lastGestureKey = ''; emoteNet.lastGestureDir = ''; emoteNet.lastGestureAt = 0;
+    emoteNet.snapKey = ''; emoteNet.snapAt = 0;
+    emoteNet.rmbUpAt = 0;
+    emoteNet.lastHoverDir = ''; emoteNet.lastHoverKey = ''; emoteNet.lastHoverName = '';
+    emoteNet.wheelOpen = false;
+    addDebugLog(`Team ping sent (ping id ${typeId}) - ignored by emote sounds`);
+  }
+
+  // True for anything that belongs to the ping wheel instead of the emote wheel. Only the element itself
+  // and its two nearest ancestors are checked, so a far-away wrapper can never make the emote wheel look like a ping wheel.
+  function isPingWheelEl(el) {
+    for (let n = el, i = 0; n && n.nodeType === 1 && i < 3; n = n.parentElement, i++) {
+      const tag = (n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : '');
+      if (/(^|[^a-z])ping/i.test(tag)) return true;
+    }
+    return false;
   }
 
   // DOM-structure-agnostic: whatever emote icon is under the cursor right now (the wheel is open at click/release time).
@@ -11755,7 +12055,7 @@ select:focus { border-color: #67a646; }
   }
   // Fallback: find every visible in-game wheel quarter and pick the one under / in the direction of the pointer.
   function snapWheelGeometric(x, y) {
-    const parents = [...document.querySelectorAll('.ui-emote-parent')].filter((p) => !p.closest('#modal-customize, #customize-emote-wheel, #customize-emote-autos, #Danonane-root'));
+    const parents = [...document.querySelectorAll('.ui-emote-parent')].filter((p) => !p.closest('#modal-customize, #customize-emote-wheel, #customize-emote-autos, #Danonane-root') && !isPingWheelEl(p));
     const vis = parents.map((p) => ({ p, r: p.getBoundingClientRect() })).filter((o) => o.r.width > 0 && o.r.height > 0);
     emoteNet.snapGeo = `emote parents ${parents.length}, visible ${vis.length}`;
     if (!vis.length) return false;
@@ -11796,6 +12096,8 @@ select:focus { border-color: #67a646; }
   }
 
   function onOutgoingEmote(emoteId) {
+    emoteNet.emoteCount++;
+    emoteNet.lastEmoteAt = Date.now();
     if (!S.emoteSfx.enabled || !S.emoteSfx.linkWheel || replay.active) return;
     emoteNet.netSeen = true;
     if (emoteNet.linkQueue.length) {
@@ -11835,9 +12137,13 @@ select:focus { border-color: #67a646; }
     if (!key && emoteNet.snapDebug) addDebugLog('Could not recognise emote; under cursor: ' + emoteNet.snapDebug, 'warn');
     addDebugLog(`Emote packet sent (id ${emoteId}${key ? ', ' + key : ''}${dir ? ', ' + dir : ''}; last click btn ${emoteNet.lastDownBtn} ${emoteNet.lastDownAt ? now - emoteNet.lastDownAt : '?'}ms ago)`);
     if (isNew) { emoteNet.loadoutSig = ''; refreshAllEmoteUIs(); }
+    // Only ever nag once per session, and never for pings (those never reach this function).
     if (!key && !getSoundForEmoteKey(idKey) && !emoteNet.toldIds.has(emoteId)) {
       emoteNet.toldIds.add(emoteId);
-      toast('Could not recognise that emote automatically. Open Emote Sounds → 🎯 Link wheel to teach it once.');
+      if (!emoteNet.toldUnknown) {
+        emoteNet.toldUnknown = true;
+        toast('Could not recognise that emote automatically. Open Emote Sounds → 🎯 Link wheel to teach it once.');
+      }
     }
     triggerEmoteForKeyOrDir(key, dir, idKey);
   }

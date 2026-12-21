@@ -2,6 +2,26 @@
 
 All notable changes to Danonane Client are listed here, newest first.
 
+## 2.4.0 (beta)
+
+### Fixed
+- **Wallpaper only where it belongs.** The animated wallpaper now shows only on the main menu and in your team lobby. It used to also appear on the leaderboards and other survev.io pages that have no game menu. "Lobby only" particles follow the same rule.
+- **Team pings are no longer emotes.** A ping used to be read as an unknown emote, which popped up "Could not recognise that emote automatically" and could save a fake emote entry. Pings are now recognised from the game's own packet and ignored by emote sounds. Ping icons are also skipped when the emote wheel is read.
+
+### Changed
+- The "Could not recognise that emote" hint shows at most once per session instead of once per emote.
+
+### New
+- **A real debug console.** The Debug tab log now also shows what the game prints to the browser console, uncaught errors and failed image/script loads. It keeps 600 lines of history.
+- **Console tools.** Filter by level (info, warn, error, debug) or source, search, pause, auto-follow, copy the lines you see, save them as a `.txt` file, or clear them. The console area can be resized.
+- **More live telemetry.** New cards for Emote sounds (emotes sent, pings ignored), Lobby wallpaper (and why it is shown or hidden), Game packets sent, and Client (uptime, log buffer, browser memory).
+- A setting to turn off capturing the game's console output. Captured lines stay in memory only; they are never saved or sent anywhere.
+
+### Privacy
+- Copy diagnostics still hides private details and leaves game console output out of the report. "Copy shown" and "Save .txt" in the console copy the lines exactly as you see them (minus URL query strings), so check them before sharing.
+- The privacy policy now describes the debug console.
+- Version bumped to 2.4.0.
+
 ## 2.3.9 (beta)
 
 ### Faster
