@@ -62,6 +62,7 @@ Danonane Client is a beta userscript. Game updates may require a matching client
 
 ## Troubleshooting
 
+- **Tampermonkey does not run the script:** In your browser's extension settings, open Tampermonkey's details and turn on **Allow User Scripts**. Then refresh survev.io.
 - **The client did not appear:** Refresh survev.io and confirm the userscript is enabled for `survev.io` and subdomains.
 - **The loader could not load:** Check that the userscript manager has network access and try refreshing the page.
 - **A feature stopped working after a game update:** Reload once, then update or reinstall the loader/standalone script.
