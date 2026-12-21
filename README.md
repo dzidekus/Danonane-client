@@ -53,15 +53,18 @@ The settings menu hotkey and replay hotkeys can be changed or disabled in settin
 ## Data and privacy
 
 - Settings are saved locally in the browser.
-- Replays and uploaded assets such as wallpapers, music metadata, and custom sounds are stored locally in IndexedDB.
+- Replays and uploaded assets are stored locally. Optional online features may share selected data or assets with their service or other participants.
 - The loader downloads the latest client script from GitHub when the game page opens.
 - The optional update check reads only the latest userscript version from GitHub once per day.
 - The update check can be disabled in Settings.
+
+See the [Privacy Policy](PRIVACY.md) for details about local storage and optional online features.
 
 Danonane Client is a beta userscript. Game updates may require a matching client update.
 
 ## Troubleshooting
 
+- **Tampermonkey does not run the script:** In your browser's extension settings, open Tampermonkey's details and turn on **Allow User Scripts**. Then refresh survev.io.
 - **The client did not appear:** Refresh survev.io and confirm the userscript is enabled for `survev.io` and subdomains.
 - **The loader could not load:** Check that the userscript manager has network access and try refreshing the page.
 - **A feature stopped working after a game update:** Reload once, then update or reinstall the loader/standalone script.
