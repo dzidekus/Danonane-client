@@ -2,7 +2,7 @@
 
 **Last updated: December 21, 2026**
 
-This policy describes what Danonane Client does with data when you use the userscript on [survev.io](https://survev.io/). The client is a community project and does not require a Danonane account.
+This policy describes what Danonane Client does with data when you use the userscript on [survev.io](https://survev.io/). The client is a community project and does not require a account.
 
 ## Data stored in your browser
 
