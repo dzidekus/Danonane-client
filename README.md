@@ -2,7 +2,7 @@
 
 Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
 
-- **Client:** 2.3.9 (beta)
+- **Client:** 2.4.0 (beta)
 - **Loader:** 3.0.0
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -21,13 +21,12 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.3.9
+## New in 2.4.0
 
-- Faster startup and deferred idle-time loading
-- Portable playlist backup and restore with `.json` files
-- Optional once-per-day update checks
-- Safer copy and playlist import fallbacks
-- Privacy-filtered diagnostics
+- Animated wallpaper now shows only on the main menu and in your team lobby, not on leaderboards or other pages
+- Team pings are no longer mistaken for emotes
+- A live debug console with game console output, filters, search, pause, copy, and save
+- More Debug telemetry for emote sounds, wallpaper, and game packets
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
 
@@ -38,7 +37,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
 - **Combat visuals:** Custom crosshairs, weapon caliber borders, kill sounds, and low-health alerts
 - **Music:** YouTube playlists, an embedded player, and an audio visualizer
 - **Lobby and spectator tools:** Lobby themes, spectator stats, emote sounds, wallpapers, and particles
-- **Extras:** Optional chess lounge, post-game review tools, and diagnostics
+- **Extras:** Optional chess lounge, post-game review tools, and a live debug console with diagnostics
 
 ## Controls
 

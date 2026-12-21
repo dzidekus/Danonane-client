@@ -2,13 +2,19 @@
 
 **Last updated: December 21, 2026**
 
-This policy describes what Danonane Client does with data when you use the userscript on [survev.io](https://survev.io/). The client is a community project and does not require a account.
+This policy describes what Danonane Client does with data when you use the userscript on [survev.io](https://survev.io/). The client is a community project and does not require an account.
 
 ## Data stored in your browser
 
 The client saves settings, preferences, and some game-related caches in your browser's local storage. Replays, wallpapers, custom sounds, and other uploaded assets are stored in IndexedDB. Playlist details and emote preferences may also be part of your saved settings.
 
 This data stays in your browser unless you choose to export or share it, or use an online feature described below. Clearing survev.io site data in your browser may remove it. Uninstalling the userscript may not clear data already saved by the site.
+
+## Debug console
+
+The Debug tab keeps a short, live log in memory for the current page session. It contains the client's own messages, errors, and, unless you turn it off in the Debug tab, whatever the game prints to your browser console. This log is not saved to your browser's storage and is not sent anywhere. It disappears when you reload or close the page, or when you press Clear.
+
+Game console output can occasionally include details you would not want to share. It is only copied or saved to a file when you press **Copy shown** or **Save .txt**, and URL query strings are removed from those copies. Review them before posting them anywhere.
 
 ## Network requests and optional features
 
@@ -22,6 +28,6 @@ Danonane does not operate a service to collect your settings or replays. Third-p
 
 ## Sharing and controls
 
-Settings exports include your saved settings, so review them before sharing. Diagnostics are designed to omit some private details, but review copied text before posting it. You can disable the update check, avoid optional online features, or remove locally saved data through your browser's site-data settings.
+Settings exports include your saved settings, so review them before sharing. Diagnostics are designed to omit some private details and leave out game console output, but review copied text before posting it. You can disable the update check, avoid optional online features, or remove locally saved data through your browser's site-data settings.
 
 This document describes the current client in plain language and is not legal advice. For questions or corrections, open an issue in the [project repository](https://github.com/dzidekus/Danonane-client/issues); do not include private information in a public issue.
