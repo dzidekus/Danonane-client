@@ -2,6 +2,22 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.7.0 (beta)
+
+### Features
+- **Every emote is known automatically.** The client now has the full emote list built in (all 189 emotes, with names and icons), generated from the open-source survev game definitions. Upload a sound for any emote under **Emote Sounds** and use the emote in a match. No scanning or **Link wheel** step is needed.
+- All emotes now appear in the Emote Sounds list with their icons, so you can attach a sound to any of them before you ever use it.
+
+### Improvements
+- The game reports each emote as a number. The built-in list turns that number into the emote, so the choice no longer depends on reading the emote wheel.
+- **Safety net:** the wheel is still read to double-check the list. If the game is updated and its emote numbers stop matching, the client notices after a few emotes, switches the built-in list off for that session, and goes back to learning emotes from the wheel.
+- Debug tab: the **Emote sounds** card shows how many emotes the built-in list holds, whether it is in use, and how many emotes matched the wheel.
+- **Link wheel** and **Scan Loadout** are kept as the fallback.
+
+### Privacy
+- The emote list is built into the script, so this change adds no new network requests. Built-in emotes are not saved to browser storage.
+- The privacy policy now describes the debug console again.
+
 ## 2.6.1 (beta)
 
 ### Features
