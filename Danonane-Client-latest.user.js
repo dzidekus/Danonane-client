@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.6.0
+// @version      2.6.1
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -13,9 +13,9 @@
 
 // === DANONANE_MAP_ENGINE_START ===
 (function initDanonaneMapEngine() {
-  if (window.__DANONANE_MAP_ENGINE__ && window.__DANONANE_MAP_ENGINE__.version === '2.6.0') return;
+  if (window.__DANONANE_MAP_ENGINE__ && window.__DANONANE_MAP_ENGINE__.build === '2.6.1-r2') return;
 
-  const STORAGE_SNAP_KEY = 'danonane_map_snapshots_v1';
+  const STORAGE_SNAP_KEY = 'danonane_map_snapshots_v2';
   const STORAGE_PREF_KEY = 'danonane_map_prefs_v1';
   const MAX_SNAPSHOTS = 14;
 
@@ -113,7 +113,7 @@
     try { return JSON.parse(localStorage.getItem(STORAGE_PREF_KEY) || '{}'); } catch (_) { return {}; }
   }
   function savePrefs(patch) {
-    const next = Object.assign({ modeOverride: 'auto', dimAlpha: 0.15, showPlaces: true, showBuildings: true }, loadPrefs(), patch);
+    const next = Object.assign({ modeOverride: 'auto', dimAlpha: 0 }, loadPrefs(), patch);
     try { localStorage.setItem(STORAGE_PREF_KEY, JSON.stringify(next)); } catch (_) {}
     return next;
   }
@@ -131,9 +131,8 @@
   }
 
   function classifyColorPixel(r, g, b) {
-    // Snow ground in survev.io winter is cool neutral light gray (~175..210)
     const max = Math.max(r, g, b), min = Math.min(r, g, b), sat = max - min;
-    if (r > 155 && g > 155 && b > 155 && sat < 24) return 'winter';
+    if (r > 152 && g > 152 && b > 152 && sat < 24) return 'winter';
     if (r > 170 && g > 130 && b < 125 && r > b + 35) return 'desert';
     if (r > 125 && g > 130 && b < 95 && Math.abs(r - g) < 30) return 'savannah';
     if (g > r + 15 && g > b + 15 && g < 130) return 'woods';
@@ -148,92 +147,237 @@
     if (prefs.modeOverride && prefs.modeOverride !== 'auto' && MODE_PALETTES[prefs.modeOverride]) {
       return prefs.modeOverride;
     }
-    const candidates = [opts.hint, opts.mapName, window.__SURVEV_MAP_MODE__];
-    // Scan survev lobby/HUD selectors when available
+    if (opts.hint) {
+      const h = normalizeMode(opts.hint);
+      if (h && h !== 'classic') return h;
+    }
+    if (window.__SURVEV_MAP_MODE__) {
+      const cached = normalizeMode(window.__SURVEV_MAP_MODE__);
+      if (cached) return cached;
+    }
+    const snap = getBestSnapshotRecord(opts.tsMs);
+    if (snap && snap.mode) return snap.mode;
+    return normalizeMode(opts.hint) || 'classic';
+  }
+
+  let snapCacheMem = null;
+  const imgObjCache = new Map();
+
+  function getSnapshots() {
+    if (snapCacheMem) return snapCacheMem;
+    try { snapCacheMem = JSON.parse(localStorage.getItem(STORAGE_SNAP_KEY) || '[]'); } catch (_) { snapCacheMem = []; }
+    return snapCacheMem;
+  }
+
+  function getBestSnapshotRecord(tsMs) {
+    const list = getSnapshots();
+    if (!list.length) return null;
+    if (!tsMs) return list[0];
+    let best = list[0], bestDiff = Infinity;
+    for (const item of list) {
+      const diff = Math.abs(item.ts - tsMs);
+      if (diff < bestDiff) { best = item; bestDiff = diff; }
+    }
+    return best;
+  }
+
+  function getBestSnapshotImg(tsMs) {
+    const rec = getBestSnapshotRecord(tsMs);
+    if (!rec || !rec.dataUrl) return null;
+    let img = imgObjCache.get(rec.dataUrl);
+    if (!img) {
+      img = new Image();
+      img.src = rec.dataUrl;
+      imgObjCache.set(rec.dataUrl, img);
+    }
+    return img;
+  }
+
+  // === ZERO-LAG GAME MAP STEALER ===
+  let currentMatchId = 0;
+  let capturedQuality = 0;
+  let pendingCapture = null;
+
+  function findMainGameCanvas() {
+    const list = document.getElementsByTagName('canvas');
+    let best = null, bestArea = 0;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (c.__dnTimelapse) continue;
+      const area = c.width * c.height;
+      if (area > bestArea && c.width >= 300 && c.height >= 300) {
+        best = c; bestArea = area;
+      }
+    }
+    return best;
+  }
+
+  function findBigMapEdges(arr, len) {
+    // Look for uniform ocean band or black border inside the centered square
+    const isDark = i => arr[i * 4] < 18 && arr[i * 4 + 1] < 18 && arr[i * 4 + 2] < 18;
+    const isUniformRun = idx => {
+      const r = arr[idx * 4], g = arr[idx * 4 + 1], b = arr[idx * 4 + 2];
+      for (let k = 1; k <= 4; k++) {
+        const j = (idx + k) * 4;
+        if (Math.abs(arr[j] - r) > 8 || Math.abs(arr[j + 1] - g) > 8 || Math.abs(arr[j + 2] - b) > 8) return false;
+      }
+      return !(r < 12 && g < 12 && b < 12);
+    };
+    let start = 0, end = len - 1;
+    for (let i = 0; i < 65; i++) {
+      if ((isDark(i) && isUniformRun(i + 2)) || isUniformRun(i)) { start = i + (isDark(i) ? 1 : 0); break; }
+    }
+    for (let i = len - 1; i > len - 66; i--) {
+      if (isDark(i) && isUniformRun(i - 5)) { end = i - 1; break; }
+    }
+    return [start, end];
+  }
+
+  function cropSquareFromCapture(srcCanvas, kind) {
+    const w = srcCanvas.width, h = srcCanvas.height;
+    const out = document.createElement('canvas');
+    out.width = 512; out.height = 512;
+    const octx = out.getContext('2d');
+
+    if (kind === 'big') {
+      const side = Math.min(w, h);
+      const sx0 = Math.floor((w - side) / 2);
+      const sy0 = Math.floor((h - side) / 2);
+      const tmp = document.createElement('canvas');
+      tmp.width = 256; tmp.height = 256;
+      const tctx = tmp.getContext('2d', { willReadFrequently: true });
+      tctx.drawImage(srcCanvas, sx0, sy0, side, side, 0, 0, 256, 256);
+
+      const midRow = tctx.getImageData(0, 128, 256, 1).data;
+      const midCol = tctx.getImageData(128, 0, 1, 256).data;
+      const [left, right] = findBigMapEdges(midRow, 256);
+      const [top, bottom] = findBigMapEdges(midCol, 256);
+
+      if (right - left > 140 && bottom - top > 140) {
+        const rx = sx0 + Math.floor((left / 256) * side);
+        const ry = sy0 + Math.floor((top / 256) * side);
+        const sq = Math.floor(((Math.min(right - left, bottom - top)) / 256) * side);
+        octx.drawImage(srcCanvas, rx, ry, sq, sq, 0, 0, 512, 512);
+        return out;
+      }
+      octx.drawImage(srcCanvas, sx0, sy0, side, side, 0, 0, 512, 512);
+      return out;
+    }
+
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = w / dpr, cssH = h / dpr;
+    const scale = Math.min(1, Math.max(0.75, Math.min(1, cssW / 1280)) * Math.max(0.75, Math.min(1, cssH / 1024)));
+    const miniPx = Math.round((cssW < 768 ? 144 : 256) * scale * dpr);
+    const margin = Math.round(16 * scale * dpr);
+    const sx = Math.max(0, margin + 2);
+    const sy = Math.max(0, h - margin - miniPx + 2);
+    const sz = Math.max(64, miniPx - 4);
+    octx.drawImage(srcCanvas, sx, sy, sz, sz, 0, 0, 512, 512);
+    return out;
+  }
+
+  function detectModeFromCaptured(canvas) {
     try {
-      const modeNodes = document.querySelectorAll('[id*="play"], [class*="mode"], #btn-start-mode-0, #ui-map-info, .menu-option');
-      modeNodes.forEach(el => { if (el && el.textContent && el.textContent.length < 48) candidates.push(el.textContent); });
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const pts = [[120, 120], [390, 120], [120, 390], [390, 390], [256, 200]];
+      const votes = {};
+      for (const [x, y] of pts) {
+        const p = ctx.getImageData(x, y, 1, 1).data;
+        const m = classifyColorPixel(p[0], p[1], p[2]);
+        if (m) votes[m] = (votes[m] || 0) + 1;
+      }
+      let best = null, maxV = 0;
+      for (const [k, v] of Object.entries(votes)) {
+        if (v > maxV) { best = k; maxV = v; }
+      }
+      if (best) return best;
     } catch (_) {}
-    for (const c of candidates) {
-      const norm = normalizeMode(c);
-      if (norm) return norm;
-    }
-    if (opts.mapCanvas) {
-      try {
-        const ctx = opts.mapCanvas.getContext('2d');
-        if (ctx) {
-          const w = opts.mapCanvas.width, h = opts.mapCanvas.height;
-          const p = ctx.getImageData(Math.floor(w * 0.25), Math.floor(h * 0.25), 1, 1).data;
-          const byColor = classifyColorPixel(p[0], p[1], p[2]);
-          if (byColor) return byColor;
-        }
-      } catch (_) {}
-    }
     return 'classic';
   }
 
-  function getSnapshots() {
-    try { return JSON.parse(localStorage.getItem(STORAGE_SNAP_KEY) || '[]'); } catch (_) { return []; }
-  }
-
-  function saveSnapshot(canvas, meta = {}) {
-    try {
-      const thumb = document.createElement('canvas');
-      thumb.width = 720; thumb.height = 720;
-      const tctx = thumb.getContext('2d');
-      tctx.drawImage(canvas, 0, 0, 720, 720);
-      const dataUrl = thumb.toDataURL('image/webp', 0.82);
-      const detected = detectMode({ hint: meta.mode, mapCanvas: thumb });
-      const list = getSnapshots();
-      list.unshift({ ts: Date.now(), mode: detected, dataUrl });
-      localStorage.setItem(STORAGE_SNAP_KEY, JSON.stringify(list.slice(0, MAX_SNAPSHOTS)));
-      window.__SURVEV_MAP_MODE__ = detected;
-    } catch (_) {}
-  }
-
-  function getBestSnapshot(tsMs, mode) {
-    const list = getSnapshots();
-    if (!list.length) return null;
-    let best = null, bestDiff = Infinity;
-    for (const item of list) {
-      const diff = tsMs ? Math.abs(item.ts - tsMs) : 0;
-      if (!mode || item.mode === mode || diff < 120000) {
-        if (diff < bestDiff) { best = item; bestDiff = diff; }
-      }
-    }
-    return best ? best.dataUrl : list[0].dataUrl;
-  }
-
-  function installLiveCaptureHook() {
-    if (window.__DANONANE_CAPTURE_HOOKED__) return;
-    window.__DANONANE_CAPTURE_HOOKED__ = true;
-    const seen = new WeakSet();
-    const origGetContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
-      const ctx = origGetContext.apply(this, [type, ...args]);
-      if (type === '2d' && !seen.has(this)) {
-        seen.add(this);
-        const canvas = this;
-        // Check shortly after offscreen minimap canvas finishes drawing
-        setTimeout(() => {
-          const w = canvas.width, h = canvas.height;
-          if (w >= 400 && w <= 1600 && Math.abs(w - h) <= 4) {
-            try {
-              const c = canvas.getContext('2d');
-              const corner = c.getImageData(4, 4, 1, 1).data;
-              const center = c.getImageData(Math.floor(w * 0.35), Math.floor(h * 0.35), 1, 1).data;
-              // Ocean corner + opaque interior indicates generated island map texture
-              if (corner[3] > 230 && center[3] > 230 && (corner[0] !== center[0] || corner[1] !== center[1])) {
-                saveSnapshot(canvas, {});
-              }
-            } catch (_) {}
+  function storeCapturedCanvas(outCanvas, quality) {
+    setTimeout(() => {
+      try {
+        const dataUrl = outCanvas.toDataURL('image/webp', 0.84);
+        const mode = detectModeFromCaptured(outCanvas);
+        window.__SURVEV_MAP_MODE__ = mode;
+        const list = getSnapshots().slice();
+        if (list.length && list[0].matchId === currentMatchId) {
+          if (quality >= (list[0].quality || 1)) {
+            list[0] = { matchId: currentMatchId, ts: Date.now(), mode, quality, dataUrl };
           }
-        }, 650);
-      }
-      return ctx;
+        } else {
+          list.unshift({ matchId: currentMatchId, ts: Date.now(), mode, quality, dataUrl });
+        }
+        snapCacheMem = list.slice(0, MAX_SNAPSHOTS);
+        localStorage.setItem(STORAGE_SNAP_KEY, JSON.stringify(snapCacheMem));
+      } catch (_) {}
+    }, 40);
+  }
+
+  function performCapture(kind) {
+    const gc = findMainGameCanvas();
+    if (!gc) return;
+    const q = kind === 'big' ? 2 : 1;
+    if (q <= capturedQuality) return;
+    const out = cropSquareFromCapture(gc, kind);
+    try {
+      const p = out.getContext('2d').getImageData(12, 12, 1, 1).data;
+      if (p[3] < 200) return;
+    } catch (_) { return; }
+    capturedQuality = q;
+    storeCapturedCanvas(out, q);
+  }
+
+  if (!window.__DANONANE_RAF_HOOKED__) {
+    window.__DANONANE_RAF_HOOKED__ = true;
+    const origRAF = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = function(cb) {
+      if (!pendingCapture) return origRAF(cb);
+      const kind = pendingCapture;
+      pendingCapture = null;
+      return origRAF(function(ts) {
+        cb(ts);
+        try { performCapture(kind); } catch (_) {}
+      });
     };
   }
 
+  function isMatchActive() {
+    const g = document.getElementById('ui-game');
+    if (g) return getComputedStyle(g).display !== 'none';
+    const menu = document.getElementById('start-menu') || document.getElementById('ui-start-overlay');
+    if (menu && getComputedStyle(menu).display !== 'none') return false;
+    const hp = document.getElementById('ui-health-counter') || document.getElementById('ui-top-left');
+    return !!(hp && hp.getClientRects().length > 0);
+  }
+
+  let matchWasActive = false;
+  setInterval(() => {
+    const active = isMatchActive();
+    if (active && !matchWasActive) {
+      currentMatchId = Date.now();
+      capturedQuality = 0;
+      window.__SURVEV_MAP_MODE__ = null;
+      setTimeout(() => {
+        if (isMatchActive() && capturedQuality < 1) pendingCapture = 'mini';
+      }, 2800);
+    }
+    matchWasActive = active;
+  }, 1500);
+
+  let lastBigTrigger = 0;
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyM' || e.code === 'KeyG') {
+      const now = Date.now();
+      if (now - lastBigTrigger > 3000 && capturedQuality < 2 && isMatchActive()) {
+        lastBigTrigger = now;
+        setTimeout(() => { pendingCapture = 'big'; }, 90);
+      }
+    }
+  }, { passive: true });
+
+  // === FALLBACK 13-MODE VECTOR RENDERER ===
   function makeRng(seed) {
     let s = (seed >>> 0) || 133742;
     return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -293,7 +437,6 @@
       ctx.drawImage(opts.snapshotImg, 0, 0, canvasSize, canvasSize);
     } else {
       const rng = makeRng(opts.seed || 20261221);
-      // 1. Ocean & Grid
       ctx.fillStyle = pal.ocean;
       ctx.fillRect(0, 0, canvasSize, canvasSize);
       ctx.strokeStyle = pal.oceanGrid;
@@ -302,12 +445,8 @@
         ctx.beginPath(); ctx.moveTo(g * s, 0); ctx.lineTo(g * s, canvasSize); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, g * s); ctx.lineTo(canvasSize, g * s); ctx.stroke();
       }
-
-      // 2. Beach & Landmass
       drawJaggedIsland(ctx, 42 * s, canvasSize, rng, pal.beach, pal.beachEdge, 2 * s);
       drawJaggedIsland(ctx, 56 * s, canvasSize, rng, pal.ground, null, 0);
-
-      // Ground Grid (clipped visually to inner landmass area)
       ctx.save();
       ctx.beginPath();
       ctx.rect(58 * s, 58 * s, (mapSize - 116) * s, (mapSize - 116) * s);
@@ -320,7 +459,6 @@
       }
       ctx.restore();
 
-      // 3. Docks along shoreline
       const docks = [
         { x: 560, y: 12, w: 6, h: 36, bx: 553, by: 4, color: '#f4b24e' },
         { x: 18, y: 580, w: 34, h: 6, bx: 12, by: 573, color: '#f4b24e' },
@@ -335,7 +473,6 @@
         ctx.fillRect(d.bx * s, d.by * s, 18 * s, 18 * s);
       });
 
-      // 4. Rivers + Bridges
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const drawRiver = (pts, width) => {
@@ -352,22 +489,14 @@
         });
       } else {
         drawRiver([[46, 322], [116, 386], [235, 422], [356, 488], [442, 594], [520, 674]], 26);
-        // Wooden bridge near center
-        ctx.save();
-        ctx.translate(295 * s, 455 * s);
-        ctx.rotate(0.48);
-        ctx.fillStyle = pal.dock;
-        ctx.fillRect(-10 * s, -22 * s, 20 * s, 44 * s);
+        ctx.save(); ctx.translate(295 * s, 455 * s); ctx.rotate(0.48);
+        ctx.fillStyle = pal.dock; ctx.fillRect(-10 * s, -22 * s, 20 * s, 44 * s);
         ctx.restore();
       }
 
-      // 5. Buildings & Landmarks
       if (opts.showBuildings !== false) {
-        // East Shipyard / Docks complex
-        ctx.fillStyle = pal.asphalt;
-        ctx.fillRect(534 * s, 290 * s, 134 * s, 122 * s);
-        ctx.fillStyle = '#e5c93a';
-        ctx.fillRect(664 * s, 304 * s, 6 * s, 96 * s);
+        ctx.fillStyle = pal.asphalt; ctx.fillRect(534 * s, 290 * s, 134 * s, 122 * s);
+        ctx.fillStyle = '#e5c93a'; ctx.fillRect(664 * s, 304 * s, 6 * s, 96 * s);
         ctx.fillStyle = pal.roofDark;
         ctx.fillRect(552 * s, 304 * s, 52 * s, 26 * s);
         ctx.fillRect(612 * s, 304 * s, 42 * s, 26 * s);
@@ -375,56 +504,42 @@
         ctx.fillStyle = '#b44141';
         ctx.fillRect(560 * s, 344 * s, 16 * s, 8 * s);
         ctx.fillRect(622 * s, 348 * s, 16 * s, 8 * s);
-
-        // Tarkhany Mansion
-        ctx.fillStyle = pal.roofBrown;
-        ctx.fillRect(104 * s, 152 * s, 46 * s, 36 * s);
-        // Ranchito Pollo Police Station & Barns
+        ctx.fillStyle = pal.roofBrown; ctx.fillRect(104 * s, 152 * s, 46 * s, 36 * s);
         ctx.fillStyle = pal.roofDark;
         ctx.fillRect(272 * s, 174 * s, 84 * s, 28 * s);
         ctx.fillRect(306 * s, 156 * s, 26 * s, 20 * s);
         ctx.fillStyle = pal.roofRed;
         ctx.fillRect(344 * s, 72 * s, 30 * s, 28 * s);
         ctx.fillRect(386 * s, 78 * s, 28 * s, 30 * s);
-        // Fowl Forest Complex
-        ctx.fillStyle = pal.roofRed;
         ctx.fillRect(404 * s, 294 * s, 56 * s, 54 * s);
-        // Club / Pineapple Pool & Barns
-        ctx.fillStyle = pal.river;
-        ctx.fillRect(236 * s, 522 * s, 28 * s, 38 * s);
+        ctx.fillStyle = pal.river; ctx.fillRect(236 * s, 522 * s, 28 * s, 38 * s);
         ctx.fillStyle = pal.roofGreen;
         ctx.fillRect(130 * s, 424 * s, 28 * s, 44 * s);
         ctx.fillRect(444 * s, 396 * s, 26 * s, 44 * s);
         ctx.fillStyle = pal.roofRed;
         ctx.fillRect(476 * s, 490 * s, 28 * s, 30 * s);
         ctx.fillRect(590 * s, 498 * s, 30 * s, 30 * s);
-        // Silos / Bunkers
         [[148, 118], [568, 198], [546, 286], [242, 616], [548, 434]].forEach(([bx, by]) => {
           ctx.beginPath(); ctx.arc(bx * s, by * s, 9 * s, 0, Math.PI * 2);
           ctx.fillStyle = '#383a3b'; ctx.fill();
         });
       }
 
-      // 6. Trees, Rocks & Crates
       for (let i = 0; i < 240; i++) {
         const tx = (68 + rng() * (mapSize - 136)) * s;
         const ty = (68 + rng() * (mapSize - 136)) * s;
         const type = rng();
         if (type < 0.62) {
-          const r = (3.2 + rng() * 3.8) * s;
-          ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2);
-          ctx.fillStyle = rng() > 0.45 ? pal.tree : pal.treeDark;
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(tx, ty, (3.2 + rng() * 3.8) * s, 0, Math.PI * 2);
+          ctx.fillStyle = rng() > 0.45 ? pal.tree : pal.treeDark; ctx.fill();
         } else if (type < 0.85) {
           ctx.beginPath(); ctx.arc(tx, ty, (2.4 + rng() * 2.5) * s, 0, Math.PI * 2);
           ctx.fillStyle = pal.rock; ctx.fill();
         } else {
-          ctx.fillStyle = pal.dock;
-          ctx.fillRect(tx, ty, 4.5 * s, 4.5 * s);
+          ctx.fillStyle = pal.dock; ctx.fillRect(tx, ty, 4.5 * s, 4.5 * s);
         }
       }
 
-      // 7. Place Labels
       if (opts.showPlaces !== false) {
         const places = mode === 'halloween' ? PLACES_HALLOWEEN : PLACES_STANDARD;
         ctx.font = `700 ${Math.max(10, Math.round(13 * s))}px Inter, system-ui, sans-serif`;
@@ -456,21 +571,16 @@
       ctx.scale(zoomOpts.zoom, zoomOpts.zoom);
       ctx.translate(-zoomOpts.focus.x * s, -zoomOpts.focus.y * s);
     }
-    // Red danger mask outside safe circle
     ctx.beginPath();
     ctx.rect(-mapSize * s, -mapSize * s, mapSize * 3 * s, mapSize * 3 * s);
     ctx.arc(zone.x * s, zone.y * s, zone.r * s, 0, Math.PI * 2, true);
     ctx.fillStyle = 'rgba(204, 24, 38, 0.28)';
     ctx.fill('evenodd');
-
-    // White Safe Circle
     ctx.beginPath();
     ctx.arc(zone.x * s, zone.y * s, zone.r * s, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
     ctx.lineWidth = Math.max(1.5, 2 * s);
     ctx.stroke();
-
-    // Optional Next Zone Ring
     if (zone.nextR) {
       ctx.setLineDash([6 * s, 5 * s]);
       ctx.beginPath();
@@ -482,68 +592,266 @@
     ctx.restore();
   }
 
-  function attachModalObserver() {
-    if (window.__DANONANE_MODAL_OBS__) return;
-    window.__DANONANE_MODAL_OBS__ = true;
-    const obs = new MutationObserver(() => {
-      const headers = Array.from(document.querySelectorAll('div, span, h2, h3')).filter(
-        el => el.textContent && el.textContent.trim().startsWith('Match Review & Map Timelapse')
-      );
-      headers.forEach(h => {
-        const modal = h.closest('div[style], div[class]') || h.parentElement?.parentElement;
-        if (!modal || modal.dataset.danonaneEnhanced === '1') return;
-        modal.dataset.danonaneEnhanced = '1';
-        const bar = document.createElement('div');
-        bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px;padding:6px 10px;background:#1c192b;border:1px solid #352f4d;border-radius:10px;font-size:12px;color:#e6e1f7;';
-        const prefs = loadPrefs();
-        const select = document.createElement('select');
-        select.style.cssText = 'background:#100f18;color:#fff;border:1px solid #3c3657;border-radius:6px;padding:3px 6px;font-size:12px;';
-        [['auto', 'Mode: Auto-Detect'], ...Object.entries(MODE_PALETTES).map(([k, v]) => [k, 'Mode: ' + v.label])].forEach(([val, lbl]) => {
-          const opt = document.createElement('option');
-          opt.value = val; opt.textContent = lbl;
-          if (prefs.modeOverride === val) opt.selected = true;
-          select.appendChild(opt);
-        });
-        select.onchange = () => savePrefs({ modeOverride: select.value });
+  // === INSTANCE-ONLY HOOK FOR MATCH REVIEW TIMELAPSE CANVAS ===
+  function hookTimelapseCanvasInstance(canvas, modalRoot) {
+    if (canvas.__dnTimelapse) return;
+    canvas.__dnTimelapse = true;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-        const snapCount = getSnapshots().length;
-        const badge = document.createElement('span');
-        badge.style.cssText = 'color:#38d98a;font-weight:700;';
-        badge.textContent = `HD Map Engine v2.6.0 (${snapCount} live snapshots cached)`;
+    const orig = {
+      clearRect: ctx.clearRect.bind(ctx),
+      fillRect: ctx.fillRect.bind(ctx),
+      beginPath: ctx.beginPath.bind(ctx),
+      moveTo: ctx.moveTo.bind(ctx),
+      lineTo: ctx.lineTo.bind(ctx),
+      rect: ctx.rect.bind(ctx),
+      arc: ctx.arc.bind(ctx),
+      fill: ctx.fill.bind(ctx),
+      stroke: ctx.stroke.bind(ctx)
+    };
 
-        const exportBtn = document.createElement('button');
-        exportBtn.textContent = 'Export PNG';
-        exportBtn.style.cssText = 'margin-left:auto;background:#ff4d94;color:#fff;border:none;border-radius:6px;padding:4px 9px;cursor:pointer;font-weight:600;font-size:12px;';
-        exportBtn.onclick = () => {
-          const c = modal.querySelector('canvas');
-          if (!c) return;
-          const a = document.createElement('a');
-          a.download = `danonane-timelapse-${Date.now()}.png`;
-          a.href = c.toDataURL('image/png');
-          a.click();
-        };
+    const st = {
+      drewBase: false,
+      seenDotOrTrail: false,
+      polyCount: 0,
+      hasArc: false,
+      allAxis: true,
+      maxChain: 0,
+      pts: [],
+      coordSize: canvas.clientWidth || canvas.width
+    };
+    let lastX = 0, lastY = 0, chain = 0;
 
-        bar.append(badge, select, exportBtn);
-        h.parentElement?.parentElement?.insertBefore(bar, h.parentElement.nextSibling);
+    function isFullCover(w, h) {
+      const cw = canvas.width, ch = canvas.height;
+      const dw = canvas.clientWidth || cw, dh = canvas.clientHeight || ch;
+      return (w >= cw * 0.85 && h >= ch * 0.85) || (w >= dw * 0.85 && h >= dh * 0.85);
+    }
+
+    function resetFrame() {
+      st.drewBase = false;
+      st.seenDotOrTrail = false;
+      st.polyCount = 0;
+      st.hasArc = false;
+      st.allAxis = true;
+      st.maxChain = 0;
+      st.pts = [];
+      chain = 0;
+    }
+
+    function drawUpgradedBase(coordSize) {
+      const prefs = loadPrefs();
+      const modeKey = detectMode({ hint: modalRoot.__dnDetectedMode || 'classic' });
+      const snapImg = getBestSnapshotImg(modalRoot.__dnMatchTs);
+      renderDetailedMapBase(ctx, coordSize, {
+        mode: modeKey,
+        snapshotImg: snapImg,
+        mapSize: 720,
+        dimAlpha: prefs.dimAlpha || 0,
+        showPlaces: true,
+        showBuildings: true
       });
-    });
-    obs.observe(document.documentElement, { childList: true, subtree: true });
+      st.drewBase = true;
+    }
+
+    ctx.clearRect = function(x, y, w, h) {
+      if (isFullCover(w, h)) resetFrame();
+      return orig.clearRect(x, y, w, h);
+    };
+
+    ctx.fillRect = function(x, y, w, h) {
+      if (!st.seenDotOrTrail && isFullCover(w, h)) {
+        resetFrame();
+        const modeKey = detectMode({ hint: modalRoot.__dnDetectedMode || 'classic' });
+        const pal = MODE_PALETTES[modeKey] || MODE_PALETTES.classic;
+        const prev = ctx.fillStyle;
+        ctx.fillStyle = pal.ocean;
+        orig.fillRect(x, y, w, h);
+        ctx.fillStyle = prev;
+        return;
+      }
+      return orig.fillRect(x, y, w, h);
+    };
+
+    ctx.beginPath = function() {
+      st.hasArc = false;
+      st.allAxis = true;
+      st.maxChain = 0;
+      st.pts = [];
+      chain = 0;
+      return orig.beginPath();
+    };
+
+    ctx.moveTo = function(x, y) {
+      lastX = x; lastY = y; chain = 0;
+      if (!st.seenDotOrTrail && st.pts.length < 240) st.pts.push([x, y]);
+      return orig.moveTo(x, y);
+    };
+
+    ctx.lineTo = function(x, y) {
+      chain++;
+      if (chain > st.maxChain) st.maxChain = chain;
+      if (Math.abs(x - lastX) > 0.6 && Math.abs(y - lastY) > 0.6) st.allAxis = false;
+      lastX = x; lastY = y;
+      if (!st.seenDotOrTrail && st.pts.length < 240) st.pts.push([x, y]);
+      return orig.lineTo(x, y);
+    };
+
+    ctx.rect = function(x, y, w, h) {
+      if (!st.seenDotOrTrail && st.pts.length < 240) {
+        st.pts.push([x, y], [x + w, y], [x + w, y + h], [x, y + h]);
+        st.maxChain = Math.max(st.maxChain, 4);
+      }
+      return orig.rect(x, y, w, h);
+    };
+
+    ctx.arc = function(x, y, r, sa, ea, ccw) {
+      st.hasArc = true;
+      st.seenDotOrTrail = true;
+      if (!st.drewBase) {
+        drawUpgradedBase(st.coordSize || canvas.clientWidth || canvas.width);
+        orig.beginPath();
+        orig.arc(x, y, r, sa, ea, ccw);
+      }
+      return orig.arc(x, y, r, sa, ea, ccw);
+    };
+
+    ctx.fill = function(...args) {
+      if (!st.seenDotOrTrail && !st.hasArc && st.pts.length >= 4 && (!args.length || args[0] === 'nonzero')) {
+        let minX = Infinity, maxX = -Infinity;
+        for (let i = 0; i < st.pts.length; i++) {
+          if (st.pts[i][0] < minX) minX = st.pts[i][0];
+          if (st.pts[i][0] > maxX) maxX = st.pts[i][0];
+        }
+        const span = maxX - minX;
+        const refSize = st.coordSize || canvas.clientWidth || canvas.width;
+        if (span >= refSize * 0.65) {
+          st.coordSize = Math.round(minX + maxX) || refSize;
+          st.polyCount++;
+          if (st.polyCount >= 2 && !st.drewBase) drawUpgradedBase(st.coordSize);
+          orig.beginPath();
+          return;
+        }
+      }
+      st.seenDotOrTrail = true;
+      return orig.fill(...args);
+    };
+
+    ctx.stroke = function(...args) {
+      if (!st.seenDotOrTrail && !st.hasArc && st.allAxis && st.maxChain === 1 && st.pts.length >= 2) {
+        orig.beginPath();
+        return;
+      }
+      if (!st.hasArc && st.pts.length >= 2) {
+        st.seenDotOrTrail = true;
+        if (!st.drewBase) {
+          drawUpgradedBase(st.coordSize || canvas.clientWidth || canvas.width);
+          orig.beginPath();
+          orig.moveTo(st.pts[0][0], st.pts[0][1]);
+          for (let i = 1; i < st.pts.length; i++) orig.lineTo(st.pts[i][0], st.pts[i][1]);
+        }
+      }
+      return orig.stroke(...args);
+    };
   }
 
-  installLiveCaptureHook();
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', attachModalObserver, { once: true });
-  } else {
-    attachModalObserver();
+  function refreshModalRender(modalRoot) {
+    const rng = modalRoot.querySelector('input[type="range"]');
+    if (rng) rng.dispatchEvent(new Event('input', { bubbles: true }));
   }
+
+  function enhanceMatchReviewModal(canvas) {
+    let modalRoot = canvas.parentElement;
+    for (let i = 0; i < 6 && modalRoot; i++) {
+      if (modalRoot.textContent && modalRoot.textContent.includes('Match Review & Map Timelapse')) break;
+      modalRoot = modalRoot.parentElement;
+    }
+    if (!modalRoot || !modalRoot.textContent.includes('Match Review & Map Timelapse')) return;
+
+    const snap = getBestSnapshotRecord(Date.now());
+    const realMode = snap ? snap.mode : detectMode({});
+    modalRoot.__dnDetectedMode = realMode;
+    modalRoot.__dnMatchTs = snap ? snap.ts : Date.now();
+
+    hookTimelapseCanvasInstance(canvas, modalRoot);
+
+    if (modalRoot.dataset.dnEnhanced === '1') return;
+    modalRoot.dataset.dnEnhanced = '1';
+
+    const modeLabel = (MODE_PALETTES[realMode] || MODE_PALETTES.classic).label;
+    const walker = document.createTreeWalker(modalRoot, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue.trim() === 'CLASSIC') node.nodeValue = modeLabel;
+      else if (node.nodeValue.includes('MAP TIMELAPSE (CLASSIC)')) {
+        node.nodeValue = node.nodeValue.replace('CLASSIC', modeLabel);
+      }
+    }
+
+    const bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;padding:6px 9px;background:#1c192b;border:1px solid #352f4d;border-radius:10px;font-size:12px;color:#e6e1f7;';
+    const prefs = loadPrefs();
+
+    const status = document.createElement('span');
+    status.style.cssText = snap ? 'color:#38d98a;font-weight:700;' : 'color:#f5b942;font-weight:700;';
+    status.textContent = snap ? `Real Map Captured (${modeLabel})` : `HD Fallback (${modeLabel} — tap M in-game to capture exact map)`;
+
+    const select = document.createElement('select');
+    select.style.cssText = 'background:#100f18;color:#fff;border:1px solid #3c3657;border-radius:6px;padding:3px 6px;font-size:12px;';
+    [['auto', 'Mode: Auto'], ...Object.entries(MODE_PALETTES).map(([k, v]) => [k, 'Mode: ' + v.label])].forEach(([val, lbl]) => {
+      const opt = document.createElement('option');
+      opt.value = val; opt.textContent = lbl;
+      if ((prefs.modeOverride || 'auto') === val) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.onchange = () => { savePrefs({ modeOverride: select.value }); refreshModalRender(modalRoot); };
+
+    const dimBtn = document.createElement('button');
+    dimBtn.textContent = `Dim: ${Math.round((prefs.dimAlpha || 0) * 100)}%`;
+    dimBtn.style.cssText = 'background:#28233c;color:#fff;border:1px solid #3c3657;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px;';
+    dimBtn.onclick = () => {
+      const cur = loadPrefs().dimAlpha || 0;
+      const next = cur === 0 ? 0.25 : cur === 0.25 ? 0.45 : 0;
+      savePrefs({ dimAlpha: next });
+      dimBtn.textContent = `Dim: ${Math.round(next * 100)}%`;
+      refreshModalRender(modalRoot);
+    };
+
+    const exportBtn = document.createElement('button');
+    exportBtn.textContent = 'Export PNG';
+    exportBtn.style.cssText = 'margin-left:auto;background:#ff4d94;color:#fff;border:none;border-radius:6px;padding:4px 9px;cursor:pointer;font-weight:600;font-size:12px;';
+    exportBtn.onclick = () => {
+      const a = document.createElement('a');
+      a.download = `danonane-timelapse-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    };
+
+    bar.append(status, select, dimBtn, exportBtn);
+    canvas.parentElement.insertBefore(bar, canvas);
+    refreshModalRender(modalRoot);
+  }
+
+  setInterval(() => {
+    const canvases = document.getElementsByTagName('canvas');
+    if (canvases.length <= 1) return;
+    for (let i = 0; i < canvases.length; i++) {
+      const c = canvases[i];
+      if (!c.__dnTimelapse && c.width >= 300 && c.height >= 300 && Math.abs(c.width - c.height) <= 20) {
+        enhanceMatchReviewModal(c);
+      }
+    }
+  }, 700);
 
   window.__DANONANE_MAP_ENGINE__ = {
-    version: '2.6.0',
+    version: '2.6.1',
+    build: '2.6.1-r2',
     MODE_PALETTES,
     normalizeMode,
     detectMode,
     getSnapshots,
-    getBestSnapshot,
+    getBestSnapshotImg,
     renderDetailedMapBase,
     renderZoneOverlay,
     getDimAlpha: () => loadPrefs().dimAlpha || 0
@@ -557,7 +865,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.6.0';
+  const VERSION = '2.6.1';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
