@@ -6,7 +6,7 @@ This policy describes what Danonane Client does with data when you use the users
 
 ## Data stored in your browser
 
-The client saves settings, preferences, recent match summaries (up to 15 local map/weapon summaries), and some game-related caches in your browser's local storage. Replays, wallpapers, custom sounds, and other uploaded assets are stored in IndexedDB. Playlist details and emote preferences may also be part of your saved settings.
+The client saves settings, preferences, and some game-related caches in your browser's local storage. Replays, wallpapers, custom sounds, and other uploaded assets are stored in IndexedDB. Playlist details and emote preferences may also be part of your saved settings.
 
 This data stays in your browser unless you choose to export or share it, or use an online feature described below. Clearing survev.io site data in your browser may remove it. Uninstalling the userscript may not clear data already saved by the site.
 

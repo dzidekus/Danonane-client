@@ -2,7 +2,7 @@
 
 Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
 
-- **Client:** 2.5.0 (beta)
+- **Client:** 2.4.0 (beta)
 - **Loader:** 3.0.0
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -21,12 +21,12 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.5.0
+## New in 2.4.0
 
-- Post-game Map Timelapse with mode-aware terrain, rivers, places, red-zone circle, and a glowing player trail dot
-- Weapon & Combat Breakdown tracking shots fired, active time, and kills per weapon plus damage dealt/taken
-- Local Match History under **Extras** (last 15 matches) and a **🗺️ Map** timelapse button on saved replays
-- Non-blocking post-game **Match Review** pill (toggleable in **Interface**)
+- Animated wallpaper now shows only on the main menu and in your team lobby, not on leaderboards or other pages
+- Team pings are no longer mistaken for emotes
+- A live debug console with game console output, filters, search, pause, copy, and save
+- More Debug telemetry for emote sounds, wallpaper, and game packets
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
 
@@ -34,7 +34,6 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
 
 - **In-game HUD:** FPS, ping, match time, health, adrenaline, keystrokes, and clicks per second
 - **Replays:** Recording, playback, cinema mode, bookmarks, and replay import/export
-- **Post-Game Review:** Mode-aware map timelapse with player movement trail plus weapon shots, kills, and damage breakdown
 - **Combat visuals:** Custom crosshairs, weapon caliber borders, kill sounds, and low-health alerts
 - **Music:** YouTube playlists, an embedded player, and an audio visualizer
 - **Lobby and spectator tools:** Lobby themes, spectator stats, emote sounds, wallpapers, and particles
