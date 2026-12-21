@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.5.0
-// @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
+// @version      2.4.0
+// @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
 // @match        *://*.survev.io/*
@@ -16,7 +16,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.5.0';
+  const VERSION = '2.4.0';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -356,7 +356,6 @@
       hideNews: false,
       hideKillfeed: false,
       hideKillLeader: false,
-      postGamePill: true,
       updateCheck: true,
     },
     chess: {
@@ -516,869 +515,6 @@
       return out;
     }
     return new Uint8Array(0);
-  }
-
-  /* Post-Game Map Timelapse & Weapon Breakdown Engine */
-  const MATCH_HISTORY_KEY = 'pinkline.matches.v1';
-  const MAX_MATCH_HISTORY = 15;
-  const SURVEV_MSG = { JOINED: 5, UPDATE: 6, KILL: 7, GAME_OVER: 8, MAP: 10, PLAYER_STATS: 14 };
-  const SURVEV_PARTIAL_SIZES = { 1: 6, 2: 6, 3: 4, 4: 8, 5: 4, 6: 2, 7: 0, 8: 0, 9: 8, 10: 5, 11: 1 };
-
-  const MAP_THEMES = {
-    main:      { label: 'Classic',    ocean: '#1f4e78', beach: '#ceb379', grass: '#6e9c42', grid: 'rgba(255,255,255,0.06)', river: '#2b6cb0', trail: '#38bdf8' },
-    woods:     { label: 'Woods',      ocean: '#183d52', beach: '#a89668', grass: '#3d6931', grid: 'rgba(255,255,255,0.05)', river: '#225973', trail: '#86efac' },
-    desert:    { label: 'Desert',     ocean: '#2b5f78', beach: '#d4b375', grass: '#be9452', grid: 'rgba(0,0,0,0.08)',       river: '#36758f', trail: '#fef08a' },
-    cobalt:    { label: 'Cobalt',     ocean: '#193554', beach: '#879cb0', grass: '#47688a', grid: 'rgba(255,255,255,0.07)', river: '#285685', trail: '#67e8f9' },
-    faction:   { label: '50v50',      ocean: '#1d4a6e', beach: '#c4ab74', grass: '#59853b', grid: 'rgba(255,255,255,0.06)', river: '#2a6296', trail: '#f472b6' },
-    snow:      { label: 'Winter',     ocean: '#244b66', beach: '#bfd0db', grass: '#dce8f0', grid: 'rgba(15,23,42,0.08)',    river: '#4482a8', trail: '#fb7185' },
-    winter:    { label: 'Winter',     ocean: '#244b66', beach: '#bfd0db', grass: '#dce8f0', grid: 'rgba(15,23,42,0.08)',    river: '#4482a8', trail: '#fb7185' },
-    halloween: { label: 'Halloween',  ocean: '#1c1830', beach: '#665363', grass: '#3b2b4a', grid: 'rgba(255,255,255,0.06)', river: '#4b2d5c', trail: '#fb923c' },
-    savannah:  { label: 'Savannah',   ocean: '#23526e', beach: '#ccb06c', grass: '#9c8a3e', grid: 'rgba(0,0,0,0.07)',       river: '#316f91', trail: '#fde047' },
-    potato:    { label: 'Potato',     ocean: '#1f4e78', beach: '#c9af73', grass: '#6f913d', grid: 'rgba(255,255,255,0.06)', river: '#2b6cb0', trail: '#facc15' },
-    spring:    { label: 'Spring',     ocean: '#21537a', beach: '#d6be85', grass: '#74a84f', grid: 'rgba(255,255,255,0.06)', river: '#3074ad', trail: '#f9a8d4' },
-    turkey:    { label: 'Turkey',     ocean: '#1f4b6e', beach: '#c9a66b', grass: '#7c8a3c', grid: 'rgba(255,255,255,0.06)', river: '#2a6696', trail: '#fb923c' },
-  };
-
-  function getMapTheme(mapName) {
-    const raw = String(mapName || 'main').toLowerCase().trim();
-    for (const [k, v] of Object.entries(MAP_THEMES)) {
-      if (raw === k || raw.includes(k)) return v;
-    }
-    const clean = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : 'Classic';
-    return { ...MAP_THEMES.main, label: clean };
-  }
-
-  class SurvevBitReader {
-    constructor(bytes) {
-      this.bytes = bytes;
-      this.bitIndex = 0;
-    }
-    readBits(n) {
-      if (n <= 0) return 0;
-      if (this.bitIndex + n > this.bytes.length * 8) throw new RangeError('EOF');
-      let val = 0;
-      for (let i = 0; i < n; i++) {
-        if ((this.bytes[this.bitIndex >> 3] >> (this.bitIndex & 7)) & 1) val |= (1 << i);
-        this.bitIndex++;
-      }
-      return val >>> 0;
-    }
-    readBoolean() { return this.readBits(1) === 1; }
-    readUint8() { return this.readBits(8); }
-    readUint16() { return this.readBits(16); }
-    readUint32() { return this.readBits(32); }
-    readFloat32() {
-      const align = this.bitIndex & 7;
-      if (align) this.bitIndex += 8 - align;
-      if (this.bitIndex + 32 > this.bytes.length * 8) throw new RangeError('EOF');
-      const dv = new DataView(this.bytes.buffer, this.bytes.byteOffset + (this.bitIndex >> 3), 4);
-      this.bitIndex += 32;
-      return dv.getFloat32(0, true);
-    }
-    readFloat(min, max, bits) {
-      const range = (1 << bits) - 1;
-      return min + (this.readBits(bits) / range) * (max - min);
-    }
-    readMapPos(bits = 16) {
-      return { x: this.readFloat(0, 1024, bits), y: this.readFloat(0, 1024, bits) };
-    }
-    readVec(minX, minY, maxX, maxY, bits) {
-      return { x: this.readFloat(minX, maxX, bits), y: this.readFloat(minY, maxY, bits) };
-    }
-    readString(maxLen) {
-      let out = '';
-      if (maxLen != null) {
-        let ended = false;
-        for (let i = 0; i < maxLen; i++) {
-          const c = this.readUint8();
-          if (c === 0) ended = true;
-          if (!ended) out += String.fromCharCode(c);
-        }
-        return out;
-      }
-      while (true) {
-        const c = this.readUint8();
-        if (c === 0) break;
-        out += String.fromCharCode(c);
-      }
-      return out;
-    }
-    readAlignToNextByte() {
-      const off = 8 - (this.bitIndex & 7);
-      if (off < 8) this.bitIndex += off;
-    }
-    skipBytes(n) {
-      this.bitIndex += n * 8;
-      if (this.bitIndex > this.bytes.length * 8) throw new RangeError('EOF');
-    }
-  }
-
-  function decodeSurvevPacket(bytes, state) {
-    if (!bytes || bytes.length < 2) return;
-    const r = new SurvevBitReader(bytes);
-    const msgType = r.readUint8();
-
-    if (msgType === SURVEV_MSG.JOINED) {
-      const teamMode = r.readUint8();
-      const playerId = r.readUint16();
-      if (playerId) state.playerId = playerId;
-      state.teamMode = teamMode;
-      return { kind: 'joined', playerId, teamMode };
-    }
-
-    if (msgType === SURVEV_MSG.MAP) {
-      const mapName = r.readString(24).replace(/\0.*$/, '').trim() || 'main';
-      r.readUint32(); // seed
-      const width = r.readUint16();
-      const height = r.readUint16();
-      const shoreInset = r.readUint16();
-      const grassInset = r.readUint16();
-      const riverCount = r.readUint8();
-      const rivers = [];
-      for (let i = 0; i < riverCount; i++) {
-        const w = r.readUint8();
-        const looped = !!r.readUint8();
-        const ptCount = r.readUint8();
-        const pts = [];
-        for (let j = 0; j < ptCount; j++) pts.push(r.readMapPos(16));
-        rivers.push({ w, looped, pts });
-      }
-      const placeCount = r.readUint8();
-      const places = [];
-      for (let i = 0; i < placeCount; i++) {
-        const name = r.readString();
-        const pos = r.readVec(0, 0, 1, 1, 16);
-        places.push({ name, x: pos.x, y: pos.y });
-      }
-      state.map = { mapName, width, height, shoreInset, grassInset, rivers, places };
-      return { kind: 'map', map: state.map };
-    }
-
-    if (msgType === SURVEV_MSG.GAME_OVER) {
-      r.readUint8(); // teamId
-      const teamRank = r.readUint8();
-      r.readUint8(); // gameOver
-      r.readUint8(); // winningTeamId
-      const count = r.readUint8();
-      const rows = [];
-      for (let i = 0; i < count; i++) {
-        rows.push({
-          playerId: r.readUint16(),
-          timeAlive: r.readUint16(),
-          kills: r.readUint8(),
-          dead: !!r.readUint8(),
-          damageDealt: r.readUint16(),
-          damageTaken: r.readUint16(),
-        });
-      }
-      return { kind: 'gameover', teamRank, rows };
-    }
-
-    if (msgType === SURVEV_MSG.PLAYER_STATS) {
-      const row = {
-        playerId: r.readUint16(),
-        timeAlive: r.readUint16(),
-        kills: r.readUint8(),
-        dead: !!r.readUint8(),
-        damageDealt: r.readUint16(),
-        damageTaken: r.readUint16(),
-      };
-      return { kind: 'playerstats', row };
-    }
-
-    if (msgType === SURVEV_MSG.UPDATE) {
-      const flags = r.readUint16();
-      if (flags & 1) {
-        const delCount = r.readUint16();
-        r.skipBytes(delCount * 2);
-      }
-      if (flags & 2) return null;
-
-      const partCount = r.readUint16();
-      let pos = null;
-      for (let i = 0; i < partCount; i++) {
-        const objType = r.readUint8();
-        const objId = r.readUint16();
-        const sz = SURVEV_PARTIAL_SIZES[objType];
-        if (sz === undefined) return null;
-        if (objType === 1 && objId === state.playerId && sz >= 4) {
-          pos = r.readMapPos(16);
-          if (sz > 4) r.skipBytes(sz - 4);
-        } else if (sz > 0) {
-          r.skipBytes(sz);
-        }
-      }
-
-      if (flags & 4) {
-        const apid = r.readUint16();
-        if (!state.playerId && apid) state.playerId = apid;
-      }
-
-      let gasData = null;
-      let gasT = null;
-      if (flags & (8 | 16)) {
-        if (r.readBoolean()) r.readBits(8);
-        if (r.readBoolean()) r.readBits(8);
-        if (r.readBoolean()) r.readBits(8);
-        if (r.readBoolean()) r.readBits(32);
-        const invDirty = r.readBoolean();
-        if (!invDirty) {
-          const weapsDirty = r.readBoolean();
-          if (weapsDirty) r.readBits(74);
-          if (r.readBoolean()) r.readBits(8);
-          r.readAlignToNextByte();
-          if (flags & 8) {
-            gasData = {
-              mode: r.readUint8(),
-              duration: r.readFloat32(),
-              posOld: r.readMapPos(16),
-              posNew: r.readMapPos(16),
-              radOld: r.readFloat32(),
-              radNew: r.readFloat32(),
-            };
-          }
-          if (flags & 16) {
-            gasT = r.readFloat(0, 1, 16);
-          }
-        }
-      }
-
-      return { kind: 'update', pos, gasData, gasT };
-    }
-
-    return null;
-  }
-
-  function loadMatchHistory() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(MATCH_HISTORY_KEY) || '[]');
-      return Array.isArray(raw) ? raw : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function saveMatchSummaryToHistory(summary) {
-    if (!summary || (!summary.trail?.length && !summary.durationMs)) return;
-    const list = loadMatchHistory().filter((m) => m && m.id !== summary.id);
-    list.unshift(summary);
-    if (list.length > MAX_MATCH_HISTORY) list.length = MAX_MATCH_HISTORY;
-    try {
-      localStorage.setItem(MATCH_HISTORY_KEY, JSON.stringify(list));
-    } catch (_) {
-      while (list.length > 3) {
-        list.pop();
-        try { localStorage.setItem(MATCH_HISTORY_KEY, JSON.stringify(list)); break; } catch (_) {}
-      }
-    }
-  }
-
-  function clearMatchHistory() {
-    try { localStorage.removeItem(MATCH_HISTORY_KEY); } catch (_) {}
-  }
-
-  function extractMatchSummaryFromPackets(packets, meta = {}, createdAt = Date.now(), durationMs = 0) {
-    const state = { playerId: 0, teamMode: 1, map: null };
-    const trail = [];
-    const gasSnaps = [];
-    let lastPos = null;
-    let lastTrailT = -1000;
-    let lastGasT = -1000;
-    let curGas = null;
-    let curGasVal = 0;
-    let kills = Number(meta?.kills) || 0;
-    let placement = String(meta?.placement || '');
-    let damageDealt = 0;
-    let damageTaken = 0;
-    let timeAlive = Math.round((durationMs || 0) / 1000);
-
-    for (const pkt of packets || []) {
-      const bytes = normalizePacketBytes(pkt?.d);
-      if (!bytes.length) continue;
-      const t = Math.max(0, Number(pkt.t) || 0);
-      let decoded = null;
-      try { decoded = decodeSurvevPacket(bytes, state); } catch (_) { continue; }
-      if (!decoded) continue;
-
-      if (decoded.kind === 'gameover') {
-        if (!placement && decoded.teamRank > 0) placement = `#${decoded.teamRank}`;
-        const mine = decoded.rows.find((row) => row.playerId === state.playerId) || decoded.rows[0];
-        if (mine) {
-          damageDealt = Math.max(damageDealt, mine.damageDealt || 0);
-          damageTaken = Math.max(damageTaken, mine.damageTaken || 0);
-          kills = Math.max(kills, mine.kills || 0);
-          if (mine.timeAlive > 0) timeAlive = mine.timeAlive;
-        }
-      } else if (decoded.kind === 'playerstats') {
-        if (!state.playerId || decoded.row.playerId === state.playerId) {
-          damageDealt = Math.max(damageDealt, decoded.row.damageDealt || 0);
-          damageTaken = Math.max(damageTaken, decoded.row.damageTaken || 0);
-          kills = Math.max(kills, decoded.row.kills || 0);
-          if (decoded.row.timeAlive > 0) timeAlive = decoded.row.timeAlive;
-        }
-      } else if (decoded.kind === 'update') {
-        if (decoded.pos) {
-          const dist = lastPos ? Math.hypot(decoded.pos.x - lastPos.x, decoded.pos.y - lastPos.y) : 999;
-          if (t - lastTrailT >= 250 || dist >= 2.5) {
-            lastPos = decoded.pos;
-            lastTrailT = t;
-            trail.push({ t, x: +decoded.pos.x.toFixed(2), y: +decoded.pos.y.toFixed(2) });
-          }
-        }
-        if (decoded.gasData) curGas = decoded.gasData;
-        if (decoded.gasT != null) curGasVal = decoded.gasT;
-        if (curGas && (decoded.gasData || (decoded.gasT != null && t - lastGasT >= 600))) {
-          lastGasT = t;
-          const gt = curGas.mode === 2 ? curGasVal : 0;
-          const x = curGas.posOld.x + (curGas.posNew.x - curGas.posOld.x) * gt;
-          const y = curGas.posOld.y + (curGas.posNew.y - curGas.posOld.y) * gt;
-          const rad = curGas.radOld + (curGas.radNew - curGas.radOld) * gt;
-          gasSnaps.push({ t, x: +x.toFixed(1), y: +y.toFixed(1), r: +rad.toFixed(1), mode: curGas.mode });
-        }
-      }
-    }
-
-    const weapons = Array.isArray(meta?.weapons)
-      ? meta.weapons.map((name) => ({ name: String(name), shots: 0, kills: 0, heldMs: 0 }))
-      : [];
-
-    return {
-      id: 'm_' + createdAt,
-      createdAt,
-      durationMs: Math.max(durationMs || 0, timeAlive * 1000, trail.length ? trail[trail.length - 1].t : 0),
-      mapName: state.map?.mapName || 'main',
-      map: state.map || { mapName: 'main', width: 720, height: 720, shoreInset: 48, grassInset: 18, rivers: [], places: [] },
-      placement,
-      kills,
-      damageDealt,
-      damageTaken,
-      timeAlive,
-      trail,
-      gasSnaps,
-      killEvents: [],
-      weapons,
-      fromReplay: true,
-    };
-  }
-
-  const matchTracker = {
-    active: false,
-    id: '',
-    createdAt: 0,
-    startPerf: 0,
-    lastPollAt: 0,
-    lastActiveWeapon: '',
-    lastClipAmmo: null,
-    lastPos: null,
-    lastTrailT: -1000,
-    lastGasT: -1000,
-    curGas: null,
-    curGasVal: 0,
-    pktState: { playerId: 0, teamMode: 1, map: null },
-    trail: [],
-    gasSnaps: [],
-    killEvents: [],
-    weapons: Object.create(null),
-    kills: 0,
-    placement: '',
-    damageDealt: 0,
-    damageTaken: 0,
-    timeAlive: 0,
-    finalized: false,
-    lastSummary: null,
-    pillDismissed: false,
-
-    start() {
-      this.active = true;
-      this.id = 'm_' + Date.now();
-      this.createdAt = Date.now();
-      this.startPerf = performance.now();
-      this.lastPollAt = this.startPerf;
-      this.lastActiveWeapon = '';
-      this.lastClipAmmo = null;
-      this.lastPos = null;
-      this.lastTrailT = -1000;
-      this.lastGasT = -1000;
-      this.curGas = null;
-      this.curGasVal = 0;
-      this.pktState = { playerId: 0, teamMode: 1, map: null };
-      this.trail = [];
-      this.gasSnaps = [];
-      this.killEvents = [];
-      this.weapons = Object.create(null);
-      this.kills = 0;
-      this.placement = '';
-      this.damageDealt = 0;
-      this.damageTaken = 0;
-      this.timeAlive = 0;
-      this.finalized = false;
-      this.pillDismissed = false;
-      if (ui.matchPill) ui.matchPill.hidden = true;
-    },
-
-    onPacket(raw) {
-      if (!this.active) return;
-      const bytes = normalizePacketBytes(raw);
-      if (!bytes.length) return;
-      const t = Math.max(0, Math.round(performance.now() - this.startPerf));
-      let decoded = null;
-      try { decoded = decodeSurvevPacket(bytes, this.pktState); } catch (_) { return; }
-      if (!decoded) return;
-
-      if (decoded.kind === 'gameover') {
-        if (decoded.teamRank > 0) this.placement = `#${decoded.teamRank}`;
-        const mine = decoded.rows.find((row) => row.playerId === this.pktState.playerId) || decoded.rows[0];
-        if (mine) {
-          this.damageDealt = Math.max(this.damageDealt, mine.damageDealt || 0);
-          this.damageTaken = Math.max(this.damageTaken, mine.damageTaken || 0);
-          this.kills = Math.max(this.kills, mine.kills || 0);
-          if (mine.timeAlive > 0) this.timeAlive = mine.timeAlive;
-        }
-        this.finalize(true);
-      } else if (decoded.kind === 'playerstats') {
-        if (!this.pktState.playerId || decoded.row.playerId === this.pktState.playerId) {
-          this.damageDealt = Math.max(this.damageDealt, decoded.row.damageDealt || 0);
-          this.damageTaken = Math.max(this.damageTaken, decoded.row.damageTaken || 0);
-          this.kills = Math.max(this.kills, decoded.row.kills || 0);
-          if (decoded.row.timeAlive > 0) this.timeAlive = decoded.row.timeAlive;
-        }
-      } else if (decoded.kind === 'update') {
-        if (decoded.pos) {
-          const dist = this.lastPos ? Math.hypot(decoded.pos.x - this.lastPos.x, decoded.pos.y - this.lastPos.y) : 999;
-          if (t - this.lastTrailT >= 250 || dist >= 2.5) {
-            this.lastPos = decoded.pos;
-            this.lastTrailT = t;
-            this.trail.push({ t, x: +decoded.pos.x.toFixed(2), y: +decoded.pos.y.toFixed(2) });
-          }
-        }
-        if (decoded.gasData) this.curGas = decoded.gasData;
-        if (decoded.gasT != null) this.curGasVal = decoded.gasT;
-        if (this.curGas && (decoded.gasData || (decoded.gasT != null && t - this.lastGasT >= 600))) {
-          this.lastGasT = t;
-          const gt = this.curGas.mode === 2 ? this.curGasVal : 0;
-          const x = this.curGas.posOld.x + (this.curGas.posNew.x - this.curGas.posOld.x) * gt;
-          const y = this.curGas.posOld.y + (this.curGas.posNew.y - this.curGas.posOld.y) * gt;
-          const rad = this.curGas.radOld + (this.curGas.radNew - this.curGas.radOld) * gt;
-          this.gasSnaps.push({ t, x: +x.toFixed(1), y: +y.toFixed(1), r: +rad.toFixed(1), mode: this.curGas.mode });
-        }
-      }
-    },
-
-    ensureWeapon(name) {
-      if (!name) return null;
-      if (!this.weapons[name]) {
-        this.weapons[name] = { name, shots: 0, kills: 0, heldMs: 0 };
-      }
-      return this.weapons[name];
-    },
-
-    recordKill(killNum) {
-      if (!this.active) return;
-      this.kills = Math.max(this.kills, killNum);
-      const t = Math.max(0, Math.round(performance.now() - this.startPerf));
-      const wName = this.lastActiveWeapon || 'Unknown';
-      const wRec = this.ensureWeapon(wName);
-      if (wRec) wRec.kills++;
-      this.killEvents.push({
-        t,
-        killNum,
-        weapon: wName,
-        x: this.lastPos ? +this.lastPos.x.toFixed(2) : null,
-        y: this.lastPos ? +this.lastPos.y.toFixed(2) : null,
-      });
-    },
-
-    pollDom() {
-      if (!this.active || replay.active) return;
-      const now = performance.now();
-      const dt = clamp(Math.round(now - this.lastPollAt), 0, 1000);
-      this.lastPollAt = now;
-
-      const slots = [...document.querySelectorAll('.ui-weapon-switch')];
-      let activeSlot = slots.find((el) => el.classList.contains('active') || el.classList.contains('selected'));
-      if (!activeSlot && slots.length) {
-        activeSlot = slots.reduce((best, el) => {
-          const op = parseFloat(getComputedStyle(el).opacity || '0');
-          return !best || op > best.op ? { el, op } : best;
-        }, null)?.el || null;
-      }
-      const wName = activeSlot?.querySelector('.ui-weapon-name')?.textContent?.trim() || '';
-      if (wName) {
-        const wRec = this.ensureWeapon(wName);
-        if (wRec) wRec.heldMs += dt;
-        const clipEl = document.getElementById('ui-current-clip') || document.querySelector('.ui-ammo-in-clip, #ui-ammo-current');
-        const clipVal = clipEl ? parseInt(clipEl.textContent || '', 10) : NaN;
-        if (wName === this.lastActiveWeapon && !isNaN(clipVal) && this.lastClipAmmo != null && clipVal < this.lastClipAmmo) {
-          const diff = this.lastClipAmmo - clipVal;
-          if (diff > 0 && diff <= 12 && wRec) wRec.shots += diff;
-        }
-        this.lastClipAmmo = isNaN(clipVal) ? null : clipVal;
-        this.lastActiveWeapon = wName;
-      }
-
-      const statsBox = document.getElementById('ui-stats-container') || document.querySelector('.ui-stats-container');
-      if (statsBox && isVisibleEl(statsBox)) {
-        const rankEl = document.querySelector('.ui-stats-header-rank, #ui-stats-rank');
-        const rankTxt = rankEl?.textContent?.trim() || '';
-        if (!this.placement && rankTxt && /^#\d+/.test(rankTxt)) {
-          this.placement = rankTxt.match(/^#\d+/)[0];
-        } else if (!this.placement) {
-          const winBanner = document.getElementById('ui-stats-logo');
-          if (winBanner && isVisibleEl(winBanner) && /winner|chicken/i.test(winBanner.textContent || '')) {
-            this.placement = '#1';
-          }
-        }
-        const txt = statsBox.textContent || '';
-        const dmgM = txt.match(/Damage\s*Dealt[:\s]*([\d,]+)/i);
-        if (dmgM) this.damageDealt = Math.max(this.damageDealt, parseInt(dmgM[1].replace(/,/g, ''), 10) || 0);
-        const tkM = txt.match(/Damage\s*Taken[:\s]*([\d,]+)/i);
-        if (tkM) this.damageTaken = Math.max(this.damageTaken, parseInt(tkM[1].replace(/,/g, ''), 10) || 0);
-        this.finalize(true);
-      }
-    },
-
-    buildSummary() {
-      const durationMs = Math.max(
-        this.timeAlive * 1000,
-        this.trail.length ? this.trail[this.trail.length - 1].t : 0,
-        Math.round(performance.now() - this.startPerf)
-      );
-      const weapons = Object.values(this.weapons)
-        .filter((w) => w.name && (w.shots > 0 || w.kills > 0 || w.heldMs >= 1500))
-        .sort((a, b) => (b.kills - a.kills) || (b.shots - a.shots) || (b.heldMs - a.heldMs));
-      return {
-        id: this.id || ('m_' + Date.now()),
-        createdAt: this.createdAt || Date.now(),
-        durationMs,
-        mapName: this.pktState.map?.mapName || 'main',
-        map: this.pktState.map || { mapName: 'main', width: 720, height: 720, shoreInset: 48, grassInset: 18, rivers: [], places: [] },
-        placement: this.placement || '',
-        kills: this.kills || 0,
-        damageDealt: this.damageDealt || 0,
-        damageTaken: this.damageTaken || 0,
-        timeAlive: this.timeAlive || Math.round(durationMs / 1000),
-        trail: this.trail.slice(),
-        gasSnaps: this.gasSnaps.slice(),
-        killEvents: this.killEvents.slice(),
-        weapons,
-      };
-    },
-
-    finalize(showPill = true) {
-      if (!this.active) return;
-      const summary = this.buildSummary();
-      if (!summary.trail.length && summary.durationMs < 3000) return;
-      this.lastSummary = summary;
-      if (!this.finalized) {
-        this.finalized = true;
-        saveMatchSummaryToHistory(summary);
-        if (menuOpen && activeTab === 'extras') renderTab();
-      } else {
-        saveMatchSummaryToHistory(summary);
-      }
-      if (showPill && S.ui.postGamePill && !this.pillDismissed && ui.matchPill) {
-        const theme = getMapTheme(summary.mapName);
-        ui.matchPillText.textContent = `Match Review · ${theme.label}${summary.placement ? ' ' + summary.placement : ''} · ${summary.kills}K`;
-        ui.matchPill.hidden = false;
-      }
-    },
-
-    finish() {
-      if (!this.active) return;
-      this.finalize(true);
-      this.active = false;
-    },
-  };
-
-  let mrPlaybackRaf = 0;
-  function stopMatchTimelapseLoop() {
-    if (mrPlaybackRaf) {
-      cancelAnimationFrame(mrPlaybackRaf);
-      mrPlaybackRaf = 0;
-    }
-  }
-
-  function openMatchSummaryModal(summary) {
-    if (!summary || !ui.matchReviewOverlay) return;
-    stopMatchTimelapseLoop();
-
-    const theme = getMapTheme(summary.mapName);
-    const map = summary.map || { width: 720, height: 720, shoreInset: 48, grassInset: 18, rivers: [], places: [] };
-    const mw = Math.max(200, Number(map.width) || 720);
-    const mh = Math.max(200, Number(map.height) || 720);
-    const totalMs = Math.max(1000, Number(summary.durationMs) || (summary.trail?.length ? summary.trail[summary.trail.length - 1].t : 1000));
-    const survSec = Math.max(1, summary.timeAlive || Math.round(totalMs / 1000));
-    const dpm = summary.damageDealt ? Math.round((summary.damageDealt / survSec) * 60) : 0;
-    const dpk = summary.kills > 0 && summary.damageDealt ? Math.round(summary.damageDealt / summary.kills) : summary.damageDealt;
-
-    ui.mrTitle.textContent = '';
-    ui.mrTitle.append(
-      document.createTextNode('📊 Match Review & Map Timelapse '),
-      h('span', { class: 'mr-mode-badge' }, theme.label)
-    );
-    ui.mrSub.textContent = `${new Date(summary.createdAt || Date.now()).toLocaleString()} · ${mw}×${mh} map · ${summary.trail?.length || 0} path samples`;
-
-    ui.mrBody.textContent = '';
-
-    const kpiRow = h('div', { class: 'mr-kpis' },
-      h('div', { class: 'mr-kpi' }, h('div', { class: 'mr-kpi-lbl' }, 'Placement'), h('div', { class: 'mr-kpi-val' }, summary.placement || '--')),
-      h('div', { class: 'mr-kpi' }, h('div', { class: 'mr-kpi-lbl' }, 'Kills'), h('div', { class: 'mr-kpi-val' }, String(summary.kills || 0))),
-      h('div', { class: 'mr-kpi' }, h('div', { class: 'mr-kpi-lbl' }, 'Damage Dealt'), h('div', { class: 'mr-kpi-val' }, String(summary.damageDealt || 0))),
-      h('div', { class: 'mr-kpi' }, h('div', { class: 'mr-kpi-lbl' }, 'Damage Taken'), h('div', { class: 'mr-kpi-val' }, String(summary.damageTaken || 0))),
-      h('div', { class: 'mr-kpi' }, h('div', { class: 'mr-kpi-lbl' }, 'Survived'), h('div', { class: 'mr-kpi-val' }, fmtShortDuration(survSec * 1000))),
-      h('div', { class: 'mr-kpi' }, h('div', { class: 'mr-kpi-lbl' }, 'Dmg / Min'), h('div', { class: 'mr-kpi-val' }, String(dpm))),
-      h('div', { class: 'mr-kpi' }, h('div', { class: 'mr-kpi-lbl' }, 'Dmg / Kill'), h('div', { class: 'mr-kpi-val' }, String(dpk)))
-    );
-
-    const canvas = h('canvas', { class: 'mr-canvas' });
-    const canvasWrap = h('div', { class: 'mr-canvas-wrap' }, canvas);
-    const timeLabel = h('span', { class: 'hint' }, `00:00 / ${fmtShortDuration(totalMs)}`);
-    const scrub = h('input', { type: 'range', class: 'mr-scrub', min: 0, max: totalMs, value: totalMs });
-    let curTime = totalMs;
-    let playing = summary.trail && summary.trail.length > 1;
-    let speed = 4;
-    let fullTrail = false;
-    if (playing) { curTime = 0; scrub.value = 0; }
-
-    const playBtn = h('button', { class: 'btn active' }, playing ? '⏸ Pause' : '▶ Play');
-    const trailModeBtn = h('button', { class: 'btn' }, 'Trail: Fading');
-    const speedBtns = [1, 2, 4, 8, 16].map((sp) => h('button', {
-      class: 'btn' + (sp === speed ? ' active' : ''),
-      onclick: () => {
-        speed = sp;
-        speedBtns.forEach((x, idx) => x.classList.toggle('active', [1, 2, 4, 8, 16][idx] === sp));
-      },
-    }, `${sp}x`));
-
-    playBtn.addEventListener('click', () => {
-      playing = !playing;
-      if (playing && curTime >= totalMs) curTime = 0;
-      playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
-    });
-    trailModeBtn.addEventListener('click', () => {
-      fullTrail = !fullTrail;
-      trailModeBtn.textContent = fullTrail ? 'Trail: Full Path' : 'Trail: Fading';
-      drawMap();
-    });
-    scrub.addEventListener('input', () => {
-      curTime = Number(scrub.value) || 0;
-      drawMap();
-    });
-
-    const mapBox = h('div', { class: 'mr-box' },
-      h('div', { class: 'mr-box-title' }, h('span', {}, `🗺️ Map Timelapse (${theme.label})`), timeLabel),
-      canvasWrap,
-      scrub,
-      h('div', { class: 'mr-ctrls' },
-        playBtn,
-        h('button', { class: 'btn', onclick: () => { curTime = 0; scrub.value = 0; playing = true; playBtn.textContent = '⏸ Pause'; drawMap(); } }, '↺ Replay'),
-        trailModeBtn,
-        ...speedBtns
-      )
-    );
-
-    const wList = h('div', { class: 'mr-wlist' });
-    const weapons = summary.weapons || [];
-    if (!weapons.length) {
-      wList.append(h('div', { class: 'hint' }, 'No weapon usage recorded for this match.'));
-    } else {
-      const maxScore = Math.max(1, ...weapons.map((w) => (w.kills * 100) + w.shots + Math.round(w.heldMs / 1000)));
-      weapons.forEach((w) => {
-        const col = WEAPON_COLORS[w.name] || 'var(--accent)';
-        const score = (w.kills * 100) + w.shots + Math.round(w.heldMs / 1000);
-        const pct = Math.max(8, Math.round((score / maxScore) * 100));
-        wList.append(h('div', { class: 'mr-wrow' },
-          h('div', { class: 'mr-wtop' },
-            h('span', { class: 'mr-wname' }, h('span', { class: 'mr-wdot', style: `background:${col};` }), w.name),
-            h('span', {}, `${w.kills || 0} kills`)
-          ),
-          h('div', { class: 'mr-wmeta' },
-            h('span', {}, `Shots: ${w.shots || 0}`),
-            h('span', {}, `Held: ${fmtShortDuration(w.heldMs || 0)}`)
-          ),
-          h('div', { class: 'mr-wbar' }, h('div', { class: 'mr-wbar-fill', style: `width:${pct}%;background:${col};` }))
-        ));
-      });
-    }
-
-    const weaponBox = h('div', { class: 'mr-box' },
-      h('div', { class: 'mr-box-title' }, h('span', {}, '🔫 Weapon & Combat Breakdown'), h('span', { class: 'hint' }, `${weapons.length} tracked`)),
-      wList,
-      h('div', { class: 'hint', style: 'margin-top:4px;line-height:1.4;' },
-        'Total damage dealt/taken comes from match stats. Shots fired, active time, and kills are tracked live per equipped weapon.'
-      )
-    );
-
-    ui.mrBody.append(kpiRow, h('div', { class: 'mr-grid' }, mapBox, weaponBox));
-    ui.matchReviewOverlay.hidden = false;
-
-    const drawMap = () => {
-      const rect = canvas.getBoundingClientRect();
-      const size = Math.max(240, Math.round(rect.width || 420));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
-        canvas.width = size * dpr;
-        canvas.height = size * dpr;
-      }
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const toX = (wx) => (wx / mw) * size;
-      const toY = (wy) => size - (wy / mh) * size;
-
-      ctx.fillStyle = theme.ocean;
-      ctx.fillRect(0, 0, size, size);
-
-      const shore = Number(map.shoreInset) || 48;
-      const grass = Number(map.grassInset) || 18;
-      ctx.fillStyle = theme.beach;
-      ctx.fillRect(toX(shore), toY(mh - shore), toX(mw - shore * 2), (mh - shore * 2) / mh * size);
-
-      const gi = shore + grass;
-      ctx.fillStyle = theme.grass;
-      ctx.fillRect(toX(gi), toY(mh - gi), toX(mw - gi * 2), (mh - gi * 2) / mh * size);
-
-      ctx.strokeStyle = theme.grid;
-      ctx.lineWidth = 1;
-      for (let g = 1; g < 6; g++) {
-        const p = (size / 6) * g;
-        ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, size); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(size, p); ctx.stroke();
-      }
-
-      for (const rv of map.rivers || []) {
-        if (!rv.pts || rv.pts.length < 2) continue;
-        ctx.strokeStyle = theme.river;
-        ctx.lineWidth = Math.max(2, (rv.w / mw) * size);
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        rv.pts.forEach((p, idx) => {
-          const px = toX(p.x), py = toY(p.y);
-          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        });
-        ctx.stroke();
-      }
-
-      ctx.font = '700 10px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      for (const pl of map.places || []) {
-        if (!pl.name) continue;
-        const px = pl.x * size;
-        const py = size - pl.y * size;
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        ctx.fillText(pl.name, px + 1, py + 1);
-        ctx.fillStyle = 'rgba(255,255,255,0.88)';
-        ctx.fillText(pl.name, px, py);
-      }
-
-      const gasList = summary.gasSnaps || [];
-      let gas = null;
-      for (let i = 0; i < gasList.length; i++) {
-        if (gasList[i].t <= curTime) gas = gasList[i];
-        else break;
-      }
-      if (gas && gas.r > 0) {
-        const gx = toX(gas.x), gy = toY(gas.y), gr = (gas.r / mw) * size;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, size, size);
-        ctx.arc(gx, gy, gr, 0, Math.PI * 2, true);
-        ctx.fillStyle = 'rgba(220, 38, 38, 0.24)';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      const pts = summary.trail || [];
-      if (pts.length) {
-        const vis = [];
-        for (const pt of pts) {
-          if (pt.t <= curTime) vis.push(pt);
-          else break;
-        }
-        if (vis.length > 1) {
-          const tailWindowMs = 28000;
-          for (let i = 1; i < vis.length; i++) {
-            const a = vis[i - 1], b = vis[i];
-            const age = curTime - b.t;
-            const alpha = fullTrail ? 0.78 : clamp(1 - age / tailWindowMs, 0.14, 0.95);
-            ctx.strokeStyle = theme.trail;
-            ctx.globalAlpha = alpha;
-            ctx.lineWidth = fullTrail ? 2.5 : (1.5 + alpha * 2.2);
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(toX(a.x), toY(a.y));
-            ctx.lineTo(toX(b.x), toY(b.y));
-            ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-        }
-
-        const head = vis[vis.length - 1] || pts[0];
-        if (head) {
-          const hx = toX(head.x), hy = toY(head.y);
-          ctx.beginPath();
-          ctx.arc(hx, hy, 10, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255,255,255,0.22)';
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(hx, hy, 5.2, 0, Math.PI * 2);
-          ctx.fillStyle = theme.trail;
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-        }
-      } else {
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        ctx.fillRect(size * 0.15, size * 0.44, size * 0.7, 36);
-        ctx.fillStyle = '#fff';
-        ctx.font = '600 12px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('No path points captured for this match', size / 2, size * 0.44 + 22);
-      }
-
-      for (const ke of summary.killEvents || []) {
-        if (ke.t > curTime || ke.x == null || ke.y == null) continue;
-        const kx = toX(ke.x), ky = toY(ke.y);
-        ctx.beginPath();
-        ctx.arc(kx, ky, 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#ef4444';
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = '#fff';
-        ctx.stroke();
-      }
-
-      timeLabel.textContent = `${fmtShortDuration(curTime)} / ${fmtShortDuration(totalMs)}`;
-    };
-
-    let lastFrame = performance.now();
-    const step = (now) => {
-      if (ui.matchReviewOverlay.hidden) {
-        stopMatchTimelapseLoop();
-        return;
-      }
-      const dt = now - lastFrame;
-      lastFrame = now;
-      if (playing) {
-        curTime = Math.min(totalMs, curTime + dt * speed);
-        scrub.value = Math.round(curTime);
-        if (curTime >= totalMs) {
-          playing = false;
-          playBtn.textContent = '▶ Play';
-        }
-      }
-      drawMap();
-      mrPlaybackRaf = requestAnimationFrame(step);
-    };
-    drawMap();
-    mrPlaybackRaf = requestAnimationFrame(step);
   }
 
   /* Web Audio Kill Sound Synthesizer */
@@ -2585,13 +1721,6 @@
     setVanillaReplaysModal(false);
     if (!isReplaySock) {
       try { hookOutgoingEmotes(ws); } catch (_) {}
-      ws.addEventListener('message', (ev) => {
-        if (ev.data instanceof Blob) {
-          ev.data.arrayBuffer().then((buf) => matchTracker.onPacket(buf)).catch(() => {});
-        } else {
-          matchTracker.onPacket(ev.data);
-        }
-      });
     }
 
     let rec = null;
@@ -2674,10 +1803,7 @@
       if (rec) rec.startPerf = performance.now();
       net.matchStart = performance.now();
       net.lastKills = 0;
-      if (!isReplaySock) {
-        matchTracker.start(url);
-        startPing();
-      }
+      if (!isReplaySock) startPing();
       applyVisuals();
       refreshReplayUI();
     });
@@ -2689,7 +1815,6 @@
       }
 
       if (net.gameWs !== ws) return;
-      if (!isReplaySock) matchTracker.finish();
       net.gameWs = null;
       net.gameUrl = null;
       net.matchStart = 0;
@@ -8363,47 +7488,6 @@ select:focus { border-color: #67a646; }
 .ch-inv-msg { font-size: 13px; margin-bottom: 10px; line-height: 1.35; }
 .ch-inv-actions { display: flex; gap: 8px; }
 .ch-inv-actions .btn { flex: 1; padding: 6px 10px; font-size: 12px; }
-
-/* Post-Game Map Timelapse & Weapon Breakdown */
-.mr-pill { position: fixed; right: 18px; bottom: 18px; z-index: 45; pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; background: rgba(16, 16, 22, 0.94); border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent); color: #fff; font: 700 12px system-ui, -apple-system, sans-serif; box-shadow: 0 12px 32px rgba(0,0,0,0.62); cursor: pointer; backdrop-filter: blur(8px); transition: transform .15s ease, border-color .15s ease; }
-.mr-pill:hover { transform: translateY(-2px); border-color: var(--accent); }
-.mr-pill[hidden] { display: none; }
-.mr-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-.mr-pill-x { all: unset; margin-left: 4px; padding: 0 4px; opacity: 0.6; font-size: 13px; cursor: pointer; }
-.mr-pill-x:hover { opacity: 1; }
-.mr-overlay { position: fixed; inset: 0; z-index: 105; pointer-events: auto; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(7,6,12,0.82); backdrop-filter: blur(6px); }
-.mr-overlay[hidden] { display: none; }
-.mr-card { width: min(960px, calc(100vw - 28px)); max-height: calc(100vh - 28px); display: flex; flex-direction: column; overflow: hidden; border-radius: 13px; background: rgba(19, 17, 28, 0.99); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); box-shadow: 0 20px 60px rgba(0,0,0,0.78); color: #fff; }
-.mr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); flex-wrap: wrap; }
-.mr-title { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.mr-mode-badge { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 24%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); color: #fff; text-transform: uppercase; letter-spacing: 0.05em; }
-.mr-sub { font-size: 11px; color: rgba(255,255,255,0.52); margin-top: 2px; }
-.mr-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
-.mr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-.mr-kpi { padding: 9px 11px; border-radius: 9px; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); }
-.mr-kpi-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.52); }
-.mr-kpi-val { font-size: 18px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.mr-grid { display: grid; grid-template-columns: minmax(290px, 1.08fr) minmax(260px, 0.92fr); gap: 14px; align-items: start; }
-@media (max-width: 780px) { .mr-grid { grid-template-columns: 1fr; } }
-.mr-box { padding: 11px 12px; border-radius: 10px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 9px; }
-.mr-box-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(255,255,255,0.65); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.mr-canvas-wrap { position: relative; width: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); background: #0e1726; }
-.mr-canvas { width: 100%; height: 100%; display: block; }
-.mr-ctrls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.mr-scrub { flex: 1 1 100%; accent-color: var(--accent); cursor: pointer; }
-.mr-wlist { display: flex; flex-direction: column; gap: 7px; }
-.mr-wrow { padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); }
-.mr-wtop { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; }
-.mr-wname { display: flex; align-items: center; gap: 7px; }
-.mr-wdot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-.mr-wmeta { font-size: 11px; color: rgba(255,255,255,0.64); font-variant-numeric: tabular-nums; margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
-.mr-wbar { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.09); overflow: hidden; margin-top: 6px; }
-.mr-wbar-fill { height: 100%; border-radius: 999px; }
-.mr-hist-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-.mr-hist-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); }
-.mr-hist-info { min-width: 0; }
-.mr-hist-title { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-hist-sub { font-size: 11px; color: rgba(255,255,255,0.58); margin-top: 2px; }
 `;
 
 
@@ -8593,19 +7677,8 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.5.0',
-              date: 'Current',
-              title: 'Post-Game Map Timelapse & Weapon Breakdown',
-              items: [
-                'Post-game Map Timelapse: records your match path, kills, red-zone gas circle, rivers, places, and mode terrain (Classic, Woods, Desert, Cobalt, Winter, Halloween, Savannah, Potato, 50v50) and lets you scrub or play back your route with a glowing trail dot.',
-                'Weapon & Combat Breakdown: tracks active weapon time, shots fired, kills per weapon, total damage dealt/taken, damage/min, and damage/kill in the post-game Match Review modal.',
-                'Match History: saves up to 15 recent match summaries locally under Extras > Match History & Timelapse, and adds a 🗺️ Map button to saved replays in the Replay tab to generate a timelapse from any saved replay.',
-                'Added a non-blocking post-game Match Review pill after matches end (toggleable in Interface settings).',
-              ],
-            },
-            {
               version: '2.4.0',
-              date: 'Previous',
+              date: 'Current',
               title: 'Wallpaper Only In Lobby, Ping Fix & A Real Debug Console',
               items: [
                 'The animated wallpaper now only shows on the main menu and in your team lobby. It no longer appears on the leaderboards, stats pages or anywhere else on survev.io, and "lobby only" particles follow the same rule.',
@@ -8958,7 +8031,6 @@ select:focus { border-color: #67a646; }
         { type: 'toggle', path: 'ui.hideNews', label: 'Hide news feed' },
         { type: 'toggle', path: 'ui.hideKillfeed', label: 'Hide killfeed' },
         { type: 'toggle', path: 'ui.hideKillLeader', label: 'Hide kill leader panel' },
-        { type: 'toggle', path: 'ui.postGamePill', label: 'Show post-game Match Review button', hint: 'Displays a floating Match Review & Map Timelapse button when a match ends' },
       ],
     },
     {
@@ -8968,8 +8040,6 @@ select:focus { border-color: #67a646; }
         { section: 'Keystrokes Display' },
         { type: 'toggle', path: 'hud.keystrokes', label: 'Show keystrokes (WASD & Mouse buttons)' },
         { type: 'toggle', path: 'hud.cps', label: 'Clicks per second (CPS) counter' },
-        { section: 'Match History & Map Timelapse' },
-        { type: 'matchHistory' },
         { type: 'extrasSecret' },
       ],
     },
@@ -9049,53 +8119,6 @@ select:focus { border-color: #67a646; }
 
   function buildRow(r) {
     if (r.section) return h('div', { class: 'section' }, r.section);
-    if (r.type === 'matchHistory') {
-      const listWrap = h('div', { class: 'mr-hist-list' });
-      const drawHist = () => {
-        listWrap.textContent = '';
-        const list = loadMatchHistory();
-        if (!list.length) {
-          listWrap.append(h('div', { class: 'hint' }, 'No matches recorded yet. Finish a match or click 🗺️ Map on any saved replay!'));
-          return;
-        }
-        list.forEach((m) => {
-          const theme = getMapTheme(m.mapName);
-          const sub = [
-            theme.label,
-            m.placement || '--',
-            `${m.kills || 0} kills`,
-            `${m.damageDealt || 0} dmg`,
-            fmtShortDuration(m.durationMs || 0),
-            new Date(m.createdAt || Date.now()).toLocaleString(),
-          ].join(' · ');
-          listWrap.append(h('div', { class: 'mr-hist-item' },
-            h('div', { class: 'mr-hist-info' },
-              h('div', { class: 'mr-hist-title' }, `${theme.label} · ${m.placement || 'Match'} (${m.kills || 0} kills)`),
-              h('div', { class: 'mr-hist-sub' }, sub)
-            ),
-            h('button', {
-              class: 'btn active',
-              onclick: () => openMatchSummaryModal(m),
-            }, '🗺️ Timelapse')
-          ));
-        });
-      };
-      drawHist();
-      return h('div', { class: 'row', style: 'display:block;' },
-        h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;' },
-          h('span', { class: 'hint' }, 'Saved locally (last 15 matches)'),
-          h('button', {
-            class: 'btn danger',
-            onclick: () => {
-              clearMatchHistory();
-              drawHist();
-              toast('Match history cleared');
-            },
-          }, 'Clear History')
-        ),
-        listWrap
-      );
-    }
     if (r.type === 'extrasSecret') {
       const btn = h('button', {
         class: 'ch-secret-btn',
@@ -9898,19 +8921,6 @@ select:focus { border-color: #67a646; }
             setTimeout(() => triggerWatchReplay(rec), 60);
           },
         }, 'Watch'),
-        h('button', {
-          class: 'btn rbtn',
-          title: 'Open Map Timelapse & Weapon Breakdown from this replay',
-          onclick: (e) => {
-            e.stopPropagation();
-            const sum = extractMatchSummaryFromPackets(rec.packets, rec.meta, rec.createdAt, rec.durationMs);
-            if (!sum || !sum.trail.length) {
-              toast('No map/trail packets found in this replay');
-              return;
-            }
-            openMatchSummaryModal(sum);
-          },
-        }, '🗺️ Map'),
         h('button', {
           class: 'btn rbtn star' + (rec.favorite ? ' fav-on' : ''),
           title: rec.favorite ? 'Unfavourite' : 'Favourite (Never auto-deleted)',
@@ -10824,7 +9834,6 @@ select:focus { border-color: #67a646; }
       const curKills = parseInt(killEl.textContent || '0', 10);
       if (!isNaN(curKills) && curKills > net.lastKills) {
         net.lastKills = curKills;
-        if (!replay.active) matchTracker.recordKill(curKills);
         if (S.visuals.killSound) playKillSound();
         if (replay.recording && !replay.active && S.replay.killMarkers) {
           const t = Math.max(0, Math.round(performance.now() - replay.recording.startPerf));
@@ -13652,41 +12661,6 @@ select:focus { border-color: #67a646; }
     ui.toast = h('div', { class: 'toast' });
     ui.chessInvite = h('div', { class: 'ch-invite', hidden: true });
 
-    ui.matchPillText = h('span', {}, 'Match Review & Map Timelapse');
-    const pillClose = h('button', {
-      class: 'mr-pill-x',
-      title: 'Dismiss',
-      onclick: (e) => {
-        e.stopPropagation();
-        matchTracker.pillDismissed = true;
-        ui.matchPill.hidden = true;
-      },
-    }, '✕');
-    ui.matchPill = h('div', { class: 'mr-pill', hidden: true }, h('span', { class: 'mr-pill-dot' }), ui.matchPillText, pillClose);
-    ui.matchPill.addEventListener('click', () => {
-      if (matchTracker.lastSummary) openMatchSummaryModal(matchTracker.lastSummary);
-    });
-
-    ui.mrTitle = h('div', { class: 'mr-title' }, 'Match Review');
-    ui.mrSub = h('div', { class: 'mr-sub' });
-    const mrClose = h('button', {
-      class: 'x',
-      title: 'Close',
-      onclick: () => {
-        ui.matchReviewOverlay.hidden = true;
-        stopMatchTimelapseLoop();
-      },
-    }, '✕');
-    ui.mrBody = h('div', { class: 'mr-scroll' });
-    const mrCard = h('div', { class: 'mr-card' }, h('div', { class: 'mr-head' }, h('div', {}, ui.mrTitle, ui.mrSub), mrClose), ui.mrBody);
-    ui.matchReviewOverlay = h('div', { class: 'mr-overlay', hidden: true }, mrCard);
-    ui.matchReviewOverlay.addEventListener('click', (e) => {
-      if (e.target === ui.matchReviewOverlay) {
-        ui.matchReviewOverlay.hidden = true;
-        stopMatchTimelapseLoop();
-      }
-    });
-
     const isolate = (el, evs) => evs.forEach((ev) => el.addEventListener(ev, (e) => e.stopPropagation()));
     isolate(backdrop, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
     isolate(win, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'keypress']);
@@ -13696,9 +12670,6 @@ select:focus { border-color: #67a646; }
     isolate(ui.emoteHud, ['mousedown', 'mouseup', 'click', 'dblclick', 'pointerdown', 'pointerup']);
     isolate(ui.replayHud, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
     isolate(ui.specCard, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
-    isolate(ui.matchPill, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
-    isolate(ui.matchReviewOverlay, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'keypress']);
-    ui.matchReviewOverlay.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
 
     win.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
     ui.playlistModal.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
@@ -13715,8 +12686,6 @@ select:focus { border-color: #67a646; }
       win,
       ui.playlistModal,
       ui.chessInvite,
-      ui.matchPill,
-      ui.matchReviewOverlay,
       ui.toast
     );
     document.body.appendChild(root);
@@ -13745,7 +12714,6 @@ select:focus { border-color: #67a646; }
       readBars();
       updateWeaponBorders();
       checkKillEventsAndKillfeed();
-      matchTracker.pollDom();
       updateServerDropdownPings();
       updateLobbyReplaysButton();
       syncLobbyWallpaper();
