@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.6.1
+// @version      2.7.0
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -865,7 +865,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.6.1';
+  const VERSION = '2.7.0';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -9726,8 +9726,19 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.5.0',
+              version: '2.7.0',
               date: 'Current',
+              title: 'Every Emote Is Known Automatically',
+              items: [
+                'The client now has the full emote list built in (all 189 emotes, with their icons and names). Upload a sound for any emote in Emote Sounds and use the emote in a match: it just works, with no scanning or "Link wheel" step.',
+                'The game tells the client which emote you used by number, and the built-in list turns that number into the emote. The wheel is only used to double-check the list.',
+                'Safety net: if the game is ever updated so its emote numbers no longer match, the client notices after a few emotes, switches the built-in list off for that session, and goes back to learning emotes from the wheel. The Debug tab shows how many emotes matched.',
+                '"Link wheel" and "Scan Loadout" still work and are kept as the fallback.',
+              ],
+            },
+            {
+              version: '2.5.0',
+              date: 'Previous',
               title: 'Post-Game Map Timelapse & Weapon Breakdown',
               items: [
                 'Post-game Map Timelapse: records your match path, kills, red-zone gas circle, rivers, places, and mode terrain (Classic, Woods, Desert, Cobalt, Winter, Halloween, Savannah, Potato, 50v50) and lets you scrub or play back your route with a glowing trail dot.',
@@ -10871,7 +10882,9 @@ select:focus { border-color: #67a646; }
         ['Volume', S.music.volume + '%'],
       ]),
       card('Emote sounds', S.emoteSfx.enabled ? 'On' : 'Off', S.emoteSfx.enabled ? 'on' : '', [
-        ['Emote ids learned', emoteNet.idToKey.size],
+        ['Built-in emote table', `${builtinEmoteById.size} emotes · ${isEmoteTableTrusted() ? 'in use' : 'switched off'}`],
+        ['Table vs wheel', `${emoteNet.tableMatches} match · ${emoteNet.tableMismatches} differ`],
+        ['Extra ids learned', emoteNet.idToKey.size],
         ['Emotes sent', `${emoteNet.emoteCount}${emoteNet.lastEmoteAt ? ' · ' + ago(emoteNet.lastEmoteAt) : ''}`],
         ['Pings ignored', `${emoteNet.pingCount}${emoteNet.lastPingAt ? ' · ' + ago(emoteNet.lastPingAt) : ''}`],
         ['Sync channel', emoteNet.status],
@@ -12850,6 +12863,209 @@ select:focus { border-color: #67a646; }
   ];
   const DIR_TO_SLOT = { top: 0, right: 1, bottom: 2, left: 3 };
 
+  // Built-in emote id table, generated from the open-source survev game definitions (survev/survev @ 740d7bf).
+  // The game sends every emote as a numeric id (its position in the game's object list), so with this table
+  // the client knows which emote was used straight from the packet: no scanning or "link wheel" step needed.
+  // One row per emote: id|icon key|name|icon file ('' when the emote has no unique icon).
+  const BUILTIN_EMOTE_TABLE = `109|emote-medical-healthkit|Medical Healthkit|emote-medical-healthkit
+110|ammo-box|Ammo Box|ammo-box
+111|ammo-9mm|Ammo 9mm|ammo-9mm
+112|ammo-12gauge|Ammo 12gauge|ammo-12gauge
+113|ammo-762mm|Ammo 762mm|ammo-762mm
+114|ammo-556mm|Ammo 556mm|ammo-556mm
+115|ammo-50ae|Ammo 50ae|ammo-50ae
+116|ammo-308sub|Ammo 308sub|ammo-308sub
+117|ammo-flare|Ammo Flare|ammo-flare
+118|ammo-45acp|Ammo 45acp|ammo-45acp
+119|loot|Loot|
+120|trick-nothing|Trick Nothing|
+121|trick-size|Trick Size|
+122|trick-m9|Trick M9|
+123|trick-chatty|Trick Chatty|
+124|trick-drain|Trick Drain|
+125|treat-9mm|Treat 9mm|
+126|treat-12g|Treat 12g|
+127|treat-556|Treat 556|
+128|treat-762|Treat 762|
+129|treat-super|Treat Super|
+130|bugle-inspiration-red|Bugle Inspiration Red|bugle-inspiration-red
+131|bugle-final-red|Bugle Final Red|bugle-final-red
+132|bugle-inspiration-blue|Bugle Inspiration Blue|bugle-inspiration-blue
+133|bugle-final-blue|Bugle Final Blue|bugle-final-blue
+134|thumbs-up|Thumbs Up|thumbs-up
+135|face-sad|Sad Face|face-sad
+136|face-happy|Happy Face|face-happy
+137|face-boffy|Boffy|face-boffy
+138|face-sadboffy|Sad Boffy|face-sadboffy
+139|surviv|Surviv Logo|surviv
+140|gg|GG|gg
+141|question|Question Mark|question
+142|tombstone|Tombstone|tombstone
+143|face-joy|Joyful Face|face-joy
+144|face-sob|Sobbing Face|face-sob
+145|face-thinking|Thonk|face-thinking
+146|flag-united-states-of-america|Flag United States|flag-united-states-of-america
+147|flag-thailand|Flag Thailand|flag-thailand
+148|flag-germany|Flag Germany|flag-germany
+149|flag-france|Flag France|flag-france
+150|flag-south-korea|Flag South Korea|flag-south-korea
+151|flag-brazil|Flag Brazil|flag-brazil
+152|flag-canada|Flag Canada|flag-canada
+153|flag-spain|Flag Spain|flag-spain
+154|flag-russia|Flag Russia|flag-russia
+155|flag-mexico|Flag Mexico|flag-mexico
+156|flag-republic-of-poland|Flag Poland|flag-republic-of-poland
+157|flag-united-kingdom|Flag United Kingdom|flag-united-kingdom
+158|flag-colombia|Flag Colombia|flag-colombia
+159|flag-ukraine|Flag Ukraine|flag-ukraine
+160|flag-turkey|Flag Turkey|flag-turkey
+161|flag-philippines|Flag Philippines|flag-philippines
+162|flag-czech-republic|Flag Czechia|flag-czech-republic
+163|flag-peru|Flag Peru|flag-peru
+164|flag-austria|Flag Austria|flag-austria
+165|flag-argentina|Flag Argentina|flag-argentina
+166|flag-japan|Flag Japan|flag-japan
+167|flag-venezuela|Flag Venezuela|flag-venezuela
+168|flag-vietnam|Flag Vietnam|flag-vietnam
+169|flag-switzerland|Flag Switzerland|flag-switzerland
+170|flag-netherlands|Flag Netherlands|flag-netherlands
+171|flag-china|Flag China|flag-china
+172|flag-taiwan|Flag Taiwan|flag-taiwan
+173|flag-chile|Flag Chile|flag-chile
+174|flag-australia|Flag Australia|flag-australia
+175|flag-denmark|Flag Denmark|flag-denmark
+176|flag-italy|Flag Italy|flag-italy
+177|flag-sweden|Flag Sweden|flag-sweden
+178|flag-ecuador|Flag Ecuador|flag-ecuador
+179|flag-slovakia|Flag Slovakia|flag-slovakia
+180|flag-hungary|Flag Hungary|flag-hungary
+181|flag-romania|Flag Romania|flag-romania
+182|flag-hong-kong|Flag Hong Kong|flag-hong-kong
+183|flag-indonesia|Flag Indonesia|flag-indonesia
+184|flag-finland|Flag Finland|flag-finland
+185|flag-norway|Flag Norway|flag-norway
+186|flag-bosnia-and-herzegovina|Flag Bosnia|flag-bosnia-and-herzegovina
+187|flag-libya|Flag Libya|flag-libya
+188|heart|Heart|heart
+189|sleepy|Zzz|sleepy
+190|flex|Flex|flex
+191|face-angry|Angry Face|face-angry
+192|face-upsidedown|Upside Down Face|face-upsidedown
+193|teabag|Teabag|teabag
+194|face-alien|Alien Face|face-alien
+195|flag-belarus|Flag Belarus|flag-belarus
+196|flag-belgium|Flag Belgium|flag-belgium
+197|flag-kazakhstan|Flag Kazakhstan|flag-kazakhstan
+198|egg|Egg|egg
+199|police|Police Insignia|police
+200|face-dab|Dab Face|face-dab
+201|flag-malaysia|Flag Malaysia|flag-malaysia
+202|flag-new-zealand|Flag New Zealand|flag-new-zealand
+203|logo-surviv|PARMA|logo-surviv
+204|logo-egg|The Egg|logo-egg
+205|logo-swine|The Swine|logo-swine
+206|logo-hydra|The Hydra|logo-hydra
+207|logo-storm|The Storm|logo-storm
+208|flag-honduras|Flag Honduras|flag-honduras
+209|logo-caduceus|The Caduceus|logo-caduceus
+210|face-imp|Imp Face|face-imp
+211|face-monocle|Monocole Face|face-monocle
+212|face-sunglass|Sunglasses Face|face-sunglass
+213|face-headshot|Headshot!|face-headshot
+214|potato|Potato|potato
+215|tomato|Tomato|tomato
+216|cake|Cake|cake
+217|leek|Leek|leek
+218|eggplant|Eggplant|eggplant
+219|baguette|Baguette|baguette
+220|chick|Chick|chick
+221|flag-bolivia|Flag Bolivia|flag-bolivia
+222|flag-croatia|Flag Croatia|flag-croatia
+223|flag-india|Flag India|flag-india
+224|flag-georgia|Flag Georgia|flag-georgia
+225|flag-greece|Flag Greece|flag-greece
+226|flag-guatemala|Flag Guatemala|flag-guatemala
+227|flag-portugal|Flag Portugal|flag-portugal
+228|flag-serbia|Flag Serbia|flag-serbia
+229|flag-singapore|Flag Singapore|flag-singapore
+230|flag-trinidad-and-tobago|Flag Trinidad and Tobago|flag-trinidad-and-tobago
+231|flag-uruguay|Flag Uruguay|flag-uruguay
+232|logo-conch|The Conch|logo-conch
+233|pineapple|Pineapple|pineapple
+234|coconut|Coconut|coconut
+235|crab|Crab|crab
+236|whale|Whale|whale
+237|logo-meteor|The Meteor|logo-meteor
+238|salt|Salt Shaker|salt
+239|face-disappoint|Disappointed Face|face-disappoint
+240|logo-crossing|The Crossing|logo-crossing
+241|fish|Fish|fish
+242|campfire|Campfire|campfire
+243|chicken-dinner|Chicken Dinner|chicken-dinner
+244|cattle|Cattle Skull|cattle
+245|ice-cream|Ice Cream|ice-cream
+246|cupcake|Cupcake|cupcake
+247|donut|Donut|donut
+248|logo-hatchet|The Hatchet|logo-hatchet
+249|acorn|Acorn|acorn
+250|leaf|Leaf|leaf
+251|trunk|Tree Trunk|trunk
+252|forest|Forest|forest
+253|pumpkin|Pumpkin|pumpkin
+254|candy-corn|Candy Corn|candy-corn
+255|pilgrim-hat|Pilgrim|pilgrim-hat
+256|turkey-animal|Turkey|turkey-animal
+257|face-heart|Heart Face|face-heart
+258|logo-chrysanthemum|The Chrysanthemum|logo-chrysanthemum
+259|santa-hat|Santa Hat|santa-hat
+260|snowman|Snowman|snowman
+261|snowflake|Snowflake|snowflake
+262|flag-morocco|Flag Morocco|flag-morocco
+263|flag-estonia|Flag Estonia|flag-estonia
+264|flag-algeria|Flag Algeria|flag-algeria
+265|flag-egypt|Flag Egypt|flag-egypt
+266|flag-azerbaijan|Flag Azerbaijan|flag-azerbaijan
+267|flag-albania|Flag Albania|flag-albania
+268|flag-lithuania|Flag Lithuania|flag-lithuania
+269|flag-latvia|Flag Latvia|flag-latvia
+270|flag-united-arab-emirates|Flag United Arab Emirates|flag-united-arab-emirates
+271|flag-dominican-republic|Flag Dominican Republic|flag-dominican-republic
+272|flag-palestine|Flag Palestine|flag-palestine
+273|flag-iran|Flag Iran|flag-iran
+274|flag-lebanon|Flag Lebanon|flag-lebanon
+275|flag-yemen|Flag Yemen|flag-yemen
+276|flag-transgender|Flag Transgender|flag-transgender
+277|flag-pride|Flag Pride|flag-pride
+278|flag-lesbian|Flag Lesbian|flag-lesbian
+279|flag-gay|Flag Gay|flag-gay
+280|flag-asexual|Flag Asexual|flag-asexual
+281|flag-nonbinary|Flag Non-Binary|flag-nonbinary
+282|flag-bisexual|Flag Bisexual|flag-bisexual
+283|logo-cloud|The Cloud|logo-cloud
+284|ghost-base|Ghost|ghost-base
+285|face-bandaged|Bandaged Face|face-bandaged
+286|face-picasso|Picasso Face|face-picasso
+287|face-poo|Poo Face|face-poo
+288|ok|Ok|ok
+289|rainbow|Rainbow|rainbow
+290|logo-twins|The Twins|logo-twins
+291|antisocial|Antisocial|antisocial
+292|timeout|Timeout!|timeout
+293|face-traumatized|Traumatized Face|face-traumatized
+294|bruh|b r u h|bruh
+295|face-flattered|Flattered Face|face-flattered
+296|face-salute|Saluting Face|face-salute
+297|face-screaming|Screaming Face|face-screaming`;
+  const builtinEmoteById = new Map();   // id -> { id, key, name, imgUrl }
+  const builtinEmoteKeys = new Set();
+  for (const line of BUILTIN_EMOTE_TABLE.split('\n')) {
+    const [idStr, key, name, icon] = line.split('|');
+    const id = Number(idStr);
+    if (!Number.isInteger(id) || !key) continue;
+    builtinEmoteById.set(id, { id, key, name, imgUrl: icon ? `/img/emotes/${icon}.svg` : '' });
+    builtinEmoteKeys.add(key);
+  }
+
   // Starter catalog of classic survev.io / surviv.io emotes (auto-scanner adds exact DOM keys + real icons!)
   const STARTER_EMOTE_CATALOG = [
     ['face-happy', 'Happy Face'], ['face-sad', 'Sad Face'], ['face-angry', 'Angry Face'],
@@ -12883,6 +13099,7 @@ select:focus { border-color: #67a646; }
   const emoteSentAudioAt = new Map();
 
   for (const e of STARTER_EMOTE_CATALOG) emoteCatalog.set(e.key, { ...e });
+  for (const e of builtinEmoteById.values()) emoteCatalog.set(e.key, { key: e.key, name: e.name, imgUrl: e.imgUrl });
   try {
     const savedCat = JSON.parse(localStorage.getItem(EMOTE_CATALOG_KEY) || '[]');
     if (Array.isArray(savedCat)) {
@@ -12961,6 +13178,10 @@ select:focus { border-color: #67a646; }
     pingCount: 0,
     lastPingAt: 0,
     toldUnknown: false,
+    // Built-in id table health: wheel readings that agree / disagree with it
+    tableMatches: 0,
+    tableMismatches: 0,
+    tableLoggedBad: false,
   };
   try {
     const savedMap = JSON.parse(localStorage.getItem(EMOTE_IDMAP_KEY) || '[]');
@@ -12975,7 +13196,7 @@ select:focus { border-color: #67a646; }
     clearTimeout(saveCatTimer);
     saveCatTimer = setTimeout(() => {
       try {
-        const arr = [...emoteCatalog.values()].slice(0, 260);
+        const arr = [...emoteCatalog.values()].filter((e) => !builtinEmoteKeys.has(e.key)).slice(0, 260);
         localStorage.setItem(EMOTE_CATALOG_KEY, JSON.stringify(arr));
       } catch (_) {}
     }, 350);
@@ -13683,10 +13904,10 @@ select:focus { border-color: #67a646; }
     const list = getFilteredEmoteCatalog(emoteNet.search, emoteNet.filter);
     gridEl.textContent = '';
     if (!list.length) {
-      gridEl.append(h('div', { class: 'hint', style: 'padding:12px;' }, 'No matching emotes. Open Loadout → Emotes and click "Scan Loadout" to pull every emote from your game!'));
+      gridEl.append(h('div', { class: 'hint', style: 'padding:12px;' }, 'No matching emotes. Try a different search or filter.'));
       return;
     }
-    for (const em of list.slice(0, 120)) {
+    for (const em of list.slice(0, 260)) {
       const sfx = getSoundForEmoteKey(em.key);
       const ico = h('div', { class: 'em-cat-ico' });
       if (em.imgUrl) {
@@ -14219,6 +14440,28 @@ select:focus { border-color: #67a646; }
     return (deg >= -135 && deg < -45) ? 'top' : (deg >= -45 && deg < 45) ? 'right' : (deg >= 45 && deg < 135) ? 'bottom' : 'left';
   }
 
+  // The built-in table for this emote id, or null when the id is unknown or the table has been switched off.
+  function getBuiltinEmote(emoteId) {
+    if (!isEmoteTableTrusted()) return null;
+    return builtinEmoteById.get(emoteId) || null;
+  }
+  // Switched off once the wheel disagrees with it at least 3 times, and more often than it agrees.
+  function isEmoteTableTrusted() {
+    return !(emoteNet.tableMismatches >= 3 && emoteNet.tableMismatches > emoteNet.tableMatches);
+  }
+  function checkEmoteTable(emoteId, observedKey) {
+    const row = builtinEmoteById.get(emoteId);
+    if (!row || !observedKey) return;
+    if (normEmoteKey(row.key) === normEmoteKey(observedKey)) { emoteNet.tableMatches++; return; }
+    emoteNet.tableMismatches++;
+    addDebugLog(`Emote table disagrees with the wheel for id ${emoteId}: table says "${row.key}", wheel says "${observedKey}"`, 'warn');
+    if (!isEmoteTableTrusted() && !emoteNet.tableLoggedBad) {
+      emoteNet.tableLoggedBad = true;
+      addDebugLog('The game\'s emote ids no longer match the built-in table (the game was probably updated). Using wheel scanning instead for this session.', 'warn');
+      toast('Emote ids changed in the game. Falling back to wheel linking until the client is updated.');
+    }
+  }
+
   function onOutgoingEmote(emoteId) {
     emoteNet.emoteCount++;
     emoteNet.lastEmoteAt = Date.now();
@@ -14244,11 +14487,17 @@ select:focus { border-color: #67a646; }
       if (d !== 'middle') dir = d;
     }
     const eqKey = (dir && dir in DIR_TO_SLOT) ? (emoteNet.equippedKeys?.[DIR_TO_SLOT[dir]] || '') : '';
+    const observedKey = hoverKey || (dir && eqKey) || '';
+    // The built-in id table is exact, so it decides which emote this was. Whatever the wheel showed is only
+    // used to double-check the table: if the live game ever stops agreeing with it, the table is switched off
+    // for this session and the older "read the wheel and learn it" behaviour takes over again.
+    checkEmoteTable(emoteId, observedKey);
+    const builtin = getBuiltinEmote(emoteId);
     // Prefer the current wheel slot when available; saved ID maps can be stale
     // after changing loadout. Learn every confident match automatically.
-    let key = hoverKey || (dir && eqKey) || emoteNet.idToKey.get(emoteId) || '';
+    let key = (builtin && builtin.key) || observedKey || emoteNet.idToKey.get(emoteId) || '';
     const previousKey = emoteNet.idToKey.get(emoteId);
-    if (key && previousKey !== key) {
+    if (key && !builtin && previousKey !== key) {
       emoteNet.idToKey.set(emoteId, key);
       persistEmoteIdMap();
       emoteNet.loadoutSig = '';

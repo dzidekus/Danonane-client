@@ -42,6 +42,14 @@ Local data stays in your browser until you clear it, reset settings, delete save
 
 
 
+\## Debug console
+
+
+The Debug tab keeps a short, live log in memory for the current page session. It contains the client's own messages, errors, and, unless you turn it off in the Debug tab, whatever the game prints to your browser console. This log is not saved to browser storage and is not sent anywhere. It disappears when you reload or close the page, or when you press Clear.
+
+Game console output can occasionally include details you would not want to share. It is only copied or saved to a file when you press **Copy shown** or **Save .txt**, and URL query strings are removed from those copies. **Copy diagnostics** leaves game console output out. Review anything you copy before posting it.
+
+
 \## Network requests made by the client
 
 

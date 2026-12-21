@@ -2,7 +2,7 @@
 
 Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
 
-- **Client:** 2.6.1 (beta)
+- **Client:** 2.7.0 (beta)
 - **Loader:** 3.0.0
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -21,7 +21,13 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.6.1
+## New in 2.7.0
+
+- Every emote is now built in: upload a sound for any emote and it works, with no scanning or linking step
+- All emotes show up in the Emote Sounds list with their icons
+- Automatic fallback to wheel linking if the game ever changes its emote numbers
+
+## Also in 2.6.1
 
 - Live in-game map capture from survev.io (automatic minimap capture at match start, plus full-resolution map capture when opening the map with `M` or `G`) replacing the flat Match Review timelapse canvas with your real randomly generated match map
 - Automatic mode color detection and detailed 13-mode fallback rendering (`Winter`, `Classic`, `Woods`, `Desert`, `Savannah`, `Cobalt`, `Potato`, `50v50`, `Halloween`, `Beach`, `Spring`, `Inferno`, and `Turkey`)
