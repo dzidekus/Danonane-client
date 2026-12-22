@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.8.1
+// @version      2.8.2
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -327,71 +327,51 @@
     return d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
   }
 
-  // Returns the pie timer centre (canvas px) if one is drawn, else null.
+  // Returns the pie timer centre (canvas px) if one is drawn, else null. Several independent signs must
+  // all be present (dark disc, white arc, white digits, dark label bar below) so that map labels, white
+  // roofs or dark water are not mistaken for it.
   function findPieTimer(ctx, w, h, dpr) {
     const cx = Math.round(w / 2);
-    const y0 = Math.max(60 * dpr, Math.round(h * 0.2)), y1 = Math.min(h - 120 * dpr, Math.round(h * 0.46));
+    const y0 = Math.max(60 * dpr, Math.round(h * 0.2)), y1 = Math.min(h - 130 * dpr, Math.round(h * 0.46));
     if (y1 <= y0) return null;
-    const x0 = Math.max(0, cx - Math.round(70 * dpr));
-    const bandW = Math.round(140 * dpr), top = Math.round(y0 - 60 * dpr), bandH = Math.round(y1 - y0 + 120 * dpr);
+    const x0 = Math.max(0, cx - Math.round(150 * dpr));
+    const top = Math.max(0, Math.round(y0 - 60 * dpr));
+    const bandW = Math.min(w - x0, Math.round(300 * dpr));
+    const bandH = Math.min(h - top, Math.round(y1 - y0 + 150 * dpr));
     let img;
-    try { img = ctx.getImageData(x0, Math.max(0, top), bandW, Math.min(bandH, h - Math.max(0, top))); } catch (_) { return null; }
-    const d = img.data, bw = img.width, ox = cx - x0, oy = Math.max(0, top);
+    try { img = ctx.getImageData(x0, top, bandW, bandH); } catch (_) { return null; }
+    const d = img.data, bw = img.width, ox = cx - x0, oy = top;
+    const L = (x, y) => {
+      x = Math.round(x); y = Math.round(y);
+      if (x < 0 || y < 0 || x >= bw || y >= img.height) return 128;
+      return lumAt(d, bw, x, y);
+    };
     let best = null, bestScore = 0;
     for (let cy = y0; cy <= y1; cy += Math.max(2, Math.round(2 * dpr))) {
-      let inner = 0, outer = 0, white = 0;
+      let inner = 0, outer = 0, white = 0, dark = 0;
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2;
-        inner += lumAt(d, bw, ox + Math.cos(a) * 18 * dpr, cy - oy + Math.sin(a) * 18 * dpr);
-        outer += lumAt(d, bw, ox + Math.cos(a) * 54 * dpr, cy - oy + Math.sin(a) * 54 * dpr);
+        const li = L(ox + Math.cos(a) * 18 * dpr, cy - oy + Math.sin(a) * 18 * dpr);
+        inner += li; if (li < 110) dark++;
+        outer += L(ox + Math.cos(a) * 54 * dpr, cy - oy + Math.sin(a) * 54 * dpr);
       }
       for (let k = 0; k < 36; k++) {
         const a = (k / 36) * Math.PI * 2;
-        if (lumAt(d, bw, ox + Math.cos(a) * 35 * dpr, cy - oy + Math.sin(a) * 35 * dpr) > 238) white++;
+        if (L(ox + Math.cos(a) * 35 * dpr, cy - oy + Math.sin(a) * 35 * dpr) > 238) white++;
       }
       inner /= 12; outer /= 12;
-      const score = (outer - inner) + white * 6;
-      if (outer - inner > 22 && white >= 2 && score > bestScore) { bestScore = score; best = { x: cx, y: cy }; }
+      if (!(outer - inner > 30 && dark >= 10 && white >= 3 && white <= 30)) continue;
+      // the label bar under the timer is darker than the map on both of its sides
+      const by = cy - oy + 87.5 * dpr;
+      let bar = 0, side = 0;
+      for (let k = -4; k <= 4; k++) { bar += L(ox + k * 8 * dpr, by); }
+      for (let k = 0; k < 5; k++) { side += L(ox - (110 + k * 6) * dpr, by) + L(ox + (110 + k * 6) * dpr, by); }
+      bar /= 9; side /= 10;
+      if (side - bar < 18) continue;
+      const score = (outer - inner) + white * 6 + (side - bar);
+      if (score > bestScore) { bestScore = score; best = { x: cx, y: cy }; }
     }
     return best;
-  }
-
-  // Smoothly fills a rectangle from its surrounding border pixels (Coons patch).
-  function inpaintRect(ctx, w, h, rx, ry, rw, rh) {
-    rx = Math.max(2, Math.round(rx)); ry = Math.max(2, Math.round(ry));
-    rw = Math.min(w - 2 - rx, Math.round(rw)); rh = Math.min(h - 2 - ry, Math.round(rh));
-    if (rw < 4 || rh < 4) return;
-    const img = ctx.getImageData(rx - 2, ry - 2, rw + 4, rh + 4);
-    const d = img.data, W = img.width;
-    const px = (x, y) => { const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
-    const out = new Uint8ClampedArray(d);
-    for (let y = 0; y < rh; y++) {
-      const v = (y + 0.5) / rh;
-      const L = px(0, y + 2), R = px(W - 1, y + 2);
-      for (let x = 0; x < rw; x++) {
-        const u = (x + 0.5) / rw;
-        const T = px(x + 2, 0), B = px(x + 2, rh + 3);
-        const i = ((y + 2) * W + (x + 2)) * 4;
-        for (let c = 0; c < 3; c++) {
-          const horiz = L[c] * (1 - u) + R[c] * u;
-          const vert = T[c] * (1 - v) + B[c] * v;
-          out[i + c] = (horiz + vert) / 2;
-        }
-        out[i + 3] = 255;
-      }
-    }
-    ctx.putImageData(new ImageData(out, W, img.height), rx - 2, ry - 2);
-  }
-
-  function removePieTimer(canvas) {
-    try {
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      const dpr = window.devicePixelRatio || 1;
-      const hit = findPieTimer(ctx, canvas.width, canvas.height, dpr);
-      if (!hit) return false;
-      inpaintRect(ctx, canvas.width, canvas.height, hit.x - 112 * dpr, hit.y - 48 * dpr, 224 * dpr, 160 * dpr);
-      return true;
-    } catch (_) { return false; }
   }
 
   // Draws over the white zone circle(s) the big map shows, using the zone the tracker recorded.
@@ -409,6 +389,20 @@
       for (const c of circles) {
         const cx = (c.x / g.mw) * S, cy = S - (c.y / g.mh) * S, rad = (c.r / g.mw) * S;
         if (rad < 8) continue;
+        // Only touch the picture when a ring really is there (the crop may not line up exactly).
+        let hit = 0, tot = 0;
+        for (let k = 0; k < 180; k++) {
+          const a = (k / 180) * Math.PI * 2;
+          let any = false, inside = false;
+          for (let dd = -3; dd <= 3 && !any; dd++) {
+            const x = Math.round(cx + Math.cos(a) * (rad + dd)), y = Math.round(cy + Math.sin(a) * (rad + dd));
+            if (x < 0 || y < 0 || x >= S || y >= S) break;
+            inside = true;
+            if (isWhite((y * S + x) * 4)) any = true;
+          }
+          if (inside) { tot++; if (any) hit++; }
+        }
+        if (tot < 40 || hit / tot < 0.6) continue;
         const steps = Math.ceil(rad * 6.2832 * 3);
         for (let k = 0; k < steps; k++) {
           const a = (k / steps) * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a);
@@ -436,20 +430,21 @@
     if (!gc) return;
     const q = kind === 'big' ? 2 : 1;
     if (q <= capturedQuality) return;
-    let src = gc, quality = q, cleanedPie = false;
+    let src = gc, quality = q;
     if (kind === 'big') {
       src = document.createElement('canvas');
       src.width = gc.width; src.height = gc.height;
       const sctx = src.getContext('2d', { willReadFrequently: true });
       sctx.drawImage(gc, 0, 0);
-      cleanedPie = removePieTimer(src);
-      if (cleanedPie && bigRetries < 8 && isBigMapOpen()) {
+      const timer = findPieTimer(src.getContext('2d', { willReadFrequently: true }), src.width, src.height, window.devicePixelRatio || 1);
+      if (timer && bigRetries < 8 && isBigMapOpen()) {
         // A reload/heal timer is on screen: wait a moment and look again while the map stays open.
         bigRetries++;
         setTimeout(() => { if (isBigMapOpen()) pendingCapture = 'big'; }, 450);
         return;
       }
-      if (cleanedPie) quality = 1.5; // patched capture: allow a clean one to replace it later
+      // Timer still there after waiting: keep the raw picture rather than risk damaging the map.
+      if (timer) quality = 1.5;
     }
     const out = cropSquareFromCapture(src, kind);
     if (kind === 'big') removeZoneRings(out);
@@ -1003,7 +998,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.8.1';
+  const VERSION = '2.8.2';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1963,7 +1958,7 @@
       const t = Math.max(0, Number(pkt.t) || 0);
       let decoded = null;
       try { decoded = decodeSurvevPacket(bytes, state); } catch (_) { decoded = null; }
-      if (bytes[0] === SURVEV_MSG.UPDATE) {
+      {
         for (const ex of scanTrailingStats(bytes, state.playerId)) {
           if (ex.kind === 'gameover') {
             if (!placement && ex.teamRank > 0) placement = `#${ex.teamRank}`;
@@ -2129,6 +2124,9 @@
       this.damageTaken = 0;
       this.timeAlive = 0;
       this.finalized = false;
+      this.endScreenLogged = false;
+      this.frames = 0;
+      this.noIdFrames = 0;
       this.pillDismissed = false;
       if (ui.matchPill) ui.matchPill.hidden = true;
     },
@@ -2163,9 +2161,9 @@
       const t = Math.max(0, Math.round(performance.now() - this.startPerf));
       let decoded = null;
       try { decoded = decodeSurvevPacket(bytes, this.pktState); } catch (_) { decoded = null; }
-      if (bytes[0] === SURVEV_MSG.UPDATE) {
-        for (const extra of scanTrailingStats(bytes, this.pktState.playerId)) this.applyEndStats(extra);
-      }
+      this.frames = (this.frames || 0) + 1;
+      if (!this.pktState.playerId && decoded && decoded.kind === 'update') this.noIdFrames = (this.noIdFrames || 0) + 1;
+      for (const extra of scanTrailingStats(bytes, this.pktState.playerId)) this.applyEndStats(extra);
       if (!decoded) return;
 
       if (decoded.kind === 'map') {
@@ -2280,10 +2278,29 @@
         }
         const playerCard = statsBox.querySelector('.ui-stats-info-player.ui-stats-info-status') || statsBox.querySelector('.ui-stats-info-player') || statsBox;
         const txt = playerCard.textContent || statsBox.textContent || '';
-        const dmgM = txt.match(/Damage\s*Dealt[:\s]*([\d,]+)/i) || txt.match(/([\d,]+)\s*Damage\s*Dealt/i);
-        if (dmgM) this.damageDealt = Math.max(this.damageDealt, parseInt(dmgM[1].replace(/,/g, ''), 10) || 0);
-        const tkM = txt.match(/Damage\s*Taken[:\s]*([\d,]+)/i) || txt.match(/([\d,]+)\s*Damage\s*Taken/i);
-        if (tkM) this.damageTaken = Math.max(this.damageTaken, parseInt(tkM[1].replace(/,/g, ''), 10) || 0);
+        // Each stat is a pair of divs inside .ui-stats-info: [label][value]
+        const pairs = [...playerCard.querySelectorAll('.ui-stats-info')].map((el) => ({
+          label: (el.children[0]?.textContent || '').trim(),
+          value: (el.children[1]?.textContent || '').trim(),
+        }));
+        const num = (v) => parseInt(String(v).replace(/[^\d]/g, ''), 10) || 0;
+        const find = (re) => pairs.find((p) => re.test(p.label));
+        const dealt = find(/dealt/i), taken = find(/taken/i), alive = find(/surviv|alive/i), killsP = find(/kill/i);
+        let dd = dealt ? num(dealt.value) : 0;
+        let dt2 = taken ? num(taken.value) : 0;
+        if (!dealt) { const m = txt.match(/Damage\s*Dealt[:\s]*([\d,]+)/i) || txt.match(/([\d,]+)\s*Damage\s*Dealt/i); if (m) dd = num(m[1]); }
+        if (!taken) { const m = txt.match(/Damage\s*Taken[:\s]*([\d,]+)/i) || txt.match(/([\d,]+)\s*Damage\s*Taken/i); if (m) dt2 = num(m[1]); }
+        this.damageDealt = Math.max(this.damageDealt, dd);
+        this.damageTaken = Math.max(this.damageTaken, dt2);
+        if (killsP) this.kills = Math.max(this.kills, num(killsP.value));
+        if (alive) {
+          const tm = alive.value.match(/(\d+):(\d+)/);
+          if (tm && !this.timeAlive) this.timeAlive = parseInt(tm[1], 10) * 60 + parseInt(tm[2], 10);
+        }
+        if (!this.endScreenLogged) {
+          this.endScreenLogged = true;
+          addDebugLog(`End screen read: ${this.placement || '?'} · ${this.damageDealt} dealt · ${this.damageTaken} taken · ${pairs.length} stat rows`);
+        }
         this.finalize(true);
       }
     },
@@ -2340,6 +2357,10 @@
 
     finish() {
       if (!this.active) return;
+      try {
+        const sm = this.buildSummary();
+        addDebugLog(`Match report: ${this.frames || 0} frames · player id ${this.pktState.playerId || 'unknown'} · ${sm.trail.length} path points · ${sm.gasSnaps.length} zone points · update decode errors ${this.pktState.updateErrors || 0} · stats ${sm.damageDealt}/${sm.damageTaken} · placement ${sm.placement || 'none'}`, sm.damageDealt || sm.placement ? 'info' : 'warn');
+      } catch (_) {}
       this.finalize(true);
       this.active = false;
     },
@@ -2645,7 +2666,9 @@
       evList
     );
 
-    ui.mrBody.append(kpiRow, h('div', { class: 'mr-grid' }, mapBox, h('div', { style: 'display:flex;flex-direction:column;gap:14px;min-width:0;' }, weaponBox, eventBox)));
+    const noStats = !summary.placement && !summary.damageDealt && !summary.damageTaken;
+    const statsHint = noStats ? h('div', { class: 'hint', style: 'margin:-6px 0 10px;' }, 'Placement and damage were not captured for this match. They are only available when the match ends (you die or win) while the client is running, and for matches recorded with 2.8.1 or newer.') : null;
+    ui.mrBody.append(kpiRow, ...(statsHint ? [statsHint] : []), h('div', { class: 'mr-grid' }, mapBox, h('div', { style: 'display:flex;flex-direction:column;gap:14px;min-width:0;' }, weaponBox, eventBox)));
     ui.matchReviewOverlay.hidden = false;
     syncUi();
 
@@ -10379,8 +10402,18 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.8.1',
+              version: '2.8.2',
               date: 'Current',
+              title: 'Stats & Map Hardening',
+              items: [
+                'The end-of-match stats are now looked for in every game packet, and the match-end screen is read as a second source (it reads each stat row by its label).',
+                'Match Review explains when placement and damage were not captured, and the Debug tab gets a "Match report" line after every match (packets seen, player id, zone points, decode errors).',
+                'The map picture is never painted over any more. If a reload/heal timer is on screen, the client waits for it to go away, and the timer check needs several signs at once so map labels cannot trigger it. The zone circle is only erased from the picture when it lines up exactly.',
+              ],
+            },
+            {
+              version: '2.8.1',
+              date: 'Previous',
               title: 'Timelapse Stats, Zone & Map Fixes',
               items: [
                 'Fixed: damage dealt/taken, time survived and placement were missing, and the safe zone was not tracked. The client now reads the end-of-match stats and the zone the way the game sends them. Matches recorded before this update keep their old (empty) numbers.',
@@ -10390,7 +10423,7 @@ select:focus { border-color: #67a646; }
             },
             {
               version: '2.8.0',
-              date: 'Previous',
+              date: 'Older',
               title: 'Timelapse Overhaul',
               items: [
                 'Smoother playback: your dot glides between samples, points the way you are moving, and the camera follows you smoothly when zoomed in.',

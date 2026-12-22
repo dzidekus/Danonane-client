@@ -2,6 +2,19 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.8.2 (beta)
+
+### Fixes
+- End-of-match stats (placement, damage dealt/taken, time survived) are looked for in every game packet, and the match-end screen is read as a second source, row by row.
+- The map picture is no longer painted over. The reload-timer check now needs several signs at once (so map labels or white roofs cannot trigger it) and, if a timer is on screen, the client waits for it to go away instead of patching the picture. The zone circle is only erased from the picture when it lines up exactly.
+
+### Features
+- Match Review explains when stats were not captured.
+- The Debug tab logs a **Match report** after each match: packets seen, player id, path and zone points, decode errors and the stats found. If stats are still missing, this line shows why.
+
+### Privacy
+- No new network requests or stored data.
+
 ## 2.8.1 (beta)
 
 ### Fixes
