@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.8.0
+// @version      2.8.1
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -315,18 +315,151 @@
     }, 40);
   }
 
+  // The game draws its own overlays (reload / heal pie timer, zone circles) onto the same canvas as the
+  // map, so a screenshot would carry them into every timelapse. These helpers find and remove them.
+  function isBigMapOpen() {
+    const el = document.getElementById('big-map-close') || document.getElementById('ui-map-container');
+    return !!(el && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none');
+  }
+
+  function lumAt(d, w, x, y) {
+    const i = (Math.round(y) * w + Math.round(x)) * 4;
+    return d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+  }
+
+  // Returns the pie timer centre (canvas px) if one is drawn, else null.
+  function findPieTimer(ctx, w, h, dpr) {
+    const cx = Math.round(w / 2);
+    const y0 = Math.max(60 * dpr, Math.round(h * 0.2)), y1 = Math.min(h - 120 * dpr, Math.round(h * 0.46));
+    if (y1 <= y0) return null;
+    const x0 = Math.max(0, cx - Math.round(70 * dpr));
+    const bandW = Math.round(140 * dpr), top = Math.round(y0 - 60 * dpr), bandH = Math.round(y1 - y0 + 120 * dpr);
+    let img;
+    try { img = ctx.getImageData(x0, Math.max(0, top), bandW, Math.min(bandH, h - Math.max(0, top))); } catch (_) { return null; }
+    const d = img.data, bw = img.width, ox = cx - x0, oy = Math.max(0, top);
+    let best = null, bestScore = 0;
+    for (let cy = y0; cy <= y1; cy += Math.max(2, Math.round(2 * dpr))) {
+      let inner = 0, outer = 0, white = 0;
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        inner += lumAt(d, bw, ox + Math.cos(a) * 18 * dpr, cy - oy + Math.sin(a) * 18 * dpr);
+        outer += lumAt(d, bw, ox + Math.cos(a) * 54 * dpr, cy - oy + Math.sin(a) * 54 * dpr);
+      }
+      for (let k = 0; k < 36; k++) {
+        const a = (k / 36) * Math.PI * 2;
+        if (lumAt(d, bw, ox + Math.cos(a) * 35 * dpr, cy - oy + Math.sin(a) * 35 * dpr) > 238) white++;
+      }
+      inner /= 12; outer /= 12;
+      const score = (outer - inner) + white * 6;
+      if (outer - inner > 22 && white >= 2 && score > bestScore) { bestScore = score; best = { x: cx, y: cy }; }
+    }
+    return best;
+  }
+
+  // Smoothly fills a rectangle from its surrounding border pixels (Coons patch).
+  function inpaintRect(ctx, w, h, rx, ry, rw, rh) {
+    rx = Math.max(2, Math.round(rx)); ry = Math.max(2, Math.round(ry));
+    rw = Math.min(w - 2 - rx, Math.round(rw)); rh = Math.min(h - 2 - ry, Math.round(rh));
+    if (rw < 4 || rh < 4) return;
+    const img = ctx.getImageData(rx - 2, ry - 2, rw + 4, rh + 4);
+    const d = img.data, W = img.width;
+    const px = (x, y) => { const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+    const out = new Uint8ClampedArray(d);
+    for (let y = 0; y < rh; y++) {
+      const v = (y + 0.5) / rh;
+      const L = px(0, y + 2), R = px(W - 1, y + 2);
+      for (let x = 0; x < rw; x++) {
+        const u = (x + 0.5) / rw;
+        const T = px(x + 2, 0), B = px(x + 2, rh + 3);
+        const i = ((y + 2) * W + (x + 2)) * 4;
+        for (let c = 0; c < 3; c++) {
+          const horiz = L[c] * (1 - u) + R[c] * u;
+          const vert = T[c] * (1 - v) + B[c] * v;
+          out[i + c] = (horiz + vert) / 2;
+        }
+        out[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(new ImageData(out, W, img.height), rx - 2, ry - 2);
+  }
+
+  function removePieTimer(canvas) {
+    try {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const dpr = window.devicePixelRatio || 1;
+      const hit = findPieTimer(ctx, canvas.width, canvas.height, dpr);
+      if (!hit) return false;
+      inpaintRect(ctx, canvas.width, canvas.height, hit.x - 112 * dpr, hit.y - 48 * dpr, 224 * dpr, 160 * dpr);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // Draws over the white zone circle(s) the big map shows, using the zone the tracker recorded.
+  function removeZoneRings(out) {
+    const g = window.__DN_GAS__;
+    if (!g || !g.mw || !g.mh) return;
+    try {
+      const ctx = out.getContext('2d', { willReadFrequently: true });
+      const S = out.width;
+      const img = ctx.getImageData(0, 0, S, S), d = img.data;
+      const isWhite = (i) => d[i] > 205 && d[i + 1] > 205 && d[i + 2] > 205 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 45;
+      const circles = [];
+      if (g.r > 0) circles.push({ x: g.x, y: g.y, r: g.r });
+      if (g.nr > 0) circles.push({ x: g.nx, y: g.ny, r: g.nr });
+      for (const c of circles) {
+        const cx = (c.x / g.mw) * S, cy = S - (c.y / g.mh) * S, rad = (c.r / g.mw) * S;
+        if (rad < 8) continue;
+        const steps = Math.ceil(rad * 6.2832 * 3);
+        for (let k = 0; k < steps; k++) {
+          const a = (k / steps) * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a);
+          const at = (dd) => {
+            const x = Math.round(cx + nx * (rad + dd)), y = Math.round(cy + ny * (rad + dd));
+            return x < 0 || y < 0 || x >= S || y >= S ? -1 : (y * S + x) * 4;
+          };
+          const ia = at(-7), ib = at(7);
+          if (ia < 0 || ib < 0 || isWhite(ia) || isWhite(ib)) continue;
+          for (let dd = -4; dd <= 4; dd++) {
+            const i = at(dd);
+            if (i < 0 || !isWhite(i)) continue;
+            const t = (dd + 7) / 14;
+            for (let ch = 0; ch < 3; ch++) d[i + ch] = d[ia + ch] * (1 - t) + d[ib + ch] * t;
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    } catch (_) {}
+  }
+
+  let bigRetries = 0;
   function performCapture(kind) {
     const gc = findMainGameCanvas();
     if (!gc) return;
     const q = kind === 'big' ? 2 : 1;
     if (q <= capturedQuality) return;
-    const out = cropSquareFromCapture(gc, kind);
+    let src = gc, quality = q, cleanedPie = false;
+    if (kind === 'big') {
+      src = document.createElement('canvas');
+      src.width = gc.width; src.height = gc.height;
+      const sctx = src.getContext('2d', { willReadFrequently: true });
+      sctx.drawImage(gc, 0, 0);
+      cleanedPie = removePieTimer(src);
+      if (cleanedPie && bigRetries < 8 && isBigMapOpen()) {
+        // A reload/heal timer is on screen: wait a moment and look again while the map stays open.
+        bigRetries++;
+        setTimeout(() => { if (isBigMapOpen()) pendingCapture = 'big'; }, 450);
+        return;
+      }
+      if (cleanedPie) quality = 1.5; // patched capture: allow a clean one to replace it later
+    }
+    const out = cropSquareFromCapture(src, kind);
+    if (kind === 'big') removeZoneRings(out);
     try {
       const p = out.getContext('2d').getImageData(12, 12, 1, 1).data;
       if (p[3] < 200) return;
     } catch (_) { return; }
-    capturedQuality = q;
-    storeCapturedCanvas(out, q);
+    capturedQuality = quality;
+    if (quality >= 2) bigRetries = 0;
+    storeCapturedCanvas(out, quality);
   }
 
   if (!window.__DANONANE_RAF_HOOKED__) {
@@ -358,6 +491,7 @@
     if (active && !matchWasActive) {
       currentMatchId = Date.now();
       capturedQuality = 0;
+      bigRetries = 0;
       window.__SURVEV_MAP_MODE__ = null;
       setTimeout(() => {
         if (isMatchActive() && capturedQuality < 1) pendingCapture = 'mini';
@@ -372,6 +506,7 @@
       const now = Date.now();
       if (now - lastBigTrigger > 3000 && capturedQuality < 2 && isMatchActive()) {
         lastBigTrigger = now;
+        bigRetries = 0;
         setTimeout(() => { pendingCapture = 'big'; }, 90);
       }
     }
@@ -868,7 +1003,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.8.0';
+  const VERSION = '2.8.1';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1557,43 +1692,127 @@
         const delCount = r.readUint16();
         r.skipBytes(delCount * 2);
       }
-      if (flags & 2) return null;
 
-      const partCount = r.readUint16();
-      let pos = null;
       const enemies = [];
       const loot = [];
       const bodies = [];
       const obstacles = [];
+      let pos = null;
 
-      for (let i = 0; i < partCount; i++) {
-        const objType = r.readUint8();
-        const objId = r.readUint16();
-        const sz = SURVEV_PARTIAL_SIZES[objType];
-        if (sz === undefined) return null;
-
-        if (objType === 1 && sz >= 6) {
-          const p = r.readMapPos(16);
-          const dir = r.readUnitVec(8);
-          if (objId === state.playerId) pos = p;
-          else enemies.push({ id: objId, x: +p.x.toFixed(1), y: +p.y.toFixed(1), dx: +dir.x.toFixed(2), dy: +dir.y.toFixed(2) });
-        } else if (objType === 2 && sz >= 6) {
-          const p = r.readMapPos(16);
-          const ori = r.readBits(2);
-          const sc = r.readFloat(0.125, 2.5, 8);
-          r.readAlignToNextByte();
-          obstacles.push({ id: objId, x: +p.x.toFixed(1), y: +p.y.toFixed(1), s: +sc.toFixed(2), o: ori });
-        } else if (objType === 3 && sz >= 4) {
-          const p = r.readMapPos(16);
-          if (sz > 4) r.skipBytes(sz - 4);
-          loot.push({ id: objId, x: +p.x.toFixed(1), y: +p.y.toFixed(1) });
-        } else if (objType === 5 && sz >= 4) {
-          const p = r.readMapPos(16);
-          if (sz > 4) r.skipBytes(sz - 4);
-          bodies.push({ id: objId, x: +p.x.toFixed(1), y: +p.y.toFixed(1) });
-        } else if (sz > 0) {
-          r.skipBytes(sz);
+      // Every object starts with: type(8) id(16) <partial data> [align] and, for newly seen
+      // objects, <full data> [align]. Layout follows survev's objectSerializeFns.
+      const readPart = (objType, objId) => {
+        switch (objType) {
+          case 1: { // Player
+            const p = r.readMapPos(16);
+            const dir = r.readUnitVec(8);
+            if (objId === state.playerId) pos = p;
+            else enemies.push({ id: objId, x: +p.x.toFixed(1), y: +p.y.toFixed(1), dx: +dir.x.toFixed(2), dy: +dir.y.toFixed(2) });
+            break;
+          }
+          case 2: { // Obstacle
+            const p = r.readMapPos(16);
+            const ori = r.readBits(2);
+            const sc = r.readFloat(0.125, 2.5, 8);
+            obstacles.push({ id: objId, x: +p.x.toFixed(1), y: +p.y.toFixed(1), s: +sc.toFixed(2), o: ori });
+            break;
+          }
+          case 3: { // Loot
+            const p = r.readMapPos(16);
+            loot.push({ id: objId, x: +p.x.toFixed(1), y: +p.y.toFixed(1) });
+            break;
+          }
+          case 4: r.readMapPos(16); r.readBits(12); r.readBits(2); break; // LootSpawner (unused)
+          case 5: { // DeadBody
+            const p = r.readMapPos(16);
+            bodies.push({ id: objId, x: +p.x.toFixed(1), y: +p.y.toFixed(1) });
+            break;
+          }
+          case 6: { // Building: ceilingDead, occupied, ceilingDamaged, hasPuzzle [solved, errSeq]
+            r.readBits(3);
+            if (r.readBoolean()) { r.readBits(1); r.readBits(7); }
+            break;
+          }
+          case 7: case 8: break; // Structure, Decal: nothing in the partial data
+          case 9: r.readMapPos(16); r.readBits(10); r.readBits(14); break; // Projectile
+          case 10: r.readMapPos(16); r.readBits(8); break; // Smoke
+          case 11: r.readBits(8); break; // Airdrop
+          default: throw new RangeError('unknown object type');
         }
+      };
+      const readFull = (objType) => {
+        switch (objType) {
+          case 1: { // Player
+            r.readBits(50); // outfit, backpack, helmet, chest, activeWeapon (10 bits each)
+            r.readBits(2); r.readBits(2); // layer, dead+downed
+            r.readBits(4); r.readBits(3); // animType, animSeq
+            r.readBits(3); r.readBits(3); // actionType, actionSeq
+            r.readBits(3); // wearingPan, healEffect, lastStandEffect
+            if (r.readBoolean()) { r.readBits(2); r.readBits(10); } // frozen
+            if (r.readBoolean()) { r.readBits(2); r.readBits(3); } // haste
+            if (r.readBoolean()) r.readBits(10); // action item
+            if (r.readBoolean()) r.readBits(8); // scale
+            if (r.readBoolean()) r.readBits(10); // role
+            if (r.readBoolean()) { // perks
+              const n = r.readBits(3);
+              for (let i = 0; i < n; i++) { r.readBits(10); r.readBits(1); }
+            }
+            break;
+          }
+          case 2: { // Obstacle
+            r.readBits(8); r.readBits(12); r.readBits(2); r.readBits(1);
+            if (r.readBoolean()) r.readBits(8); // door: open, canUse, locked, seq(5)
+            if (r.readBoolean()) r.readBits(8); // button: onOff, canUse, seq(6)
+            if (r.readBoolean()) r.readBits(16); // puzzle piece parent
+            if (r.readBoolean()) r.readBits(16); // skin player id
+            break;
+          }
+          case 3: { // Loot
+            r.readBits(10); r.readBits(8); r.readBits(2); r.readBits(2);
+            if (r.readBoolean()) r.readBits(16);
+            break;
+          }
+          case 4: break;
+          case 5: r.readBits(8); r.readBits(16); break; // DeadBody
+          case 6: r.readMapPos(16); r.readBits(12); r.readBits(2); r.readBits(2); break; // Building
+          case 7: { // Structure
+            r.readMapPos(16); r.readBits(12); r.readBits(2); r.readBits(2);
+            r.readBits(16); r.readBits(16); // two layer object ids
+            break;
+          }
+          case 8: r.readMapPos(16); r.readBits(8); r.readBits(12); r.readBits(2); r.readBits(2); r.readBits(8); break; // Decal
+          case 9: r.readBits(10); r.readBits(2); break; // Projectile
+          case 10: r.readBits(2); r.readBits(6); break; // Smoke
+          case 11: r.readMapPos(16); break; // Airdrop
+          default: throw new RangeError('unknown object type');
+        }
+      };
+
+      try {
+        if (flags & 2) {
+          const n = r.readUint16();
+          if (n > 4000) throw new RangeError('too many objects');
+          for (let i = 0; i < n; i++) {
+            const objType = r.readUint8();
+            const objId = r.readUint16();
+            readPart(objType, objId);
+            r.readAlignToNextByte();
+            readFull(objType);
+            r.readAlignToNextByte();
+          }
+        }
+        const partCount = r.readUint16();
+        if (partCount > 4000) throw new RangeError('too many objects');
+        for (let i = 0; i < partCount; i++) {
+          const objType = r.readUint8();
+          const objId = r.readUint16();
+          readPart(objType, objId);
+          r.readAlignToNextByte();
+        }
+      } catch (_) {
+        // Keep what was read before the problem; the zone data after it cannot be trusted.
+        state.updateErrors = (state.updateErrors || 0) + 1;
+        return { kind: 'update', pos, enemies, loot, bodies, obstacles, gasData: null, gasT: null };
       }
 
       if (flags & 4) {
@@ -1601,39 +1820,82 @@
         if (!state.playerId && apid) state.playerId = apid;
       }
 
+      // Active player data (health, boost, zoom, action, inventory, weapons, spectators)
       let gasData = null;
       let gasT = null;
-      if (flags & (8 | 16)) {
+      try {
         if (r.readBoolean()) r.readBits(8);
         if (r.readBoolean()) r.readBits(8);
         if (r.readBoolean()) r.readBits(8);
         if (r.readBoolean()) r.readBits(32);
-        const invDirty = r.readBoolean();
-        if (!invDirty) {
-          const weapsDirty = r.readBoolean();
-          if (weapsDirty) r.readBits(74);
-          if (r.readBoolean()) r.readBits(8);
-          r.readAlignToNextByte();
-          if (flags & 8) {
-            gasData = {
-              mode: r.readUint8(),
-              duration: r.readFloat32(),
-              posOld: r.readMapPos(16),
-              posNew: r.readMapPos(16),
-              radOld: r.readFloat32(),
-              radNew: r.readFloat32(),
-            };
-          }
-          if (flags & 16) {
-            gasT = r.readFloat(0, 1, 16);
-          }
+        if (r.readBoolean()) { // inventory: scope + 25 bag items
+          r.readBits(10);
+          for (let i = 0; i < 25; i++) { if (r.readBoolean()) r.readBits(9); }
         }
-      }
+        if (r.readBoolean()) r.readBits(74);
+        if (r.readBoolean()) r.readBits(8);
+        r.readAlignToNextByte();
+        if (flags & 8) {
+          const mode = r.readUint8();
+          const duration = r.readFloat32();
+          const posOld = r.readMapPos(16);
+          const posNew = r.readMapPos(16);
+          const radOld = r.readFloat(0, 2048, 16);
+          const radNew = r.readFloat(0, 2048, 16);
+          gasData = { mode, duration, posOld, posNew, radOld, radNew };
+        }
+        if (flags & 16) gasT = r.readFloat(0, 1, 16);
+      } catch (_) { gasData = null; gasT = null; }
 
       return { kind: 'update', pos, enemies, loot, bodies, obstacles, gasData, gasT };
     }
 
     return null;
+  }
+
+  // The game packs several messages into one frame: Update first, then Kill / GameOver /
+  // PlayerStats and so on. Reading all of the Update just to find them is fragile, so the end-of-match
+  // messages are located by their exact layout and our own player id.
+  function scanTrailingStats(bytes, playerId) {
+    const out = [];
+    const n = bytes.length;
+    if (!playerId || n < 12) return out;
+    const lo = playerId & 255, hi = (playerId >> 8) & 255;
+    for (let i = 1; i < n - 10; i++) {
+      const b = bytes[i];
+      if (b === 14 && bytes[i + 1] === lo && bytes[i + 2] === hi && i + 11 <= n && bytes[i + 6] <= 1) {
+        const row = {
+          playerId,
+          timeAlive: bytes[i + 3] | (bytes[i + 4] << 8),
+          kills: bytes[i + 5],
+          dead: bytes[i + 6] === 1,
+          damageDealt: bytes[i + 7] | (bytes[i + 8] << 8),
+          damageTaken: bytes[i + 9] | (bytes[i + 10] << 8),
+        };
+        if (row.damageDealt < 30000 && row.damageTaken < 30000 && row.timeAlive < 7200) out.push({ kind: 'playerstats', row });
+      } else if (b === 8) {
+        const count = bytes[i + 5];
+        if (count < 1 || count > 80 || bytes[i + 3] > 1 || i + 6 + count * 10 > n) continue;
+        const rows = [];
+        let ok = true, mine = false;
+        for (let k = 0; k < count; k++) {
+          const o = i + 6 + k * 10;
+          if (bytes[o + 5] > 1) { ok = false; break; }
+          const row = {
+            playerId: bytes[o] | (bytes[o + 1] << 8),
+            timeAlive: bytes[o + 2] | (bytes[o + 3] << 8),
+            kills: bytes[o + 4],
+            dead: bytes[o + 5] === 1,
+            damageDealt: bytes[o + 6] | (bytes[o + 7] << 8),
+            damageTaken: bytes[o + 8] | (bytes[o + 9] << 8),
+          };
+          if (row.playerId === playerId) mine = true;
+          rows.push(row);
+        }
+        if (ok && mine && bytes[i + 2] <= 100) out.push({ kind: 'gameover', teamRank: bytes[i + 2], rows });
+      }
+    }
+    return out;
   }
 
   function loadMatchHistory() {
@@ -1700,7 +1962,26 @@
       if (!bytes.length) continue;
       const t = Math.max(0, Number(pkt.t) || 0);
       let decoded = null;
-      try { decoded = decodeSurvevPacket(bytes, state); } catch (_) { continue; }
+      try { decoded = decodeSurvevPacket(bytes, state); } catch (_) { decoded = null; }
+      if (bytes[0] === SURVEV_MSG.UPDATE) {
+        for (const ex of scanTrailingStats(bytes, state.playerId)) {
+          if (ex.kind === 'gameover') {
+            if (!placement && ex.teamRank > 0) placement = `#${ex.teamRank}`;
+            const mine = ex.rows.find((row) => row.playerId === state.playerId) || ex.rows[0];
+            if (mine) {
+              damageDealt = Math.max(damageDealt, mine.damageDealt || 0);
+              damageTaken = Math.max(damageTaken, mine.damageTaken || 0);
+              kills = Math.max(kills, mine.kills || 0);
+              if (mine.timeAlive > 0) timeAlive = mine.timeAlive;
+            }
+          } else {
+            damageDealt = Math.max(damageDealt, ex.row.damageDealt || 0);
+            damageTaken = Math.max(damageTaken, ex.row.damageTaken || 0);
+            kills = Math.max(kills, ex.row.kills || 0);
+            if (ex.row.timeAlive > 0) timeAlive = ex.row.timeAlive;
+          }
+        }
+      }
       if (!decoded) continue;
 
       if (decoded.kind === 'gameover') {
@@ -1839,6 +2120,7 @@
       this.bodyMap = new Map();
       this.obsMap = new Map();
       this.gasSnaps = [];
+      window.__DN_GAS__ = null;
       this.killEvents = [];
       this.weapons = Object.create(null);
       this.kills = 0;
@@ -1851,18 +2133,8 @@
       if (ui.matchPill) ui.matchPill.hidden = true;
     },
 
-    onPacket(raw) {
-      if (!this.active) return;
-      const bytes = normalizePacketBytes(raw);
-      if (!bytes.length) return;
-      const t = Math.max(0, Math.round(performance.now() - this.startPerf));
-      let decoded = null;
-      try { decoded = decodeSurvevPacket(bytes, this.pktState); } catch (_) { return; }
-      if (!decoded) return;
-
-      if (decoded.kind === 'map') {
-        addDebugLog(`Map decoded: ${decoded.map.mapName} (${decoded.map.width}x${decoded.map.height}, ${decoded.map.rivers.length} rivers, ${decoded.map.places.length} places, ${decoded.map.objs.length} objs)`);
-      } else if (decoded.kind === 'gameover') {
+    applyEndStats(decoded) {
+      if (decoded.kind === 'gameover') {
         if (decoded.teamRank > 0) this.placement = `#${decoded.teamRank}`;
         const mine = decoded.rows.find((row) => row.playerId === this.pktState.playerId) || decoded.rows[0];
         if (mine) {
@@ -1871,6 +2143,7 @@
           this.kills = Math.max(this.kills, mine.kills || 0);
           if (mine.timeAlive > 0) this.timeAlive = mine.timeAlive;
         }
+        addDebugLog(`Match stats: ${this.placement || '?'} · ${this.damageDealt} dealt · ${this.damageTaken} taken · ${this.kills} kills`);
         this.finalize(true);
       } else if (decoded.kind === 'playerstats') {
         if (!this.pktState.playerId || decoded.row.playerId === this.pktState.playerId) {
@@ -1878,7 +2151,27 @@
           this.damageTaken = Math.max(this.damageTaken, decoded.row.damageTaken || 0);
           this.kills = Math.max(this.kills, decoded.row.kills || 0);
           if (decoded.row.timeAlive > 0) this.timeAlive = decoded.row.timeAlive;
+          addDebugLog(`Player stats: ${this.damageDealt} dealt · ${this.damageTaken} taken · ${this.kills} kills`);
         }
+      }
+    },
+
+    onPacket(raw) {
+      if (!this.active) return;
+      const bytes = normalizePacketBytes(raw);
+      if (!bytes.length) return;
+      const t = Math.max(0, Math.round(performance.now() - this.startPerf));
+      let decoded = null;
+      try { decoded = decodeSurvevPacket(bytes, this.pktState); } catch (_) { decoded = null; }
+      if (bytes[0] === SURVEV_MSG.UPDATE) {
+        for (const extra of scanTrailingStats(bytes, this.pktState.playerId)) this.applyEndStats(extra);
+      }
+      if (!decoded) return;
+
+      if (decoded.kind === 'map') {
+        addDebugLog(`Map decoded: ${decoded.map.mapName} (${decoded.map.width}x${decoded.map.height}, ${decoded.map.rivers.length} rivers, ${decoded.map.places.length} places, ${decoded.map.objs.length} objs)`);
+      } else if (decoded.kind === 'gameover' || decoded.kind === 'playerstats') {
+        this.applyEndStats(decoded);
       } else if (decoded.kind === 'update') {
         if (decoded.pos) {
           const dist = this.lastPos ? Math.hypot(decoded.pos.x - this.lastPos.x, decoded.pos.y - this.lastPos.y) : 999;
@@ -1915,6 +2208,7 @@
           const y = this.curGas.posOld.y + (this.curGas.posNew.y - this.curGas.posOld.y) * gt;
           const rad = this.curGas.radOld + (this.curGas.radNew - this.curGas.radOld) * gt;
           this.gasSnaps.push({ t, x: +x.toFixed(1), y: +y.toFixed(1), r: +rad.toFixed(1), mode: this.curGas.mode, nx: +this.curGas.posNew.x.toFixed(1), ny: +this.curGas.posNew.y.toFixed(1), nr: +this.curGas.radNew.toFixed(1) });
+          try { window.__DN_GAS__ = Object.assign({}, this.gasSnaps[this.gasSnaps.length - 1], { mw: this.pktState.map?.width || 720, mh: this.pktState.map?.height || 720, mid: this.id }); } catch (_) {}
         }
       }
     },
@@ -1971,9 +2265,9 @@
         this.lastActiveWeapon = wName;
       }
 
-      const statsBox = document.getElementById('ui-stats-container') || document.querySelector('.ui-stats-container');
+      const statsBox = document.getElementById('ui-stats') || document.getElementById('ui-stats-container') || document.querySelector('.ui-stats-container');
       if (statsBox && isVisibleEl(statsBox)) {
-        const rankEl = document.querySelector('.ui-stats-header-rank, #ui-stats-rank');
+        const rankEl = document.querySelector('#ui-stats-header .ui-stats-header-value, .ui-stats-header-rank, #ui-stats-rank');
         const rankTxt = rankEl?.textContent?.trim() || '';
         const rankMatch = rankTxt.match(/#\d+/);
         if (!this.placement && rankMatch) {
@@ -2141,7 +2435,7 @@
       if (segSpeed[i] < 80 && segSpeed[i] > maxSpeed) maxSpeed = segSpeed[i];
     }
     const kills = (summary.killEvents || []).filter((k) => k && Number.isFinite(k.t)).sort((a, b) => a.t - b.t);
-    const gasList = (summary.gasSnaps || []).filter((g) => g && Number.isFinite(g.t));
+    const gasList = (summary.gasSnaps || []).filter((g) => g && Number.isFinite(g.t) && Number.isFinite(g.r) && g.r >= 0 && g.r <= 1500);
     const enemySnaps = summary.enemySnaps || [];
     const lootItems = summary.lootItems || [];
     const bodies = summary.bodies || [];
@@ -10085,8 +10379,18 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.8.0',
+              version: '2.8.1',
               date: 'Current',
+              title: 'Timelapse Stats, Zone & Map Fixes',
+              items: [
+                'Fixed: damage dealt/taken, time survived and placement were missing, and the safe zone was not tracked. The client now reads the end-of-match stats and the zone the way the game sends them. Matches recorded before this update keep their old (empty) numbers.',
+                'Fixed: the saved map could contain a "Reloading" timer or the white zone circle from the moment you opened the map. The timer is now waited out (or painted over) and the zone circle is removed from the picture.',
+                'Paths should be denser and smoother, because fewer game updates are skipped while reading your position.',
+              ],
+            },
+            {
+              version: '2.8.0',
+              date: 'Previous',
               title: 'Timelapse Overhaul',
               items: [
                 'Smoother playback: your dot glides between samples, points the way you are moving, and the camera follows you smoothly when zoomed in.',
@@ -10099,7 +10403,7 @@ select:focus { border-color: #67a646; }
             },
             {
               version: '2.7.0',
-              date: 'Previous',
+              date: 'Older',
               title: 'Every Emote Is Known Automatically',
               items: [
                 'The client now has the full emote list built in (all 189 emotes, with their icons and names). Upload a sound for any emote in Emote Sounds and use the emote in a match: it just works, with no scanning or "Link wheel" step.',

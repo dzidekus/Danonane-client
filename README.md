@@ -2,7 +2,7 @@
 
 Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
 
-- **Client:** 2.8.0 (beta)
+- **Client:** 2.8.1 (beta)
 - **Loader:** 3.0.0
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -21,7 +21,13 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.8.0
+## New in 2.8.1
+
+- Match Review now shows damage dealt/taken, time survived and placement
+- The safe zone is recorded and shown in the timelapse
+- The saved map no longer contains the reload timer or the white zone circle
+
+## Also in 2.8.0
 
 - Rebuilt Match Review timelapse: smooth movement, heading arrow, safe zone and next zone, kill pulses, compass, scale bar and grid
 - Zoom with the mouse wheel, drag to pan, trail styles, kill markers on the timeline, a Highlights list and keyboard shortcuts

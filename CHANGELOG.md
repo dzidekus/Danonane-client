@@ -2,6 +2,20 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.8.1 (beta)
+
+### Fixes
+- **Match stats work again.** Damage dealt, damage taken, time survived and placement were empty. The game sends these in the same packet as the regular updates and the client only read the first message in each packet. It now finds them, and the match-end screen is read as a backup.
+- **The safe zone is tracked.** The zone circle size was read in the wrong number format, so no zone was ever recorded. The update decoder now follows the game's real format for all object types, which also stops it from dropping position updates (so paths are denser and smoother).
+- **No more "Reloading" on the map.** The map picture is taken from the game screen, so a reload or heal timer, or the white zone circle, could end up in it. The client now waits for the timer to go away (or paints over it) and removes the zone circle from the picture.
+
+### Notes
+- Matches recorded with an older version keep their old empty stats and have no zone.
+- Not tested in a live game match yet. The decoder was checked against packets built from the game's source code, and the overlay removal on a generated picture.
+
+### Privacy
+- No new network requests or stored data.
+
 ## 2.8.0 (beta)
 
 ### Features
@@ -14,6 +28,7 @@ All notable changes to Danonane Client are documented in this file.
 - **Export PNG** (high resolution) and **Video** export: record the whole timelapse as a WebM file, made locally on your device.
 - New stats: distance travelled and average speed.
 
+### Fixes
 ### Fixes
 - Place names on the map were mirrored vertically; they now sit in the right place.
 - The captured minimap is now drawn correctly when zoomed in, and is only used if it was captured around the time of that match.
