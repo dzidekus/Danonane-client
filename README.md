@@ -2,7 +2,7 @@
 
 Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
 
-- **Client:** 2.7.0 (beta)
+- **Client:** 2.8.0 (beta)
 - **Loader:** 3.0.0
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -21,7 +21,14 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.7.0
+## New in 2.8.0
+
+- Rebuilt Match Review timelapse: smooth movement, heading arrow, safe zone and next zone, kill pulses, compass, scale bar and grid
+- Zoom with the mouse wheel, drag to pan, trail styles, kill markers on the timeline, a Highlights list and keyboard shortcuts
+- Export a PNG or record the whole timelapse as a video, all on your device
+- Fixed mirrored place names and the map image when zoomed in
+
+## Also in 2.7.0
 
 - Every emote is now built in: upload a sound for any emote and it works, with no scanning or linking step
 - All emotes show up in the Emote Sounds list with their icons

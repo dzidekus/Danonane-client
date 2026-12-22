@@ -2,6 +2,29 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.8.0 (beta)
+
+### Features
+- **Timelapse overhaul.** The Match Review timelapse is rebuilt: the player dot glides smoothly between samples and shows its heading, and the follow camera eases instead of snapping.
+- Safe zone and **next zone** (dashed) are shown, kills pulse with their kill number, and the end of the run is marked (🏆 for a win). Added a compass, scale bar, grid coordinates and a HUD with time, kills, distance and zone state.
+- Trail styles: **Fading**, **Full Path** and **Speed**-coloured.
+- Mouse wheel zoom, drag to pan, **Follow** toggle, double-click to reset, and **Fullscreen**.
+- Kill ticks on the timeline, **Kill** previous/next buttons, **±5s** buttons, a clickable **Highlights** list, and speeds from 0.5x to 32x.
+- Keyboard shortcuts while the viewer is open: Space, arrows, `[` `]`, `Z`, `F`, `T`, `E`, `L`, `G`, `D`, `P`, Enter, Esc.
+- **Export PNG** (high resolution) and **Video** export: record the whole timelapse as a WebM file, made locally on your device.
+- New stats: distance travelled and average speed.
+
+### Fixes
+- Place names on the map were mirrored vertically; they now sit in the right place.
+- The captured minimap is now drawn correctly when zoomed in, and is only used if it was captured around the time of that match.
+
+### Notes
+- Newly recorded matches also store the next zone. Older saved matches still play, just without the dashed next-zone circle.
+- Not tested in a live game match yet; it was checked with a headless browser using a generated match.
+
+### Privacy
+- No new network requests or stored data. Video and PNG export happen on your device.
+
 ## 2.7.0 (beta)
 
 ### Features
