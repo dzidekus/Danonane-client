@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.8.0
+// @version      2.8.1
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1003,7 +1003,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.8.0';
+  const VERSION = '2.8.1';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -10379,8 +10379,18 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.8.0',
+              version: '2.8.1',
               date: 'Current',
+              title: 'Timelapse Stats, Zone & Map Fixes',
+              items: [
+                'Fixed: damage dealt/taken, time survived and placement were missing, and the safe zone was not tracked. The client now reads the end-of-match stats and the zone the way the game sends them. Matches recorded before this update keep their old (empty) numbers.',
+                'Fixed: the saved map could contain a "Reloading" timer or the white zone circle from the moment you opened the map. The timer is now waited out (or painted over) and the zone circle is removed from the picture.',
+                'Paths should be denser and smoother, because fewer game updates are skipped while reading your position.',
+              ],
+            },
+            {
+              version: '2.8.0',
+              date: 'Previous',
               title: 'Timelapse Overhaul',
               items: [
                 'Smoother playback: your dot glides between samples, points the way you are moving, and the camera follows you smoothly when zoomed in.',
@@ -10389,13 +10399,11 @@ select:focus { border-color: #67a646; }
                 'New trail styles: Fading, Full Path and Speed-coloured. Scroll to zoom, drag to pan, double-click to reset.',
                 'Red ticks on the timeline show your kills. Jump with the Kill buttons, ±5s, the new Highlights list, or the keyboard (Space, arrows, [ ], Z, F, T, G, D, P, Enter). Speeds from 0.5x to 32x.',
                 'Export the current frame as a PNG, or record the whole timelapse as a video file (made on your device, nothing is uploaded). New stats: distance and average speed.',
-                'Fixed: damage dealt/taken, time survived and placement were missing, and the safe zone was not tracked. The client now reads the end-of-match stats and the zone the way the game sends them. Matches recorded before this update keep their old (empty) numbers.',
-                'Fixed: the saved map could contain a "Reloading" timer or the white zone circle from the moment you opened the map. The timer is now waited out (or painted over) and the zone circle is removed from the picture.',
               ],
             },
             {
               version: '2.7.0',
-              date: 'Previous',
+              date: 'Older',
               title: 'Every Emote Is Known Automatically',
               items: [
                 'The client now has the full emote list built in (all 189 emotes, with their icons and names). Upload a sound for any emote in Emote Sounds and use the emote in a match: it just works, with no scanning or "Link wheel" step.',
