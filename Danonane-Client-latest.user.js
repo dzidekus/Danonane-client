@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.8.5
+// @version      2.8.6
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.8.5';
+  const VERSION = '2.8.6';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -4674,6 +4674,34 @@
     }
     return NativeFetch.apply(this, arguments);
   };
+
+  if (window.XMLHttpRequest && !XMLHttpRequest.prototype.__dnFindGameHooked) {
+    XMLHttpRequest.prototype.__dnFindGameHooked = true;
+    const oOpen = XMLHttpRequest.prototype.open;
+    const oSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function(method, url) {
+      this.__dnUrl = extractUrl(url);
+      return oOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function() {
+      if (isFindGameUrl(this.__dnUrl)) {
+        this.addEventListener('load', () => {
+          try {
+            const txt = String(this.responseText || '');
+            if (txt.startsWith('{')) {
+              const fg = JSON.parse(txt);
+              const fgId = fg?.res?.[0]?.gameId || fg?.gameId || '';
+              if (fgId) {
+                net.lastFindGameId = String(fgId);
+                syncEmoteRelay();
+              }
+            }
+          } catch (_) {}
+        });
+      }
+      return oSend.apply(this, arguments);
+    };
+  }
 
   const net = {
     gameWs: null,
@@ -10894,8 +10922,16 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.8.5',
+              version: '2.8.6',
               date: 'Current',
+              title: 'Secret Fix',
+              items: [
+                'Fixed secret.',
+              ],
+            },
+            {
+              version: '2.8.5',
+              date: 'Previous',
               title: 'Secret Update 👀',
               items: [
                 'Added a secret feature.',
@@ -11594,7 +11630,15 @@ select:focus { border-color: #67a646; }
           h('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' },
             h('span', { class: 'hint' }, 'Room code:'), codeInput,
             h('button', { class: 'btn active', onclick: applyCode }, 'Set Room'),
-            h('button', { class: 'btn', onclick: () => { disconnectEmoteRelay(); emoteNet.brokerIdx = (emoteNet.brokerIdx + 1) % CHESS_MQTT_BROKERS.length; syncEmoteRelay(); } }, 'Reconnect')
+            h('button', { class: 'btn', onclick: () => { disconnectEmoteRelay(); emoteNet.brokerIdx = (emoteNet.brokerIdx + 1) % CHESS_MQTT_BROKERS.length; syncEmoteRelay(); } }, 'Switch Broker'),
+            h('button', {
+              class: 'btn',
+              onclick: () => {
+                const mid = 'p_' + emoteNet.id + '_' + Date.now().toString(36);
+                const sent = emotePublish({ t: 'ping', mid, senderId: emoteNet.id, name: getEmoteSenderName() });
+                toast(sent ? `📡 Test ping sent on ${emoteNet.topic.replace(EMOTE_TOPIC_PREFIX, '')}` : 'Queued ping — connecting to relay…');
+              },
+            }, '📡 Test Sync')
           ),
           ui.emoteStatus
         )
@@ -14867,9 +14911,12 @@ select:focus { border-color: #67a646; }
   function getEmoteStatusBadge() {
     const info = getEmoteTopicInfo();
     if (!S.emoteSfx.enabled || !S.emoteSfx.syncOthers) return ['Local only', ''];
-    if (emoteNet.status === 'online') return [`Connected · ${info.label}`, 'on'];
-    if (emoteNet.status === 'connecting') return ['Connecting…', 'warn'];
-    if (emoteNet.status === 'error') return ['Relay offline', 'error'];
+    const hostUrl = CHESS_MQTT_BROKERS[emoteNet.brokerIdx % CHESS_MQTT_BROKERS.length] || '';
+    const brokerShort = hostUrl.includes('emqx') ? 'emqx' : hostUrl.includes('hivemq') ? 'hivemq' : 'mosquitto';
+    const chanTag = info.label === 'Match' ? `Match #${info.topic.slice(-5)}` : info.label;
+    if (emoteNet.status === 'online') return [`${chanTag} · ${brokerShort}`, 'on'];
+    if (emoteNet.status === 'connecting') return [`Connecting (${brokerShort})…`, 'warn'];
+    if (emoteNet.status === 'error') return [`Relay offline (${brokerShort})`, 'error'];
     return ['Offline', ''];
   }
 
@@ -15029,7 +15076,6 @@ select:focus { border-color: #67a646; }
     if (msg.t === 'play') {
       if (S.emoteSfx.muteOthers) return;
       if (typeof msg.hash !== 'string' || !/^[a-z0-9_]{3,28}$/i.test(msg.hash)) return;
-      if (typeof msg.ts === 'number' && Math.abs(Date.now() - msg.ts) > 60000) return;
       const now = performance.now();
       if (msg.mid) {
         if (emoteNet.seenPlayIds.has(msg.mid)) return;
@@ -15037,7 +15083,7 @@ select:focus { border-color: #67a646; }
         emoteNet.seenPlayIds.set(msg.mid, now);
       }
       const prev = emoteNet.lastFrom.get(msg.senderId) || 0;
-      if (now - prev < 500) return;
+      if (now - prev < 250) return;
       if (emoteNet.lastFrom.size > 100) emoteNet.lastFrom.clear();
       emoteNet.lastFrom.set(msg.senderId, now);
       const safeName = String(msg.name || 'Danonane Player').replace(/[^\w\s.\-!?]/g, '').slice(0, 18) || 'Player';
@@ -15062,6 +15108,14 @@ select:focus { border-color: #67a646; }
           sendEmoteRaw(mqttBuildPublish(topic, JSON.stringify({ t: 'need', senderId: emoteNet.id, targetId: msg.senderId, hash: msg.hash, ts: Date.now() }), false));
         }
       }, 220);
+    } else if (msg.t === 'ping') {
+      if (msg.mid) {
+        if (emoteNet.seenPlayIds.has(msg.mid)) return;
+        emoteNet.seenPlayIds.set(msg.mid, performance.now());
+      }
+      const who = String(msg.name || 'Player').replace(/[^\w\s.\-!?]/g, '').slice(0, 18) || 'Player';
+      addDebugLog(`Emote sync test received from ${who} on ${topic.replace(EMOTE_TOPIC_PREFIX, '')}`);
+      toast(`📡 Sync OK — heard ${who} on ${topic.replace(EMOTE_TOPIC_PREFIX, '')}`);
     } else if (msg.t === 'need') {
       if (msg.targetId !== emoteNet.id) return;
       const local = findLocalEmoteByHash(msg.hash);
@@ -15116,12 +15170,13 @@ select:focus { border-color: #67a646; }
         t: 'play', mid, senderId: emoteNet.id, name: getEmoteSenderName(),
         emoteKey: emoteKey || '', hash: obj.hash, mime: obj.syncMime || obj.mime, label: obj.label, ts: Date.now(),
       });
-      for (const t of getActiveEmoteTopics()) {
-        const ak = t + '|' + obj.hash;
+      const primaryTopic = emoteNet.topic || getActiveEmoteTopics()[0];
+      if (primaryTopic) {
+        const ak = primaryTopic + '|' + obj.hash;
         if (!emoteNet.announced.has(ak)) {
           emoteNet.announced.add(ak);
           if (emoteNet.announced.size > 200) emoteNet.announced.clear();
-          setTimeout(() => emoteSendAudioChunks(obj, '*', [t]), 60);
+          setTimeout(() => emoteSendAudioChunks(obj, '*', [primaryTopic]), 60);
         }
       }
     } else if (S.emoteSfx.syncOthers && !obj.synced) {
