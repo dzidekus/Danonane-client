@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.8.2
+// @version      2.8.3
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -13,11 +13,11 @@
 
 // === DANONANE_MAP_ENGINE_START ===
 (function initDanonaneMapEngine() {
-  if (window.__DANONANE_MAP_ENGINE__ && window.__DANONANE_MAP_ENGINE__.build === '2.8.0-r1') return;
+  if (window.__DANONANE_MAP_ENGINE__ && window.__DANONANE_MAP_ENGINE__.build === '2.8.3-r1') return;
 
   const STORAGE_SNAP_KEY = 'danonane_map_snapshots_v2';
   const STORAGE_PREF_KEY = 'danonane_map_prefs_v1';
-  const MAX_SNAPSHOTS = 14;
+  const MAX_SNAPSHOTS = 20;
 
   const MODE_ALIASES = {
     main: 'classic', normal: 'classic', standard: 'classic', solo: 'classic', duo: 'classic', squad: 'classic',
@@ -295,25 +295,248 @@
     return 'classic';
   }
 
-  function storeCapturedCanvas(outCanvas, quality) {
+  function storeCapturedCanvas(outCanvas, quality, clean = false) {
+    const captureMatchId = currentMatchId || Date.now();
     setTimeout(() => {
       try {
-        const dataUrl = outCanvas.toDataURL('image/webp', 0.84);
+        const dataUrl = outCanvas.toDataURL('image/webp', clean ? 0.88 : 0.84);
         const mode = detectModeFromCaptured(outCanvas);
         window.__SURVEV_MAP_MODE__ = mode;
         const list = getSnapshots().slice();
-        if (list.length && list[0].matchId === currentMatchId) {
-          if (quality >= (list[0].quality || 1)) {
-            list[0] = { matchId: currentMatchId, ts: Date.now(), mode, quality, dataUrl };
-          }
+        const rec = { matchId: captureMatchId, ts: Date.now(), mode, quality, clean: !!clean, dataUrl };
+        if (list.length && list[0].matchId === captureMatchId) {
+          if (quality >= (list[0].quality || 1)) list[0] = rec;
         } else {
-          list.unshift({ matchId: currentMatchId, ts: Date.now(), mode, quality, dataUrl });
+          list.unshift(rec);
         }
         snapCacheMem = list.slice(0, MAX_SNAPSHOTS);
-        localStorage.setItem(STORAGE_SNAP_KEY, JSON.stringify(snapCacheMem));
+        while (snapCacheMem.length) {
+          try { localStorage.setItem(STORAGE_SNAP_KEY, JSON.stringify(snapCacheMem)); break; }
+          catch (_) { if (snapCacheMem.length <= 1) break; snapCacheMem.pop(); }
+        }
       } catch (_) {}
     }, 40);
   }
+
+  let cleanCaptureArmedUntil = 0;
+  let fboCapturesThisMatch = 0;
+  const isCleanArmed = () => Date.now() < cleanCaptureArmedUntil && fboCapturesThisMatch < 4;
+  function startNewMapCaptureMatch(id) {
+    const nextId = Number(id) || Date.now();
+    if (currentMatchId && Math.abs(nextId - currentMatchId) < 8000) return;
+    currentMatchId = nextId;
+    capturedQuality = 0;
+    fboCapturesThisMatch = 0;
+    bigRetries = 0;
+    window.__SURVEV_MAP_MODE__ = null;
+    cleanCaptureArmedUntil = Date.now() + 18000;
+  }
+  window.__DANONANE_NEW_MATCH__ = startNewMapCaptureMatch;
+  window.__DANONANE_ARM_MAP_CAPTURE__ = () => { if (fboCapturesThisMatch < 4) cleanCaptureArmedUntil = Date.now() + 18000; };
+
+  function checkMapProbeColors(c0, c1, c2, c3, m0, m1) {
+    const corners = [c0, c1, c2, c3].filter((p) => p[3] >= 235 && (p[0] + p[1] + p[2]) >= 20);
+    if (corners.length < 3) return null;
+    let ocean = null;
+    for (let i = 0; i < corners.length && !ocean; i++) {
+      for (let j = i + 1; j < corners.length; j++) {
+        if (Math.abs(corners[i][0] - corners[j][0]) <= 20 && Math.abs(corners[i][1] - corners[j][1]) <= 20 && Math.abs(corners[i][2] - corners[j][2]) <= 20) {
+          ocean = corners[i]; break;
+        }
+      }
+    }
+    if (!ocean) return null;
+    const interiors = [m0, m1].filter((p) => p[3] >= 235);
+    return interiors.some((p) => Math.abs(p[0] - ocean[0]) + Math.abs(p[1] - ocean[1]) + Math.abs(p[2] - ocean[2]) >= 26) ? ocean : null;
+  }
+
+  function autoShouldFlipY(rctx, w, h, oceanRgb) {
+    try {
+      const info = window.__DN_MAP_RIVERS__;
+      if (!info?.rivers?.length || !info.mw || !info.mh) return false;
+      const pts = [];
+      for (const rv of info.rivers) {
+        if (!rv.pts?.length) continue;
+        const step = Math.max(1, Math.floor(rv.pts.length / 8));
+        for (let i = 0; i < rv.pts.length && pts.length < 24; i += step) pts.push({ nx: rv.pts[i].x / info.mw, ny: rv.pts[i].y / info.mh });
+      }
+      if (pts.length < 3) return false;
+      const img = rctx.getImageData(0, 0, w, h).data;
+      const distAt = (nx, ny) => {
+        const px = Math.max(0, Math.min(w - 1, Math.round(nx * (w - 1))));
+        const py = Math.max(0, Math.min(h - 1, Math.round(ny * (h - 1))));
+        const idx = (py * w + px) * 4;
+        return Math.abs(img[idx] - oceanRgb[0]) + Math.abs(img[idx + 1] - oceanRgb[1]) + Math.abs(img[idx + 2] - oceanRgb[2]);
+      };
+      let scoreNoFlip = 0, scoreFlip = 0;
+      for (const pt of pts) { const cy = 1 - pt.ny; scoreNoFlip += distAt(pt.nx, cy); scoreFlip += distAt(pt.nx, 1 - cy); }
+      return scoreFlip + 30 * pts.length < scoreNoFlip;
+    } catch (_) { return false; }
+  }
+
+  function finalizeCleanRawCanvas(raw, w, h, oceanRgb) {
+    const flipY = autoShouldFlipY(raw.getContext('2d', { willReadFrequently: true }), w, h, oceanRgb);
+    const out = document.createElement('canvas');
+    out.width = 640; out.height = 640;
+    const octx = out.getContext('2d');
+    octx.imageSmoothingEnabled = true; octx.imageSmoothingQuality = 'high';
+    if (flipY) { octx.save(); octx.translate(0, 640); octx.scale(1, -1); octx.drawImage(raw, 0, 0, 640, 640); octx.restore(); }
+    else octx.drawImage(raw, 0, 0, 640, 640);
+    capturedQuality = 3; fboCapturesThisMatch++; bigRetries = 0;
+    storeCapturedCanvas(out, 3, true);
+  }
+
+  (function installCleanMapTextureHooks() {
+    const texMeta = new WeakMap(), rbMeta = new WeakMap(), fbMeta = new WeakMap();
+    const boundTex2D = new WeakMap(), boundRb = new WeakMap(), curDrawFb = new WeakMap(), curReadFb = new WeakMap(), origBindMap = new WeakMap();
+
+    const tryCaptureCanvasSource = (src, w, h) => {
+      try {
+        if (!isCleanArmed() || w < 384 || w > 4096 || Math.abs(w - h) > 4) return;
+        const gc = findMainGameCanvas();
+        if (src === gc || src.__dnTimelapse) return;
+        const probe = document.createElement('canvas');
+        probe.width = 128; probe.height = 128;
+        const pctx = probe.getContext('2d', { willReadFrequently: true });
+        pctx.drawImage(src, 0, 0, 128, 128);
+        const px = (x, y) => pctx.getImageData(x, y, 1, 1).data;
+        const ocean = checkMapProbeColors(px(3, 3), px(124, 3), px(3, 124), px(124, 124), px(64, 64), px(46, 52));
+        if (!ocean) return;
+        const raw = document.createElement('canvas');
+        raw.width = w; raw.height = h;
+        raw.getContext('2d').drawImage(src, 0, 0, w, h);
+        finalizeCleanRawCanvas(raw, w, h, ocean);
+      } catch (_) {}
+    };
+
+    const tryCaptureFbo = (gl, fb, w, h, bindAsRead, origBindFb) => {
+      if (!isCleanArmed() || !fb || w < 384 || w > 4096 || Math.abs(w - h) > 4) return;
+      const gc = findMainGameCanvas();
+      if (gc && w === gc.width && h === gc.height) return;
+      let prevRead = null, switchedRead = false;
+      try {
+        if (gl.isContextLost?.()) return;
+        if (bindAsRead && gl.READ_FRAMEBUFFER) {
+          prevRead = curReadFb.get(gl) || null;
+          origBindFb.call(gl, gl.READ_FRAMEBUFFER, fb);
+          switchedRead = true;
+        }
+        const rd = (x, y) => { const o = new Uint8Array(4); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, o); return o; };
+        const ocean = checkMapProbeColors(rd(6, 6), rd(w - 7, 6), rd(6, h - 7), rd(w - 7, h - 7), rd(w >> 1, h >> 1), rd(Math.round(w * 0.36), Math.round(h * 0.42)));
+        if (!ocean) return;
+        const buf = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        const raw = document.createElement('canvas');
+        raw.width = w; raw.height = h;
+        const rctx = raw.getContext('2d');
+        const imgData = rctx.createImageData(w, h);
+        imgData.data.set(buf);
+        rctx.putImageData(imgData, 0, 0);
+        finalizeCleanRawCanvas(raw, w, h, ocean);
+      } catch (_) {}
+      finally { if (switchedRead && gl.READ_FRAMEBUFFER) { try { origBindFb.call(gl, gl.READ_FRAMEBUFFER, prevRead); } catch (_) {} } }
+    };
+
+    const resolveFbSize = (fb) => {
+      const info = fbMeta.get(fb);
+      return !info ? null : info.tex ? texMeta.get(info.tex) : info.rb ? rbMeta.get(info.rb) : null;
+    };
+
+    for (const Ctx of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      if (!Ctx?.prototype || Ctx.prototype.__dnMapHooked) continue;
+      Ctx.prototype.__dnMapHooked = true;
+      const p = Ctx.prototype;
+      const oBindTex = p.bindTexture;
+      p.bindTexture = function(target, tex) { if (target === this.TEXTURE_2D) boundTex2D.set(this, tex); return oBindTex.apply(this, arguments); };
+      if (p.bindRenderbuffer) {
+        const oBindRb = p.bindRenderbuffer;
+        p.bindRenderbuffer = function(target, rb) { if (target === this.RENDERBUFFER) boundRb.set(this, rb); return oBindRb.apply(this, arguments); };
+      }
+      const oTexImg = p.texImage2D;
+      p.texImage2D = function(...args) {
+        try {
+          if (args[0] === this.TEXTURE_2D && args[1] === 0) {
+            let w = 0, h = 0;
+            if (args.length >= 9) { w = Number(args[3]) || 0; h = Number(args[4]) || 0; }
+            else if (args.length === 6 && args[5]) {
+              const s = args[5]; w = Number(s.videoWidth || s.width || 0); h = Number(s.videoHeight || s.height || 0);
+              if (isCleanArmed() && w >= 384 && Math.abs(w - h) <= 4 && ((typeof HTMLCanvasElement !== 'undefined' && s instanceof HTMLCanvasElement) || (typeof OffscreenCanvas !== 'undefined' && s instanceof OffscreenCanvas) || (typeof ImageBitmap !== 'undefined' && s instanceof ImageBitmap))) {
+                tryCaptureCanvasSource(s, w, h);
+              }
+            }
+            const tex = boundTex2D.get(this);
+            if (tex && w > 0 && h > 0) texMeta.set(tex, { w, h });
+          }
+        } catch (_) {}
+        return oTexImg.apply(this, arguments);
+      };
+      if (p.texStorage2D) {
+        const oTexStore = p.texStorage2D;
+        p.texStorage2D = function(target, levels, ifmt, width, height) {
+          try { if (target === this.TEXTURE_2D && width > 0 && height > 0) { const t = boundTex2D.get(this); if (t) texMeta.set(t, { w: Number(width), h: Number(height) }); } } catch (_) {}
+          return oTexStore.apply(this, arguments);
+        };
+      }
+      if (p.renderbufferStorage) {
+        const oRbStore = p.renderbufferStorage;
+        p.renderbufferStorage = function(target, ifmt, width, height) {
+          try { const rb = boundRb.get(this); if (rb && width > 0 && height > 0) rbMeta.set(rb, { w: Number(width), h: Number(height) }); } catch (_) {}
+          return oRbStore.apply(this, arguments);
+        };
+      }
+      if (p.renderbufferStorageMultisample) {
+        const oRbMs = p.renderbufferStorageMultisample;
+        p.renderbufferStorageMultisample = function(target, samples, ifmt, width, height) {
+          try { const rb = boundRb.get(this); if (rb && width > 0 && height > 0) rbMeta.set(rb, { w: Number(width), h: Number(height) }); } catch (_) {}
+          return oRbMs.apply(this, arguments);
+        };
+      }
+      const oFbTex = p.framebufferTexture2D;
+      p.framebufferTexture2D = function(target, att, textarget, tex) {
+        try { if (att === this.COLOR_ATTACHMENT0) { const fb = target === this.READ_FRAMEBUFFER ? curReadFb.get(this) : curDrawFb.get(this); if (fb) fbMeta.set(fb, { tex }); } } catch (_) {}
+        return oFbTex.apply(this, arguments);
+      };
+      if (p.framebufferRenderbuffer) {
+        const oFbRb = p.framebufferRenderbuffer;
+        p.framebufferRenderbuffer = function(target, att, rbtarget, rb) {
+          try { if (att === this.COLOR_ATTACHMENT0) { const fb = target === this.READ_FRAMEBUFFER ? curReadFb.get(this) : curDrawFb.get(this); if (fb && !fbMeta.get(fb)?.tex) fbMeta.set(fb, { rb }); } } catch (_) {}
+          return oFbRb.apply(this, arguments);
+        };
+      }
+      const oBindFb = p.bindFramebuffer;
+      origBindMap.set(p, oBindFb);
+      p.bindFramebuffer = function(target, fb) {
+        try {
+          if (isCleanArmed() && (target === this.FRAMEBUFFER || target === this.DRAW_FRAMEBUFFER)) {
+            const prevFb = curDrawFb.get(this);
+            if (prevFb && prevFb !== fb) {
+              const sz = resolveFbSize(prevFb);
+              if (sz && sz.w >= 384 && Math.abs(sz.w - sz.h) <= 4) tryCaptureFbo(this, prevFb, sz.w, sz.h, target === this.DRAW_FRAMEBUFFER, oBindFb);
+            }
+          }
+        } catch (_) {}
+        const ret = oBindFb.apply(this, arguments);
+        if (target === this.FRAMEBUFFER) { curDrawFb.set(this, fb || null); curReadFb.set(this, fb || null); }
+        else if (target === this.DRAW_FRAMEBUFFER) curDrawFb.set(this, fb || null);
+        else if (target === this.READ_FRAMEBUFFER) curReadFb.set(this, fb || null);
+        return ret;
+      };
+      if (p.blitFramebuffer) {
+        const oBlit = p.blitFramebuffer;
+        p.blitFramebuffer = function() {
+          const ret = oBlit.apply(this, arguments);
+          try {
+            if (isCleanArmed()) {
+              const drawFb = curDrawFb.get(this);
+              const sz = drawFb && resolveFbSize(drawFb);
+              if (sz && sz.w >= 384 && Math.abs(sz.w - sz.h) <= 4) tryCaptureFbo(this, drawFb, sz.w, sz.h, true, origBindMap.get(p) || p.bindFramebuffer);
+            }
+          } catch (_) {}
+          return ret;
+        };
+      }
+    }
+  })();
 
   // The game draws its own overlays (reload / heal pie timer, zone circles) onto the same canvas as the
   // map, so a screenshot would carry them into every timelapse. These helpers find and remove them.
@@ -437,14 +660,13 @@
       const sctx = src.getContext('2d', { willReadFrequently: true });
       sctx.drawImage(gc, 0, 0);
       const timer = findPieTimer(src.getContext('2d', { willReadFrequently: true }), src.width, src.height, window.devicePixelRatio || 1);
-      if (timer && bigRetries < 8 && isBigMapOpen()) {
-        // A reload/heal timer is on screen: wait a moment and look again while the map stays open.
-        bigRetries++;
-        setTimeout(() => { if (isBigMapOpen()) pendingCapture = 'big'; }, 450);
+      if (timer) {
+        if (bigRetries < 8 && isBigMapOpen()) {
+          bigRetries++;
+          setTimeout(() => { if (isBigMapOpen()) pendingCapture = 'big'; }, 450);
+        }
         return;
       }
-      // Timer still there after waiting: keep the raw picture rather than risk damaging the map.
-      if (timer) quality = 1.5;
     }
     const out = cropSquareFromCapture(src, kind);
     if (kind === 'big') removeZoneRings(out);
@@ -452,9 +674,9 @@
       const p = out.getContext('2d').getImageData(12, 12, 1, 1).data;
       if (p[3] < 200) return;
     } catch (_) { return; }
-    capturedQuality = quality;
-    if (quality >= 2) bigRetries = 0;
-    storeCapturedCanvas(out, quality);
+    capturedQuality = q;
+    if (q >= 2) bigRetries = 0;
+    storeCapturedCanvas(out, q, false);
   }
 
   if (!window.__DANONANE_RAF_HOOKED__) {
@@ -484,13 +706,10 @@
   setInterval(() => {
     const active = isMatchActive();
     if (active && !matchWasActive) {
-      currentMatchId = Date.now();
-      capturedQuality = 0;
-      bigRetries = 0;
-      window.__SURVEV_MAP_MODE__ = null;
+      startNewMapCaptureMatch(Date.now());
       setTimeout(() => {
         if (isMatchActive() && capturedQuality < 1) pendingCapture = 'mini';
-      }, 2800);
+      }, 6500);
     }
     matchWasActive = active;
   }, 1500);
@@ -975,8 +1194,9 @@
   }, 700);
 
   window.__DANONANE_MAP_ENGINE__ = {
-    version: '2.6.1',
-    build: '2.8.0-r1',
+    version: '2.8.3',
+    build: '2.8.3-r1',
+    getCurrentMatchId: () => currentMatchId,
     MODE_PALETTES,
     normalizeMode,
     detectMode,
@@ -998,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.8.2';
+  const VERSION = '2.8.3';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1230,6 +1450,7 @@
       cps: true,
       musicHud: false,
       emoteHud: false,
+      liveFeed: false,
     },
     pos: {
       stats: { x: 14, y: 14 },
@@ -1240,6 +1461,7 @@
       replayHud: { x: 14, y: 420 },
       specCard: { x: 14, y: 530 },
       emoteHud: { x: 14, y: 630 },
+      liveFeed: { x: 14, y: 685 },
     },
     visuals: {
       hudGlow: false,
@@ -1646,6 +1868,10 @@
         }
       } catch (_) {}
       state.map = map;
+      try {
+        window.__DN_MAP_RIVERS__ = { mw: width || 720, mh: height || 720, rivers: map.rivers };
+        window.__DANONANE_ARM_MAP_CAPTURE__?.();
+      } catch (_) {}
       return { kind: 'map', map };
     }
 
@@ -1818,9 +2044,11 @@
       // Active player data (health, boost, zoom, action, inventory, weapons, spectators)
       let gasData = null;
       let gasT = null;
+      let healthVal = null;
+      let boostVal = null;
       try {
-        if (r.readBoolean()) r.readBits(8);
-        if (r.readBoolean()) r.readBits(8);
+        if (r.readBoolean()) healthVal = Math.round(r.readFloat(0, 100, 8));
+        if (r.readBoolean()) boostVal = Math.round(r.readFloat(0, 100, 8));
         if (r.readBoolean()) r.readBits(8);
         if (r.readBoolean()) r.readBits(32);
         if (r.readBoolean()) { // inventory: scope + 25 bag items
@@ -1842,7 +2070,7 @@
         if (flags & 16) gasT = r.readFloat(0, 1, 16);
       } catch (_) { gasData = null; gasT = null; }
 
-      return { kind: 'update', pos, enemies, loot, bodies, obstacles, gasData, gasT };
+      return { kind: 'update', pos, enemies, loot, bodies, obstacles, gasData, gasT, health: healthVal, boost: boostVal };
     }
 
     return null;
@@ -1906,10 +2134,13 @@
     // Keep stored summary comfortably inside localStorage quota while preserving trails, enemies, and loot.
     const trail = (summary.trail || []).filter((_, i, a) => a.length <= 700 || i === a.length - 1 || i % Math.ceil(a.length / 700) === 0);
     const enemySnaps = (summary.enemySnaps || []).filter((_, i, a) => a.length <= 450 || i === a.length - 1 || i % Math.ceil(a.length / 450) === 0);
+    const hpSamples = (summary.hpSamples || []).filter((_, i, a) => a.length <= 200 || i === a.length - 1 || i % Math.ceil(a.length / 200) === 0);
+    const feedEvents = (summary.feedEvents || []).slice(0, 180);
+    const weaponTimeline = (summary.weaponTimeline || []).slice(0, 100);
     const lootItems = (summary.lootItems || []).slice(0, 320);
     const obstacles = (summary.obstacles || []).slice(0, 350);
     const mapCopy = summary.map ? { ...summary.map, objs: (summary.map.objs || []).slice(0, 900) } : undefined;
-    return { ...summary, map: mapCopy, trail, enemySnaps, lootItems, obstacles };
+    return { ...summary, map: mapCopy, trail, enemySnaps, hpSamples, feedEvents, weaponTimeline, lootItems, obstacles };
   }
 
   function saveMatchSummaryToHistory(summary) {
@@ -1944,6 +2175,9 @@
     let lastTrailT = -1000;
     let lastEnemyT = -1000;
     let lastGasT = -1000;
+    const hpSamples = [];
+    const feedEvents = [];
+    let lastHpR = 100, lastBoostR = 0, lastHpTR = -1000, lastZoneMR = null, droppedR = false;
     let curGas = null;
     let curGasVal = 0;
     let kills = Number(meta?.kills) || 0;
@@ -1997,12 +2231,33 @@
         }
       } else if (decoded.kind === 'update') {
         if (decoded.pos) {
+          if (!droppedR) {
+            droppedR = true;
+            const poi = findNearestPoiForMap(state.map, decoded.pos.x, decoded.pos.y);
+            feedEvents.push({ t, cat: 'move', icon: '🚀', text: poi ? `Dropped near ${poi}` : 'Dropped into the match' });
+          }
           const dist = lastPos ? Math.hypot(decoded.pos.x - lastPos.x, decoded.pos.y - lastPos.y) : 999;
           if (t - lastTrailT >= 250 || dist >= 2.5) {
             lastPos = decoded.pos;
             lastTrailT = t;
             trail.push({ t, x: +decoded.pos.x.toFixed(2), y: +decoded.pos.y.toFixed(2) });
           }
+        }
+        if (decoded.health != null || decoded.boost != null) {
+          const hp = decoded.health != null ? decoded.health : lastHpR;
+          const ad = decoded.boost != null ? decoded.boost : lastBoostR;
+          const dHp = hp - lastHpR;
+          if (dHp <= -8 && lastHpR > 0 && feedEvents.length < 180) feedEvents.push({ t, cat: 'combat', icon: '🩸', text: `Took ${Math.abs(dHp)} dmg (${hp}% HP)` });
+          else if (dHp >= 10 && feedEvents.length < 180) feedEvents.push({ t, cat: 'move', icon: '🩹', text: `Healed +${dHp} HP (${hp}% HP)` });
+          if (Math.abs(hp - lastHpR) >= 2 || Math.abs(ad - lastBoostR) >= 3 || t - lastHpTR >= 2000) {
+            lastHpTR = t; hpSamples.push({ t, hp, ad });
+          }
+          lastHpR = hp; lastBoostR = ad;
+        }
+        if (decoded.gasData && decoded.gasData.mode !== lastZoneMR && feedEvents.length < 180) {
+          if (decoded.gasData.mode === 2) feedEvents.push({ t, cat: 'zone', icon: '☣️', text: 'Red zone closing' });
+          else if (decoded.gasData.mode === 1 && lastZoneMR != null) feedEvents.push({ t, cat: 'zone', icon: '🟢', text: 'New safe zone holding' });
+          lastZoneMR = decoded.gasData.mode;
         }
         if (decoded.enemies?.length && t - lastEnemyT >= 350) {
           lastEnemyT = t;
@@ -2052,6 +2307,9 @@
       timeAlive,
       trail,
       enemySnaps,
+      hpSamples,
+      feedEvents,
+      weaponTimeline: [],
       lootItems: [...lootMap.values()],
       bodies: [...bodyMap.values()],
       obstacles: [...obsMap.values()],
@@ -2062,73 +2320,78 @@
     };
   }
 
+  function findNearestPoiForMap(map, x, y, maxDist = 145) {
+    if (!map?.places?.length || !Number.isFinite(x) || !Number.isFinite(y)) return '';
+    const mw = Math.max(200, Number(map.width) || 720), mh = Math.max(200, Number(map.height) || 720);
+    let best = '', bestD = maxDist;
+    for (const pl of map.places) {
+      if (!pl?.name) continue;
+      const d = Math.hypot(x - pl.x * mw, y - (mh - pl.y * mh));
+      if (d < bestD) { bestD = d; best = pl.name; }
+    }
+    return best;
+  }
+
   const matchTracker = {
-    active: false,
-    id: '',
-    createdAt: 0,
-    startPerf: 0,
-    lastPollAt: 0,
-    lastActiveWeapon: '',
-    lastClipAmmo: null,
-    lastPos: null,
-    lastTrailT: -1000,
-    lastEnemyT: -1000,
-    lastGasT: -1000,
-    curGas: null,
-    curGasVal: 0,
-    pktState: { playerId: 0, teamMode: 1, map: null },
-    trail: [],
-    enemySnaps: [],
-    lootMap: new Map(),
-    bodyMap: new Map(),
-    obsMap: new Map(),
-    gasSnaps: [],
-    killEvents: [],
-    weapons: Object.create(null),
-    kills: 0,
-    placement: '',
-    damageDealt: 0,
-    damageTaken: 0,
-    timeAlive: 0,
-    finalized: false,
-    lastSummary: null,
-    pillDismissed: false,
+    active: false, id: '', snapMatchId: 0, createdAt: 0, startPerf: 0, lastPollAt: 0,
+    lastActiveWeapon: '', lastClipAmmo: null, lastPos: null,
+    lastTrailT: -1000, lastEnemyT: -1000, lastGasT: -1000, lastHpSampleT: -1000,
+    lastHp: 100, lastBoost: 0, lastEnemyCount: 0, lastEnemyFeedT: -10000,
+    shotBurstWeapon: '', shotBurstCount: 0, shotBurstAt: 0,
+    droppedLogged: false, endLogged: false, lastZoneMode: null, seenKillfeed: new Set(),
+    curGas: null, curGasVal: 0, pktState: { playerId: 0, teamMode: 1, map: null },
+    trail: [], enemySnaps: [], hpSamples: [], feedEvents: [], weaponTimeline: [],
+    lootMap: new Map(), bodyMap: new Map(), obsMap: new Map(), gasSnaps: [], killEvents: [],
+    weapons: Object.create(null), kills: 0, placement: '', damageDealt: 0, damageTaken: 0,
+    timeAlive: 0, finalized: false, lastSummary: null, pillDismissed: false,
 
     start() {
-      this.active = true;
-      this.id = 'm_' + Date.now();
-      this.createdAt = Date.now();
-      this.startPerf = performance.now();
-      this.lastPollAt = this.startPerf;
-      this.lastActiveWeapon = '';
-      this.lastClipAmmo = null;
-      this.lastPos = null;
-      this.lastTrailT = -1000;
-      this.lastEnemyT = -1000;
-      this.lastGasT = -1000;
-      this.curGas = null;
-      this.curGasVal = 0;
-      this.pktState = { playerId: 0, teamMode: 1, map: null };
-      this.trail = [];
-      this.enemySnaps = [];
-      this.lootMap = new Map();
-      this.bodyMap = new Map();
-      this.obsMap = new Map();
-      this.gasSnaps = [];
-      window.__DN_GAS__ = null;
-      this.killEvents = [];
-      this.weapons = Object.create(null);
-      this.kills = 0;
-      this.placement = '';
-      this.damageDealt = 0;
-      this.damageTaken = 0;
-      this.timeAlive = 0;
-      this.finalized = false;
-      this.endScreenLogged = false;
-      this.frames = 0;
-      this.noIdFrames = 0;
-      this.pillDismissed = false;
+      const nowMs = Date.now();
+      this.active = true; this.id = 'm_' + nowMs; this.createdAt = nowMs; this.snapMatchId = nowMs;
+      try { window.__DANONANE_NEW_MATCH__?.(nowMs); } catch (_) {}
+      this.startPerf = performance.now(); this.lastPollAt = this.startPerf;
+      this.lastActiveWeapon = ''; this.lastClipAmmo = null; this.lastPos = null;
+      this.lastTrailT = -1000; this.lastEnemyT = -1000; this.lastGasT = -1000; this.lastHpSampleT = -1000;
+      this.lastHp = 100; this.lastBoost = 0; this.lastEnemyCount = 0; this.lastEnemyFeedT = -10000;
+      this.shotBurstWeapon = ''; this.shotBurstCount = 0; this.shotBurstAt = 0;
+      this.droppedLogged = false; this.endLogged = false; this.lastZoneMode = null; this.seenKillfeed = new Set();
+      this.curGas = null; this.curGasVal = 0; this.pktState = { playerId: 0, teamMode: 1, map: null };
+      this.trail = []; this.enemySnaps = []; this.hpSamples = [{ t: 0, hp: 100, ad: 0 }]; this.feedEvents = []; this.weaponTimeline = [];
+      this.lootMap = new Map(); this.bodyMap = new Map(); this.obsMap = new Map(); this.gasSnaps = [];
+      window.__DN_GAS__ = null; this.killEvents = []; this.weapons = Object.create(null);
+      this.kills = 0; this.placement = ''; this.damageDealt = 0; this.damageTaken = 0; this.timeAlive = 0;
+      this.finalized = false; this.endScreenLogged = false; this.frames = 0; this.noIdFrames = 0; this.pillDismissed = false;
       if (ui.matchPill) ui.matchPill.hidden = true;
+      this.updateLiveFeedHud();
+    },
+
+    pushFeed(cat, icon, text, tOverride = null, extra = {}) {
+      const t = tOverride != null ? tOverride : Math.max(0, Math.round(performance.now() - this.startPerf));
+      if (this.feedEvents.length < 240) this.feedEvents.push({ t, cat, icon, text, ...extra });
+      this.updateLiveFeedHud();
+    },
+
+    flushShotBurst() {
+      if (this.shotBurstCount > 0 && this.shotBurstWeapon) {
+        const n = this.shotBurstCount, w = this.shotBurstWeapon;
+        const t = Math.max(0, Math.round(this.shotBurstAt - this.startPerf));
+        this.shotBurstCount = 0;
+        this.pushFeed('combat', '💥', `Fired ${n} shot${n === 1 ? '' : 's'} (${w})`, t);
+      }
+    },
+
+    updateLiveFeedHud() {
+      if (!ui.liveFeed) return;
+      const show = !!S.hud.liveFeed && ((this.active && !!net.gameWs && !replay.active) || menuOpen);
+      ui.liveFeed.hidden = !show;
+      if (!show) return;
+      const poi = this.lastPos ? findNearestPoiForMap(this.pktState.map, this.lastPos.x, this.lastPos.y) : '';
+      const zoneTxt = this.curGas ? (this.curGas.mode === 2 ? 'Closing' : 'Holding') : 'Safe';
+      if (ui.liveFeedMeta) ui.liveFeedMeta.textContent = `❤️ ${this.lastHp}% · ⚡ ${this.lastBoost}%${poi ? ' · 📍 ' + poi : ''} · ☣ ${zoneTxt}`;
+      if (ui.liveFeedRows) {
+        const recent = this.feedEvents.slice(-5);
+        ui.liveFeedRows.replaceChildren(...(recent.length ? recent.map((ev) => h('div', { class: 'lf-row ' + (ev.cat || 'move') }, h('span', { class: 'lf-t' }, fmtShortDuration(ev.t)), h('span', { class: 'lf-msg' }, `${ev.icon} ${ev.text}`))) : [h('div', { class: 'lf-empty' }, net.gameWs ? 'Waiting for match activity…' : 'Live Feed activates in-match')]));
+      }
     },
 
     applyEndStats(decoded) {
@@ -2172,6 +2435,11 @@
         this.applyEndStats(decoded);
       } else if (decoded.kind === 'update') {
         if (decoded.pos) {
+          if (!this.droppedLogged) {
+            this.droppedLogged = true;
+            const poi = findNearestPoiForMap(this.pktState.map, decoded.pos.x, decoded.pos.y);
+            this.pushFeed('move', '🚀', poi ? `Dropped near ${poi}` : 'Dropped into the match', t);
+          }
           const dist = this.lastPos ? Math.hypot(decoded.pos.x - this.lastPos.x, decoded.pos.y - this.lastPos.y) : 999;
           if (t - this.lastTrailT >= 250 || dist >= 2.5) {
             this.lastPos = decoded.pos;
@@ -2179,13 +2447,28 @@
             this.trail.push({ t, x: +decoded.pos.x.toFixed(2), y: +decoded.pos.y.toFixed(2) });
           }
         }
+        if (decoded.health != null || decoded.boost != null) {
+          const hp = decoded.health != null ? decoded.health : this.lastHp;
+          const ad = decoded.boost != null ? decoded.boost : this.lastBoost;
+          const dHp = hp - this.lastHp;
+          if (dHp <= -8 && this.lastHp > 0) this.pushFeed('combat', '🩸', `Took ${Math.abs(dHp)} dmg (${hp}% HP)`, t);
+          else if (dHp >= 10) this.pushFeed('move', '🩹', `Healed +${dHp} HP (${hp}% HP)`, t);
+          if (Math.abs(hp - this.lastHp) >= 2 || Math.abs(ad - this.lastBoost) >= 3 || t - this.lastHpSampleT >= 2000) {
+            this.lastHpSampleT = t; this.hpSamples.push({ t, hp, ad });
+          }
+          this.lastHp = hp; this.lastBoost = ad;
+        }
         if (decoded.enemies?.length && t - this.lastEnemyT >= 350) {
           this.lastEnemyT = t;
-          this.enemySnaps.push({
-            t,
-            pts: decoded.enemies.slice(0, 12).map((e) => [e.x, e.y, e.dx, e.dy]),
-          });
+          this.enemySnaps.push({ t, pts: decoded.enemies.slice(0, 12).map((e) => [e.x, e.y, e.dx, e.dy]) });
+          if (this.lastEnemyCount === 0 || t - this.lastEnemyFeedT >= 8000) {
+            this.lastEnemyFeedT = t;
+            const poi = this.lastPos ? findNearestPoiForMap(this.pktState.map, this.lastPos.x, this.lastPos.y) : '';
+            const n = decoded.enemies.length;
+            this.pushFeed('move', '👀', `Spotted ${n} ${n === 1 ? 'enemy' : 'enemies'}${poi ? ' near ' + poi : ''}`, t);
+          }
         }
+        this.lastEnemyCount = decoded.enemies ? decoded.enemies.length : 0;
         for (const lt of decoded.loot || []) {
           const prev = this.lootMap.get(lt.id);
           if (prev) { prev.lastT = t; prev.x = lt.x; prev.y = lt.y; }
@@ -2197,7 +2480,14 @@
         for (const ob of decoded.obstacles || []) {
           if (!this.obsMap.has(ob.id) && this.obsMap.size < 450) this.obsMap.set(ob.id, { x: ob.x, y: ob.y, s: ob.s, o: ob.o });
         }
-        if (decoded.gasData) this.curGas = decoded.gasData;
+        if (decoded.gasData) {
+          this.curGas = decoded.gasData;
+          if (decoded.gasData.mode !== this.lastZoneMode) {
+            if (decoded.gasData.mode === 2) this.pushFeed('zone', '☣️', 'Red zone closing', t);
+            else if (decoded.gasData.mode === 1 && this.lastZoneMode != null) this.pushFeed('zone', '🟢', 'New safe zone holding', t);
+            this.lastZoneMode = decoded.gasData.mode;
+          }
+        }
         if (decoded.gasT != null) this.curGasVal = decoded.gasT;
         if (this.curGas && (decoded.gasData || (decoded.gasT != null && t - this.lastGasT >= 600))) {
           this.lastGasT = t;
@@ -2226,20 +2516,19 @@
       const wName = this.lastActiveWeapon || 'Unknown';
       const wRec = this.ensureWeapon(wName);
       if (wRec) wRec.kills++;
-      this.killEvents.push({
-        t,
-        killNum,
-        weapon: wName,
-        x: this.lastPos ? +this.lastPos.x.toFixed(2) : null,
-        y: this.lastPos ? +this.lastPos.y.toFixed(2) : null,
-      });
+      this.killEvents.push({ t, killNum, weapon: wName, x: this.lastPos ? +this.lastPos.x.toFixed(2) : null, y: this.lastPos ? +this.lastPos.y.toFixed(2) : null });
+      const poi = this.lastPos ? findNearestPoiForMap(this.pktState.map, this.lastPos.x, this.lastPos.y) : '';
+      this.flushShotBurst();
+      this.pushFeed('combat', '💀', `Kill #${killNum}${wName !== 'Unknown' ? ' · ' + wName : ''}${poi ? ' near ' + poi : ''}`, t, { kill: true });
     },
 
     pollDom() {
-      if (!this.active || replay.active) return;
+      if (!this.active || replay.active) { this.updateLiveFeedHud(); return; }
       const now = performance.now();
+      const t = Math.max(0, Math.round(now - this.startPerf));
       const dt = clamp(Math.round(now - this.lastPollAt), 0, 1000);
       this.lastPollAt = now;
+      if (this.shotBurstCount > 0 && now - this.shotBurstAt > 950) this.flushShotBurst();
 
       const slots = [...document.querySelectorAll('.ui-weapon-switch')];
       let activeSlot = slots.find((el) => el.classList.contains('active') || el.classList.contains('selected'));
@@ -2253,15 +2542,45 @@
       if (wName) {
         const wRec = this.ensureWeapon(wName);
         if (wRec) wRec.heldMs += dt;
+        if (wName !== this.lastActiveWeapon) {
+          this.flushShotBurst();
+          this.weaponTimeline.push({ t, name: wName });
+          if (wName !== 'Fists') this.pushFeed('move', '🔫', `Equipped ${wName}`, t);
+        }
         const clipEl = document.getElementById('ui-current-clip') || document.querySelector('.ui-ammo-in-clip, #ui-ammo-current');
         const clipVal = clipEl ? parseInt(clipEl.textContent || '', 10) : NaN;
         if (wName === this.lastActiveWeapon && !isNaN(clipVal) && this.lastClipAmmo != null && clipVal < this.lastClipAmmo) {
           const diff = this.lastClipAmmo - clipVal;
-          if (diff > 0 && diff <= 12 && wRec) wRec.shots += diff;
+          if (diff > 0 && diff <= 12 && wRec) {
+            wRec.shots += diff;
+            if (this.shotBurstWeapon !== wName) { this.flushShotBurst(); this.shotBurstWeapon = wName; }
+            this.shotBurstCount += diff; this.shotBurstAt = now;
+          }
         }
         this.lastClipAmmo = isNaN(clipVal) ? null : clipVal;
         this.lastActiveWeapon = wName;
       }
+
+      const kfWrap = document.getElementById('ui-killfeed-wrapper');
+      if (kfWrap && this.seenKillfeed.size < 90) {
+        for (const el of kfWrap.querySelectorAll('.killfeed-text, .killfeed-div')) {
+          if (el.classList.contains('killfeed-div') && el.querySelector('.killfeed-text')) continue;
+          const line = (el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!line || line.length < 3 || this.seenKillfeed.has(line)) continue;
+          this.seenKillfeed.add(line);
+          this.pushFeed('combat', '📰', line.slice(0, 72), t);
+        }
+      }
+
+      if (bars.hp && t - this.lastHpSampleT >= 1500) {
+        const hpRaw = parseFloat(bars.hp.style.width || '');
+        if (!isNaN(hpRaw)) {
+          this.lastHp = clamp(Math.round(hpRaw), 0, 100);
+          this.lastHpSampleT = t;
+          this.hpSamples.push({ t, hp: this.lastHp, ad: this.lastBoost });
+        }
+      }
+      this.updateLiveFeedHud();
 
       const statsBox = document.getElementById('ui-stats') || document.getElementById('ui-stats-container') || document.querySelector('.ui-stats-container');
       if (statsBox && isVisibleEl(statsBox)) {
@@ -2316,6 +2635,7 @@
         .sort((a, b) => (b.kills - a.kills) || (b.shots - a.shots) || (b.heldMs - a.heldMs));
       return {
         id: this.id || ('m_' + Date.now()),
+        snapMatchId: this.snapMatchId || (window.__DANONANE_MAP_ENGINE__?.getCurrentMatchId?.() || 0),
         createdAt: this.createdAt || Date.now(),
         durationMs,
         mapName: this.pktState.map?.mapName || 'main',
@@ -2327,6 +2647,9 @@
         timeAlive: this.timeAlive || Math.round(durationMs / 1000),
         trail: this.trail.slice(),
         enemySnaps: this.enemySnaps.slice(),
+        hpSamples: this.hpSamples.slice(),
+        feedEvents: this.feedEvents.slice(),
+        weaponTimeline: this.weaponTimeline.slice(),
         lootItems: [...this.lootMap.values()],
         bodies: [...this.bodyMap.values()],
         obstacles: [...this.obsMap.values()],
@@ -2338,8 +2661,15 @@
 
     finalize(showPill = true) {
       if (!this.active) return;
+      this.flushShotBurst();
+      const pre = this.buildSummary();
+      if (!pre.trail.length && pre.durationMs < 3000) return;
+      if (!this.endLogged && (this.placement || !net.gameWs)) {
+        this.endLogged = true;
+        const isW = String(this.placement || '').replace(/[^0-9]/g, '') === '1';
+        this.pushFeed('combat', isW ? '🏆' : '⚰️', isW ? 'Winner winner!' : `Eliminated${this.placement ? ' · ' + this.placement : ''}`, pre.durationMs);
+      }
       const summary = this.buildSummary();
-      if (!summary.trail.length && summary.durationMs < 3000) return;
       this.lastSummary = summary;
       if (!this.finalized) {
         this.finalized = true;
@@ -2363,6 +2693,7 @@
       } catch (_) {}
       this.finalize(true);
       this.active = false;
+      this.updateLiveFeedHud();
     },
   };
 
@@ -2406,9 +2737,13 @@
 
   function tlEngine() { return window.__DANONANE_MAP_ENGINE__ || {}; }
 
-  // Pick the captured minimap that belongs to this match (never a snapshot from another day).
+  // Pick the captured map that belongs to this match (exact matchId first, then timestamp).
   function tlFindSnapshot(summary) {
     const eng = tlEngine();
+    if (eng.getSnapshots && summary.snapMatchId) {
+      const exact = eng.getSnapshots().find((r) => r && r.matchId === summary.snapMatchId && r.dataUrl);
+      if (exact) return exact;
+    }
     if (!eng.getBestSnapshotRecord) return null;
     const ref = Number(summary.createdAt) || 0;
     if (!ref) return null;
@@ -2461,20 +2796,29 @@
     const lootItems = summary.lootItems || [];
     const bodies = summary.bodies || [];
 
-    const events = [{ t: 0, icon: '🚀', text: 'Dropped in' }];
-    kills.forEach((k, i) => events.push({ t: k.t, icon: '💀', text: `Kill #${k.killNum || i + 1}${k.weapon && k.weapon !== 'Unknown' ? ' · ' + k.weapon : ''}`, kill: true }));
-    let lastGasMode = null;
-    for (const g of gasList) {
-      if (g.mode !== lastGasMode) {
-        if (g.mode === 2) events.push({ t: g.t, icon: '☣️', text: 'Zone closing' });
-        else if (g.mode === 1 && lastGasMode != null) events.push({ t: g.t, icon: '🟢', text: 'New safe zone' });
-        lastGasMode = g.mode;
+    const hpSamples = (summary.hpSamples || []).filter((p) => p && Number.isFinite(p.t)).sort((a, b) => a.t - b.t);
+    const weaponTimeline = (summary.weaponTimeline || []).filter((w) => w && Number.isFinite(w.t)).sort((a, b) => a.t - b.t);
+    const hpAt = (t) => (!hpSamples.length ? null : hpSamples[Math.max(0, tlBisect(hpSamples, t, 't'))]);
+    const weaponAt = (t) => { const i = tlBisect(weaponTimeline, t, 't'); return i >= 0 ? weaponTimeline[i].name : ''; };
+
+    const rawFeed = Array.isArray(summary.feedEvents) && summary.feedEvents.length ? summary.feedEvents.slice() : null;
+    const events = rawFeed || [{ t: 0, cat: 'move', icon: '🚀', text: 'Dropped in' }];
+    if (!rawFeed) {
+      kills.forEach((k, i) => events.push({ t: k.t, cat: 'combat', icon: '💀', text: `Kill #${k.killNum || i + 1}${k.weapon && k.weapon !== 'Unknown' ? ' · ' + k.weapon : ''}`, kill: true }));
+      let lastGasMode = null;
+      for (const g of gasList) {
+        if (g.mode !== lastGasMode) {
+          if (g.mode === 2) events.push({ t: g.t, cat: 'zone', icon: '☣️', text: 'Zone closing' });
+          else if (g.mode === 1 && lastGasMode != null) events.push({ t: g.t, cat: 'zone', icon: '🟢', text: 'New safe zone' });
+          lastGasMode = g.mode;
+        }
       }
+      events.push({ t: totalMs, cat: 'combat', icon: isWin ? '🏆' : '⚰️', text: isWin ? 'Winner winner!' : `Eliminated${summary.placement ? ' · ' + summary.placement : ''}` });
     }
-    events.push({ t: totalMs, icon: isWin ? '🏆' : '⚰️', text: isWin ? 'Winner winner!' : `Eliminated${summary.placement ? ' · ' + summary.placement : ''}` });
     events.sort((a, b) => a.t - b.t);
 
     const snapRec = tlFindSnapshot(summary);
+    const snapIsClean = !!(snapRec && (snapRec.clean || (snapRec.quality || 0) >= 3));
     let snapImg = null;
     if (snapRec) {
       snapImg = new Image();
@@ -2512,6 +2856,9 @@
       zoom: 1, follow: true,
       cam: { x: mw / 2, y: mh / 2 },
       showEnemies: true, showLoot: true, showGrid: true,
+      mapSource: (snapRec && snapIsClean) ? 'clean' : 'vector',
+      feedLiveSync: true,
+      feedFilter: 'all',
       dim: Number(prefs.dimAlpha) || 0,
       recording: null,
     };
@@ -2603,9 +2950,19 @@
       needsDraw = true;
     }
 
-    const statusChip = h('span', { class: 'mr-chip ' + (snapImg ? 'ok' : 'warn'), title: snapImg ? 'Using the minimap captured during this match' : 'No minimap captured for this match. Open the in-game map (M) once per match to capture it.' },
-      snapImg ? 'Real map captured' : 'Approximate map');
+    const statusChip = h('span', {
+      class: 'mr-chip ' + (snapIsClean ? 'ok' : 'warn'),
+      title: snapIsClean ? 'Clean offscreen game map texture (no teammates or HUD overlays)' : (snapImg ? 'Legacy screen capture may contain HUD/teammates; Vector Map is selected by default' : 'Data-driven vector map from match packets'),
+    }, snapIsClean ? 'Clean Game Map' : (snapImg ? 'Legacy Shot (Vector On)' : 'Vector Map'));
 
+    const mapSrcBtn = snapImg ? mkBtn('', 'Switch between captured game map and vector map', () => {
+      st.mapSource = st.mapSource === 'clean' ? 'vector' : 'clean';
+      mapSrcBtn.textContent = st.mapSource === 'clean' ? (snapIsClean ? '🗺️ Map: Clean Game' : '🗺️ Map: Legacy Shot') : '🗺️ Map: Vector';
+      needsDraw = true;
+    }) : null;
+    if (mapSrcBtn) mapSrcBtn.textContent = st.mapSource === 'clean' ? (snapIsClean ? '🗺️ Map: Clean Game' : '🗺️ Map: Legacy Shot') : '🗺️ Map: Vector';
+
+    const liveStrip = h('div', { class: 'mr-live-strip' }, 'Ready…');
     const legend = h('div', { class: 'hint', style: 'display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;' },
       '🔵 You', '🔴 Enemies', '🟡 Loot', '💀 Kills', '⭕ Safe zone', '┅ Next zone',
       h('span', { style: 'opacity:.7' }, 'Space play · ←/→ ±5s · ↑/↓ speed · [ ] kills · wheel zoom · drag pan · dbl-click reset')
@@ -2613,10 +2970,11 @@
 
     const mapBox = h('div', { class: 'mr-box' },
       h('div', { class: 'mr-box-title' }, h('span', {}, `🗺️ Map Timelapse (${theme.label})`), h('span', { style: 'display:flex;gap:8px;align-items:center' }, statusChip, timeLabel)),
+      liveStrip,
       canvasWrap,
       scrubWrap,
       h('div', { class: 'mr-ctrls' }, playBtn, replayBtn, back5, fwd5, prevKillBtn, nextKillBtn, speedSel),
-      h('div', { class: 'mr-ctrls' }, zoomBtn, followBtn, trailBtn, enemyBtn, lootBtn, gridBtn, dimBtn),
+      h('div', { class: 'mr-ctrls' }, zoomBtn, followBtn, trailBtn, enemyBtn, lootBtn, gridBtn, dimBtn, ...(mapSrcBtn ? [mapSrcBtn] : [])),
       h('div', { class: 'mr-ctrls' }, fsBtn, pngBtn, vidBtn),
       legend
     );
@@ -2653,18 +3011,56 @@
       )
     );
 
-    const evList = h('div', { class: 'mr-events' });
+    const evList = h('div', { class: 'mr-events mr-feed-scroll' });
+    const feedModeBtn = mkBtn('📡 Live Sync', 'Show events as playback reaches them vs all events at once', () => {
+      st.feedLiveSync = !st.feedLiveSync;
+      feedModeBtn.textContent = st.feedLiveSync ? '📡 Live Sync' : '📜 Show All';
+      feedModeBtn.classList.toggle('active', st.feedLiveSync);
+      syncFeedList(true);
+    }, 'active');
+    const feedFilterBtns = [['all', 'All'], ['combat', 'Combat'], ['move', 'Moves'], ['zone', 'Zone']].map(([fid, lbl]) => {
+      const b = mkBtn(lbl, '', () => {
+        st.feedFilter = fid;
+        feedFilterBtns.forEach((x, idx) => x.classList.toggle('active', ['all', 'combat', 'move', 'zone'][idx] === fid));
+        syncFeedList(true);
+      }, fid === 'all' ? 'active' : '');
+      b.style.cssText = 'padding:3px 8px;font-size:11px;';
+      return b;
+    });
+    feedModeBtn.style.cssText = 'padding:3px 8px;font-size:11px;';
+
     const evRows = events.map((ev) => {
       const row = h('button', { class: 'mr-ev', title: 'Jump to this moment' },
         h('span', { class: 'mr-ev-t' }, fmtShortDuration(ev.t)), h('span', {}, `${ev.icon} ${ev.text}`));
       row.addEventListener('click', () => { setTime(Math.max(0, ev.t - (ev.kill ? 2500 : 0))); });
       evList.append(row);
-      return row;
+      return { ev, row };
     });
+
+    let lastFeedLatestIdx = -1;
+    function syncFeedList(forceScroll = false) {
+      let latestIdx = -1;
+      for (let i = 0; i < evRows.length; i++) {
+        const { ev, row } = evRows[i];
+        const catOk = st.feedFilter === 'all' || (ev.cat || 'move') === st.feedFilter;
+        const past = ev.t <= st.t + 50;
+        row.hidden = !catOk || (st.feedLiveSync && !past);
+        row.classList.toggle('future', !st.feedLiveSync && !past);
+        if (catOk && past) latestIdx = i;
+      }
+      for (let i = 0; i < evRows.length; i++) evRows[i].row.classList.toggle('now', i === latestIdx);
+      if ((forceScroll || (st.playing && latestIdx !== lastFeedLatestIdx)) && latestIdx >= 0) {
+        evRows[latestIdx].row.scrollIntoView({ block: 'nearest' });
+      }
+      lastFeedLatestIdx = latestIdx;
+    }
+
     const eventBox = h('div', { class: 'mr-box' },
-      h('div', { class: 'mr-box-title' }, h('span', {}, '⏱ Highlights'), h('span', { class: 'hint' }, 'click to jump')),
+      h('div', { class: 'mr-box-title' }, h('span', {}, '📡 Live Match Feed'), feedModeBtn),
+      h('div', { class: 'mr-feed-ctrls' }, ...feedFilterBtns),
       evList
     );
+    syncFeedList(true);
 
     const noStats = !summary.placement && !summary.damageDealt && !summary.damageTaken;
     const statsHint = noStats ? h('div', { class: 'hint', style: 'margin:-6px 0 10px;' }, 'Placement and damage were not captured for this match. They are only available when the match ends (you die or win) while the client is running, and for matches recorded with 2.8.1 or newer.') : null;
@@ -2727,7 +3123,7 @@
       // 1. Base map (captured minimap, or data-driven vector fallback)
       ctx.fillStyle = theme.ocean;
       ctx.fillRect(0, 0, size, size);
-      const haveImg = snapImg && snapImg.complete && snapImg.naturalWidth > 0;
+      const haveImg = st.mapSource === 'clean' && snapImg && snapImg.complete && snapImg.naturalWidth > 0;
       if (haveImg) {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
@@ -2750,14 +3146,16 @@
         }
         for (const ob of map.objs || []) {
           const ox = toX(ob.x), oy = toY(ob.y);
-          if (ox < -20 || oy < -20 || ox > size + 20 || oy > size + 20) continue;
+          if (ox < -24 || oy < -24 || ox > size + 24 || oy > size + 24) continue;
           if (ob.s >= 1.25) {
-            const bw = Math.max(4, ob.s * 7 * sc);
-            ctx.fillStyle = 'rgba(20,26,36,0.36)'; ctx.fillRect(ox - bw / 2, oy - bw / 2, bw, bw);
-            ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 0.75; ctx.strokeRect(ox - bw / 2, oy - bw / 2, bw, bw);
+            const bw = Math.max(5, ob.s * 8.2 * sc);
+            ctx.save(); ctx.translate(ox, oy); ctx.rotate(((ob.o || 0) * Math.PI) / 2);
+            ctx.fillStyle = 'rgba(32,38,48,0.62)'; ctx.fillRect(-bw / 2, -bw * 0.38, bw, bw * 0.76);
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 0.9; ctx.strokeRect(-bw / 2, -bw * 0.38, bw, bw * 0.76);
+            ctx.restore();
           } else {
-            ctx.beginPath(); ctx.arc(ox, oy, Math.max(1.4, ob.s * 2.2 * sc), 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(24,54,24,0.34)'; ctx.fill();
+            ctx.beginPath(); ctx.arc(ox, oy, Math.max(1.5, ob.s * 2.3 * sc), 0, Math.PI * 2);
+            ctx.fillStyle = ob.s < 0.75 ? 'rgba(92,98,104,0.48)' : 'rgba(26,64,26,0.44)'; ctx.fill();
           }
         }
         for (const ob of summary.obstacles || []) {
@@ -2991,11 +3389,23 @@
       }
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      renderFrame(ctx, size, {
+      const pose = renderFrame(ctx, size, {
         t: st.t, zoom: st.zoom, cam: st.cam, dim: st.dim, grid: st.showGrid, loot: st.showLoot,
         enemies: st.showEnemies, trailMode: st.trailMode, hud: true,
       });
       timeLabel.textContent = `${fmtShortDuration(st.t)} / ${fmtShortDuration(totalMs)}`;
+      const hpNow = hpAt(st.t);
+      const wNow = weaponAt(st.t);
+      const poiNow = findNearestPoiForMap(map, pose.x, pose.y);
+      liveStrip.textContent = [
+        poiNow ? `📍 ${poiNow}` : '📍 Wilderness',
+        hpNow ? `❤️ ${hpNow.hp}%` : null,
+        hpNow ? `⚡ ${hpNow.ad}%` : null,
+        wNow ? `🔫 ${wNow}` : null,
+        `📏 ${Math.round(pose.dist)}m`,
+        `💨 ${pose.spd.toFixed(1)} m/s`,
+      ].filter(Boolean).join(' · ');
+      syncFeedList(false);
     };
 
     // ---- Interaction ----
@@ -10213,6 +10623,22 @@ select:focus { border-color: #67a646; }
 .mr-hist-info { min-width: 0; }
 .mr-hist-title { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-hist-sub { font-size: 11px; color: rgba(255,255,255,0.58); margin-top: 2px; }
+.mr-live-strip { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.85); padding: 5px 8px; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); font-variant-numeric: tabular-nums; }
+.mr-feed-ctrls { display: flex; gap: 5px; flex-wrap: wrap; }
+.mr-ev.future { opacity: 0.42; }
+.mr-ev.now { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+:host(.cinema) .live-feed { opacity: 0 !important; pointer-events: none !important; }
+.live-feed { width: 285px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.lf-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); }
+.lf-meta { color: rgba(255,255,255,0.72); font-weight: 700; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-rows { display: flex; flex-direction: column; gap: 3px; }
+.lf-row { display: flex; gap: 6px; font-size: 11px; line-height: 1.3; padding: 3px 6px; border-radius: 4px; background: rgba(255,255,255,0.04); }
+.lf-row.combat { border-left: 2px solid #ff6b6b; }
+.lf-row.zone { border-left: 2px solid #ffd166; }
+.lf-row.move { border-left: 2px solid var(--accent); }
+.lf-t { color: rgba(255,255,255,0.45); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.lf-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-empty { font-size: 11px; color: rgba(255,255,255,0.48); }
 `;
 
 
@@ -10243,6 +10669,7 @@ select:focus { border-color: #67a646; }
         { type: 'toggle', path: 'hud.matchTimer', label: 'Match timer', hint: 'Elapsed match time' },
         { type: 'toggle', path: 'hud.clock', label: 'Local clock' },
         { type: 'toggle', path: 'hud.onlyInGame', label: 'Only show counters during a match' },
+        { type: 'toggle', path: 'hud.liveFeed', label: 'Live match feed overlay', hint: 'Draggable in-match feed showing POI, HP/AD, kills, damage, and zone events' },
         { section: 'Health & Adrenaline' },
         { type: 'toggle', path: 'hud.hpNumber', label: 'Health percentage display' },
         { type: 'slider', path: 'hud.hpOffsetY', label: 'Health number vertical position', min: -30, max: 30, step: 1, unit: 'px' },
@@ -10401,6 +10828,16 @@ select:focus { border-color: #67a646; }
         {
           type: 'changelog',
           entries: [
+            {
+              version: '2.8.3',
+              date: 'Current',
+              title: 'Clean Game Map Capture, Live Feed & Emote Name Fix',
+              items: [
+                'Match Review now captures the clean offscreen WebGL/Canvas map texture directly as the match starts — no teammates, no reload/heal pie timers, and no gas rings baked into the map.',
+                'Added a Live Match Feed & Telemetry Strip inside Match Review (live HP, AD, weapon, closest POI, distance, speed, plus combat/movement/zone filter & Live Sync auto-scroll) and an optional Live Match Feed HUD overlay.',
+                'Fixed Emote Sounds showing stale or Chess nicknames instead of your active survev.io player name.',
+              ],
+            },
             {
               version: '2.8.2',
               date: 'Current',
@@ -10733,7 +11170,7 @@ select:focus { border-color: #67a646; }
       name: 'Emotes',
       rows: [
         { section: 'Search Any Emote & Upload Custom Sound' },
-        { type: 'note', text: 'Upload a sound on any emote below - it plays when you use that emote in a match and is shared with teammates using the client. Open Loadout → Emotes once to load all emote names & icons.' },
+        { type: 'note', text: `Broadcasting emote sounds as: "${getEmoteSenderName()}" (auto-synced with your current survev.io name). Open Loadout → Emotes once to load all emote names & icons.` },
         { type: 'emoteCatalogSearch' },
         { section: 'General & In-Game Wheel' },
         { type: 'toggle', path: 'emoteSfx.enabled', label: 'Enable custom emote sound effects' },
@@ -13163,6 +13600,7 @@ select:focus { border-color: #67a646; }
     placePanel(ui.replayHud, 'replayHud');
     placePanel(ui.specCard, 'specCard');
     if (ui.emoteHud) placePanel(ui.emoteHud, 'emoteHud');
+    if (ui.liveFeed) { placePanel(ui.liveFeed, 'liveFeed'); matchTracker.updateLiveFeedHud(); }
     if (ui.hpLabel) ui.hpLabel.hidden = !S.hud.hpNumber;
     if (ui.boostLabel) ui.boostLabel.hidden = !S.hud.adrenalineNumber;
 
@@ -13538,7 +13976,8 @@ select:focus { border-color: #67a646; }
       placePanel(ui.playlistModal, 'playlistModal');
       placePanel(ui.replayHud, 'replayHud');
       placePanel(ui.specCard, 'specCard');
-    if (ui.emoteHud) placePanel(ui.emoteHud, 'emoteHud');
+      if (ui.emoteHud) placePanel(ui.emoteHud, 'emoteHud');
+      if (ui.liveFeed) placePanel(ui.liveFeed, 'liveFeed');
     });
 
     const onRegionChange = () => {
@@ -14016,12 +14455,29 @@ select:focus { border-color: #67a646; }
   }
 
   function getEmoteSenderName() {
-    const custom = (S.chess?.username || '').trim();
-    if (custom) return custom.slice(0, 16);
-    const inp = document.querySelector('#player-name-input-solo');
-    const val = inp && inp.value ? inp.value.trim() : '';
-    if (val) return val.slice(0, 16);
-    return 'Danonane';
+    const clean = (s) => String(s || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 18);
+    for (const sel of ['#player-name-input-solo', '#player-name-input-team', '#start-menu .player-name-input', '#team-menu .player-name-input']) {
+      const el = document.querySelector(sel);
+      if (el && isVisibleEl(el)) {
+        const v = clean(el.value);
+        if (v) return v;
+      }
+    }
+    const accEl = document.querySelector('#account-player-name, .account-player-name');
+    if (accEl) {
+      const acc = clean(accEl.textContent);
+      if (acc && !/^(log\s*in|sign\s*in|account|guest)$/i.test(acc)) return acc;
+    }
+    try {
+      const cfg = JSON.parse(localStorage.getItem('surviv_config') || '{}');
+      const cfgName = clean(cfg?.playerName);
+      if (cfgName) return cfgName;
+    } catch (_) {}
+    for (const sel of ['#player-name-input-solo', '#player-name-input-team']) {
+      const v = clean(document.querySelector(sel)?.value);
+      if (v) return v;
+    }
+    return clean(S.chess?.username) || 'Danonane';
   }
 
   function getEmoteTopicInfo() {
@@ -14466,7 +14922,7 @@ select:focus { border-color: #67a646; }
       if (now - prev < 700) return;
       if (emoteNet.lastFrom.size > 100) emoteNet.lastFrom.clear();
       emoteNet.lastFrom.set(msg.senderId, now);
-      const safeName = String(msg.name || 'Danonane Player').replace(/[^\w\s.\-!?]/g, '').slice(0, 16) || 'Player';
+      const safeName = String(msg.name || 'Danonane Player').replace(/[^\w\s.\-!?]/g, '').slice(0, 18) || 'Player';
       const safeLabel = emoteCleanLabel(msg.label || 'emote');
       const local = findLocalEmoteByHash(msg.hash), cached = emoteRemoteCache.get(msg.hash);
       const hitUrl = local?.objectUrl || cached?.objectUrl;
@@ -15579,6 +16035,11 @@ select:focus { border-color: #67a646; }
     refreshEmoteHud();
     makeDraggable(ui.emoteHud, 'emoteHud');
 
+    ui.liveFeedMeta = h('span', { class: 'lf-meta' }, 'Waiting…');
+    ui.liveFeedRows = h('div', { class: 'lf-rows' });
+    ui.liveFeed = h('div', { class: 'panel live-feed', hidden: true }, h('div', { class: 'lf-head' }, h('span', {}, 'LIVE FEED'), ui.liveFeedMeta), ui.liveFeedRows);
+    makeDraggable(ui.liveFeed, 'liveFeed');
+
     /* Dedicated Playlist Manager GUI Modal */
     const plHeadTitle = h('h3', {}, '📑 PLAYLIST MANAGER');
     ui.plCloseBtn = h('button', { class: 'x' }, '✕');
@@ -15785,6 +16246,7 @@ select:focus { border-color: #67a646; }
     isolate(ui.chessInvite, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
     isolate(ui.hudMusic, ['mousedown', 'mouseup', 'click', 'dblclick']);
     isolate(ui.emoteHud, ['mousedown', 'mouseup', 'click', 'dblclick', 'pointerdown', 'pointerup']);
+    isolate(ui.liveFeed, ['mousedown', 'mouseup', 'click', 'dblclick', 'pointerdown', 'pointerup']);
     isolate(ui.replayHud, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
     isolate(ui.specCard, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
     isolate(ui.matchPill, ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']);
@@ -15800,6 +16262,7 @@ select:focus { border-color: #67a646; }
       ui.keys,
       ui.hudMusic,
       ui.emoteHud,
+      ui.liveFeed,
       ui.specCard,
       ui.replayHud,
       ui.replayFileInput,
