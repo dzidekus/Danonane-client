@@ -2,7 +2,7 @@
 
 Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
 
-- **Client:** 2.8.3 (beta)
+- **Client:** 2.8.4 (beta)
 - **Loader:** 3.0.0
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -21,10 +21,16 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.8.3
+## New in 2.8.4
+
+- Removed the procedural Vector map and map-source switcher in Match Review so timelapses always use the clean captured game map directly
+- Hardened `MAP` packet river/place decoding across layout variations
+- Added a selectable **Player Marker** style in Match Review (**Survivr**, **Chevron**, or **Beacon**) saved across sessions
+- Redesigned timelapse markers with directional enemy chevrons (showing facing direction), gold loot diamonds, dark grave badges, crosshair kill targets, end-of-match badges, and high-contrast trails
+
+## Also in 2.8.3
 
 - Match Review now captures the game's clean offscreen WebGL/Canvas map texture at match start, keeping teammates, reload/heal timers, and zone circles out of the saved map
-- Added a **Clean Game Map / Vector Map** switcher inside Match Review, plus improved oriented building rendering in the vector fallback
 - Added a **Live Match Feed** and live telemetry strip inside Match Review (HP, adrenaline, weapon, closest POI, distance, speed, plus combat/movement/zone filters and Live Sync) and an optional draggable **Live Match Feed** HUD overlay
 - Fixed Emote Sounds showing stale nicknames or Chess usernames instead of your live survev.io player name
 
@@ -54,9 +60,9 @@ The loader is the recommended installation. It stays small and downloads the lat
 
 ## Also in 2.6.1
 
-- Live in-game map capture from survev.io (automatic minimap capture at match start, plus full-resolution map capture when opening the map with `M` or `G`) replacing the flat Match Review timelapse canvas with your real randomly generated match map
-- Automatic mode color detection and detailed 13-mode fallback rendering (`Winter`, `Classic`, `Woods`, `Desert`, `Savannah`, `Cobalt`, `Potato`, `50v50`, `Halloween`, `Beach`, `Spring`, `Inferno`, and `Turkey`)
-- Match Review modal toolbar with automatic or manual mode switching, background dimming (`0%`, `25%`, `45%`) for trail visibility, and 1-click **Export PNG**
+- Live in-game map capture from survev.io replacing the flat Match Review timelapse canvas with your real randomly generated match map
+- Automatic mode color detection and 13-mode palette support (`Winter`, `Classic`, `Woods`, `Desert`, `Savannah`, `Cobalt`, `Potato`, `50v50`, `Halloween`, `Beach`, `Spring`, `Inferno`, and `Turkey`)
+- Match Review modal toolbar with background dimming (`0%`, `25%`, `45%`) for trail visibility and 1-click **Export PNG**
 - Zero-observer capture hook to keep gameplay free of stutters
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
@@ -65,7 +71,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
 
 - **In-game HUD:** FPS, ping, match time, health, adrenaline, keystrokes, clicks per second, and optional live match feed
 - **Replays:** Recording, playback, cinema mode, bookmarks, and replay import/export
-- **Post-Game Review:** Clean captured in-game map or 13-mode detailed map timelapse with player movement trail, live match feed, telemetry strip, plus weapon shots, kills, and damage breakdown
+- **Post-Game Review:** Clean captured in-game map timelapse with selectable player marker styles, tactical enemy/loot/kill markers, live match feed, telemetry strip, plus weapon shots, kills, and damage breakdown
 - **Combat visuals:** Custom crosshairs, weapon caliber borders, kill sounds, and low-health alerts
 - **Music:** YouTube playlists, an embedded player, and an audio visualizer
 - **Lobby and spectator tools:** Lobby themes, spectator stats, emote sounds, wallpapers, and particles
@@ -98,6 +104,6 @@ Danonane Client is a beta userscript. Game updates may require a matching client
 - **Tampermonkey does not run the script:** In your browser's extension settings, open Tampermonkey's details and turn on **Allow User Scripts**. Then refresh survev.io.
 - **The client did not appear:** Refresh survev.io and confirm the userscript is enabled for `survev.io` and subdomains.
 - **The loader could not load:** Check that the userscript manager has network access and try refreshing the page.
-- **Timelapse uses the fallback map instead of the exact seed layout:** Clean map textures are captured automatically at match start; if a capture was missed, tap `M` or `G` briefly during a match or switch between `Clean Game` and `Vector` in Match Review.
+- **Timelapse did not capture the map layout:** Clean map textures are captured automatically at match start; if a capture was missed, tap `M` or `G` briefly once during a match to capture the big map snapshot.
 - **A feature stopped working after a game update:** Reload once, then update or reinstall the loader/standalone script.
 - **You want to return to a previous build:** Install the standalone script to use a fixed client version.
