@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.8.3
+// @version      2.8.4
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.8.3';
+  const VERSION = '2.8.4';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1841,32 +1841,56 @@
       const shoreInset = r.readUint16();
       const grassInset = r.readUint16();
       const map = { mapName, seed, width, height, shoreInset, grassInset, rivers: [], places: [], objs: [] };
-      try {
-        const riverCount = r.readUint8();
-        for (let i = 0; i < riverCount; i++) {
-          const w = r.readUint8();
-          const looped = !!r.readUint8();
-          const ptCount = r.readUint8();
-          const pts = [];
-          for (let j = 0; j < ptCount; j++) pts.push(r.readMapPos(16));
-          map.rivers.push({ w, looped, pts });
+      const startBit = r.bitIndex;
+      const layouts = [
+        { loopedBits: 8, alignRiver: false },
+        { loopedBits: 1, alignRiver: true },
+        { loopedBits: 1, alignRiver: false },
+        { loopedBits: 8, alignRiver: true },
+      ];
+      for (const cfg of layouts) {
+        r.bitIndex = startBit;
+        const rivers = [], places = [];
+        let ok = true;
+        try {
+          const riverCount = r.readUint8();
+          if (riverCount > 24) throw new RangeError('rivers');
+          for (let i = 0; i < riverCount; i++) {
+            const w = r.readUint8();
+            const looped = !!r.readBits(cfg.loopedBits);
+            const ptCount = r.readUint8();
+            if (ptCount > 128) throw new RangeError('pts');
+            const pts = [];
+            for (let j = 0; j < ptCount; j++) pts.push(r.readMapPos(16));
+            if (cfg.alignRiver) r.readAlignToNextByte();
+            rivers.push({ w, looped, pts });
+          }
+          const placeCount = r.readUint8();
+          if (placeCount > 40) throw new RangeError('places');
+          for (let i = 0; i < placeCount; i++) {
+            const name = r.readString();
+            if (!name || name.length > 48 || /[^\x20-\x7e]/.test(name)) throw new RangeError('placeName');
+            const pos = r.readVec(0, 0, 1, 1, 16);
+            places.push({ name, x: pos.x, y: pos.y });
+          }
+        } catch (_) { ok = false; }
+        if (ok) {
+          map.rivers = rivers;
+          map.places = places;
+          try {
+            const objCount = r.readUint16();
+            for (let i = 0; i < objCount && i < 2500; i++) {
+              const pos = r.readMapPos(16);
+              const scale = r.readFloat(0.125, 2.5, 8);
+              r.readBits(12);
+              const ori = r.readBits(2);
+              r.readAlignToNextByte();
+              map.objs.push({ x: +pos.x.toFixed(1), y: +pos.y.toFixed(1), s: +scale.toFixed(2), o: ori });
+            }
+          } catch (_) {}
+          break;
         }
-        const placeCount = r.readUint8();
-        for (let i = 0; i < placeCount; i++) {
-          const name = r.readString();
-          const pos = r.readVec(0, 0, 1, 1, 16);
-          map.places.push({ name, x: pos.x, y: pos.y });
-        }
-        const objCount = r.readUint16();
-        for (let i = 0; i < objCount && i < 2500; i++) {
-          const pos = r.readMapPos(16);
-          const scale = r.readFloat(0.125, 2.5, 8);
-          r.readBits(12); // mapType
-          const ori = r.readBits(2);
-          r.readAlignToNextByte();
-          map.objs.push({ x: +pos.x.toFixed(1), y: +pos.y.toFixed(1), s: +scale.toFixed(2), o: ori });
-        }
-      } catch (_) {}
+      }
       state.map = map;
       try {
         window.__DN_MAP_RIVERS__ = { mw: width || 720, mh: height || 720, rivers: map.rivers };
@@ -2856,7 +2880,7 @@
       zoom: 1, follow: true,
       cam: { x: mw / 2, y: mh / 2 },
       showEnemies: true, showLoot: true, showGrid: true,
-      mapSource: (snapRec && snapIsClean) ? 'clean' : 'vector',
+      playerStyle: ['survivr', 'chevron', 'beacon'].includes(prefs.playerStyle) ? prefs.playerStyle : 'survivr',
       feedLiveSync: true,
       feedFilter: 'all',
       dim: Number(prefs.dimAlpha) || 0,
@@ -2952,19 +2976,24 @@
 
     const statusChip = h('span', {
       class: 'mr-chip ' + (snapIsClean ? 'ok' : 'warn'),
-      title: snapIsClean ? 'Clean offscreen game map texture (no teammates or HUD overlays)' : (snapImg ? 'Legacy screen capture may contain HUD/teammates; Vector Map is selected by default' : 'Data-driven vector map from match packets'),
-    }, snapIsClean ? 'Clean Game Map' : (snapImg ? 'Legacy Shot (Vector On)' : 'Vector Map'));
+      title: snapIsClean ? 'Clean offscreen game map texture (no teammates or HUD overlays)' : (snapImg ? 'Captured minimap/big-map snapshot' : 'No game map captured for this match'),
+    }, snapIsClean ? 'Clean Game Map' : (snapImg ? 'Captured Map' : 'No Map Captured'));
 
-    const mapSrcBtn = snapImg ? mkBtn('', 'Switch between captured game map and vector map', () => {
-      st.mapSource = st.mapSource === 'clean' ? 'vector' : 'clean';
-      mapSrcBtn.textContent = st.mapSource === 'clean' ? (snapIsClean ? '🗺️ Map: Clean Game' : '🗺️ Map: Legacy Shot') : '🗺️ Map: Vector';
+    const playerStyleSel = h('select', { class: 'mr-sel', title: 'Player marker style' },
+      h('option', { value: 'survivr' }, 'You: Survivr'),
+      h('option', { value: 'chevron' }, 'You: Chevron'),
+      h('option', { value: 'beacon' }, 'You: Beacon')
+    );
+    playerStyleSel.value = st.playerStyle;
+    playerStyleSel.addEventListener('change', () => {
+      st.playerStyle = playerStyleSel.value;
+      try { tlEngine().savePrefs && tlEngine().savePrefs({ playerStyle: st.playerStyle }); } catch (_) {}
       needsDraw = true;
-    }) : null;
-    if (mapSrcBtn) mapSrcBtn.textContent = st.mapSource === 'clean' ? (snapIsClean ? '🗺️ Map: Clean Game' : '🗺️ Map: Legacy Shot') : '🗺️ Map: Vector';
+    });
 
     const liveStrip = h('div', { class: 'mr-live-strip' }, 'Ready…');
     const legend = h('div', { class: 'hint', style: 'display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;' },
-      '🔵 You', '🔴 Enemies', '🟡 Loot', '💀 Kills', '⭕ Safe zone', '┅ Next zone',
+      '🔵 You', '🔺 Enemies', '◆ Loot', '🎯 Kills', '⭕ Safe zone', '┅ Next zone',
       h('span', { style: 'opacity:.7' }, 'Space play · ←/→ ±5s · ↑/↓ speed · [ ] kills · wheel zoom · drag pan · dbl-click reset')
     );
 
@@ -2974,7 +3003,7 @@
       canvasWrap,
       scrubWrap,
       h('div', { class: 'mr-ctrls' }, playBtn, replayBtn, back5, fwd5, prevKillBtn, nextKillBtn, speedSel),
-      h('div', { class: 'mr-ctrls' }, zoomBtn, followBtn, trailBtn, enemyBtn, lootBtn, gridBtn, dimBtn, ...(mapSrcBtn ? [mapSrcBtn] : [])),
+      h('div', { class: 'mr-ctrls' }, zoomBtn, followBtn, trailBtn, enemyBtn, lootBtn, gridBtn, dimBtn, playerStyleSel),
       h('div', { class: 'mr-ctrls' }, fsBtn, pngBtn, vidBtn),
       legend
     );
@@ -3069,15 +3098,6 @@
     syncUi();
 
     // ---- Rendering ----
-    const shore = Number(map.shoreInset) || 48;
-    const grass = Number(map.grassInset) || 18;
-    const shorePoly = buildOrganicIslandPoints(shore, shore, mw - shore, mh - shore, map.seed || 7, 14);
-    const grassPoly = buildOrganicIslandPoints(shore + grass, shore + grass, mw - shore - grass, mh - shore - grass, (map.seed || 7) + 99, 10);
-    const polyPath = (ctx, poly, toX, toY) => {
-      ctx.beginPath();
-      poly.forEach((p, i) => { const px = toX(p.x), py = toY(p.y); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
-      ctx.closePath();
-    };
 
     // Player pose at time t: interpolated position + smoothed heading.
     const poseAt = (t) => {
@@ -3120,50 +3140,20 @@
       const lvl = Math.sqrt(zoom);
       const pose = poseAt(t);
 
-      // 1. Base map (captured minimap, or data-driven vector fallback)
+      // 1. Base map (clean captured game map, or dark tactical grid when unavailable)
       ctx.fillStyle = theme.ocean;
       ctx.fillRect(0, 0, size, size);
-      const haveImg = st.mapSource === 'clean' && snapImg && snapImg.complete && snapImg.naturalWidth > 0;
+      const haveImg = snapImg && snapImg.complete && snapImg.naturalWidth > 0;
       if (haveImg) {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(snapImg, toX(0), toY(mh), mw * sc, mh * sc);
       } else {
-        const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size * 0.72);
+        const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size * 0.78);
         g.addColorStop(0, theme.ocean);
-        g.addColorStop(1, theme.deepOcean || theme.ocean);
+        g.addColorStop(1, theme.deepOcean || '#0b1826');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, size, size);
-        polyPath(ctx, shorePoly, toX, toY); ctx.fillStyle = theme.beach; ctx.fill();
-        polyPath(ctx, grassPoly, toX, toY); ctx.fillStyle = theme.grass; ctx.fill();
-        for (const rv of map.rivers || []) {
-          if (!rv.pts || rv.pts.length < 2) continue;
-          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-          ctx.beginPath();
-          rv.pts.forEach((p, i) => { const px = toX(p.x), py = toY(p.y); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
-          ctx.strokeStyle = theme.riverBank || theme.beach; ctx.lineWidth = Math.max(4, (rv.w + 5) * sc); ctx.stroke();
-          ctx.strokeStyle = theme.river; ctx.lineWidth = Math.max(2.5, rv.w * sc); ctx.stroke();
-        }
-        for (const ob of map.objs || []) {
-          const ox = toX(ob.x), oy = toY(ob.y);
-          if (ox < -24 || oy < -24 || ox > size + 24 || oy > size + 24) continue;
-          if (ob.s >= 1.25) {
-            const bw = Math.max(5, ob.s * 8.2 * sc);
-            ctx.save(); ctx.translate(ox, oy); ctx.rotate(((ob.o || 0) * Math.PI) / 2);
-            ctx.fillStyle = 'rgba(32,38,48,0.62)'; ctx.fillRect(-bw / 2, -bw * 0.38, bw, bw * 0.76);
-            ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 0.9; ctx.strokeRect(-bw / 2, -bw * 0.38, bw, bw * 0.76);
-            ctx.restore();
-          } else {
-            ctx.beginPath(); ctx.arc(ox, oy, Math.max(1.5, ob.s * 2.3 * sc), 0, Math.PI * 2);
-            ctx.fillStyle = ob.s < 0.75 ? 'rgba(92,98,104,0.48)' : 'rgba(26,64,26,0.44)'; ctx.fill();
-          }
-        }
-        for (const ob of summary.obstacles || []) {
-          const ox = toX(ob.x), oy = toY(ob.y);
-          if (ox < -12 || oy < -12 || ox > size + 12 || oy > size + 12) continue;
-          ctx.beginPath(); ctx.arc(ox, oy, Math.max(1.8, ob.s * 2.6 * sc), 0, Math.PI * 2);
-          ctx.fillStyle = ob.s >= 1.0 ? 'rgba(26,68,28,0.6)' : 'rgba(148,163,184,0.55)'; ctx.fill();
-        }
       }
       if (o.dim > 0) { ctx.fillStyle = `rgba(6,8,14,${o.dim})`; ctx.fillRect(0, 0, size, size); }
 
@@ -3199,28 +3189,36 @@
         ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fillText(pl.name, px, py);
       }
 
-      // 4. Loot + bodies
+      // 4. Loot (crisp gold diamonds) + bodies (subtle dark grave badges)
       if (o.loot) {
-        const lr = clamp(1.8 * lvl, 1.8, 3.6) * Math.max(1, u);
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
+        const lr = clamp(2.1 * lvl, 2.0, 3.8) * Math.max(1, u);
+        const lootPath = new Path2D();
         for (const lt of lootItems) {
           if (lt.firstT > t || lt.lastT + 15000 < t) continue;
           const lx = toX(lt.x), ly = toY(lt.y);
-          if (lx < -6 || ly < -6 || lx > size + 6 || ly > size + 6) continue;
-          ctx.moveTo(lx + lr, ly); ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+          if (lx < -8 || ly < -8 || lx > size + 8 || ly > size + 8) continue;
+          lootPath.moveTo(lx, ly - lr); lootPath.lineTo(lx + lr, ly);
+          lootPath.lineTo(lx, ly + lr); lootPath.lineTo(lx - lr, ly); lootPath.closePath();
         }
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(248,113,113,0.8)'; ctx.lineWidth = 1.4 * Math.max(1, u);
-        ctx.beginPath();
+        ctx.save();
+        ctx.globalAlpha = 0.84;
+        ctx.lineWidth = 1.5 * Math.max(1, u); ctx.strokeStyle = 'rgba(10,12,18,0.88)'; ctx.stroke(lootPath);
+        ctx.fillStyle = '#fbbf24'; ctx.fill(lootPath);
+        ctx.restore();
+
+        const br = clamp(3.4 * lvl, 3.2, 5.2) * Math.max(1, u);
         for (const bd of bodies) {
           if (bd.t > t) continue;
           const bx = toX(bd.x), by = toY(bd.y);
-          if (bx < -8 || by < -8 || bx > size + 8 || by > size + 8) continue;
-          const d = 2.8 * Math.max(1, u);
-          ctx.moveTo(bx - d, by - d); ctx.lineTo(bx + d, by + d); ctx.moveTo(bx + d, by - d); ctx.lineTo(bx - d, by + d);
+          if (bx < -10 || by < -10 || bx > size + 10 || by > size + 10) continue;
+          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(15,18,28,0.78)'; ctx.fill();
+          ctx.strokeStyle = 'rgba(248,113,113,0.7)'; ctx.lineWidth = 1 * Math.max(1, u); ctx.stroke();
+          const d = br * 0.48;
+          ctx.beginPath(); ctx.moveTo(bx - d, by - d); ctx.lineTo(bx + d, by + d);
+          ctx.moveTo(bx + d, by - d); ctx.lineTo(bx - d, by + d);
+          ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 1.2 * Math.max(1, u); ctx.stroke();
         }
-        ctx.stroke();
       }
 
       // 5. Zone: current + next
@@ -3239,24 +3237,35 @@
         ctx.restore();
       }
 
-      // 6. Enemies (nearest snapshot within 1.8s)
+      // 6. Enemies (tactical directional chevrons + soft FOV wedge)
       if (o.enemies && enemySnaps.length) {
         const si = tlBisect(enemySnaps, t, 't');
         const sn = si >= 0 ? enemySnaps[si] : null;
         if (sn && t - sn.t <= 1800) {
-          const r = clamp(3.6 * lvl, 3.6, 6.2) * Math.max(1, u);
+          const er = clamp(4.6 * lvl, 4.4, 7.2) * Math.max(1, u);
           for (const e of sn.pts || []) {
             const ex = toX(e[0]), ey = toY(e[1]);
-            if (ex < -10 || ey < -10 || ex > size + 10 || ey > size + 10) continue;
-            ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + (e[2] || 0) * (r + 4), ey - (e[3] || 0) * (r + 4));
-            ctx.strokeStyle = 'rgba(254,202,202,0.9)'; ctx.lineWidth = 1.5 * Math.max(1, u); ctx.stroke();
-            ctx.beginPath(); ctx.arc(ex, ey, r, 0, Math.PI * 2);
-            ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.lineWidth = 1.3 * Math.max(1, u); ctx.strokeStyle = '#fff'; ctx.stroke();
+            if (ex < -16 || ey < -16 || ex > size + 16 || ey > size + 16) continue;
+            const dx = e[2] || 0, dy = e[3] || 0;
+            const hasDir = Math.hypot(dx, dy) > 0.05;
+            const ang = hasDir ? Math.atan2(-dy, dx) : 0;
+            ctx.save(); ctx.translate(ex, ey);
+            if (hasDir) {
+              ctx.rotate(ang);
+              ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, er * 2.5, -0.38, 0.38); ctx.closePath();
+              ctx.fillStyle = 'rgba(239,68,68,0.18)'; ctx.fill();
+            }
+            ctx.beginPath();
+            ctx.moveTo(er * 1.45, 0); ctx.lineTo(-er * 0.95, er * 0.95); ctx.lineTo(-er * 0.45, 0); ctx.lineTo(-er * 0.95, -er * 0.95); ctx.closePath();
+            ctx.fillStyle = '#ff4757'; ctx.fill();
+            ctx.lineWidth = 1.5 * Math.max(1, u); ctx.strokeStyle = '#11131c'; ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, er * 0.28, 0, Math.PI * 2); ctx.fillStyle = '#ffe4e6'; ctx.fill();
+            ctx.restore();
           }
         }
       }
 
-      // 7. Trail (batched by age / speed bucket)
+      // 7. Trail (contrasted backing stroke + colored foreground)
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       if (trail.length > 1 && pose.i >= 0) {
         const tailMs = 28000;
@@ -3267,35 +3276,33 @@
         const has = new Array(buckets).fill(false);
         for (let i = Math.max(1, startIdx + 1); i <= endIdx; i++) {
           const a = trail[i - 1], b = trail[i];
-          if (b.t - a.t > 8000) continue; // do not draw across data gaps
+          if (b.t - a.t > 8000) continue;
           let k = 0;
           if (o.trailMode === 'fade') k = clamp(Math.floor(((t - b.t) / tailMs) * buckets), 0, buckets - 1);
           else if (o.trailMode === 'speed') k = clamp(Math.floor((segSpeed[i] / maxSpeed) * buckets), 0, buckets - 1);
           paths[k].moveTo(toX(a.x), toY(a.y)); paths[k].lineTo(toX(b.x), toY(b.y)); has[k] = true;
         }
-        // live segment up to the interpolated head
         const last = trail[endIdx];
         const liveK = o.trailMode === 'fade' ? 0 : o.trailMode === 'speed' ? clamp(Math.floor((pose.spd / maxSpeed) * buckets), 0, buckets - 1) : 0;
         paths[liveK].moveTo(toX(last.x), toY(last.y)); paths[liveK].lineTo(toX(pose.x), toY(pose.y)); has[liveK] = true;
         const base = Math.max(1, u);
         for (let k = buckets - 1; k >= 0; k--) {
           if (!has[k]) continue;
+          let lw = 2.4 * lvl * base, al = 0.88, col = theme.trail;
           if (o.trailMode === 'fade') {
-            const fr = 1 - (k + 0.5) / buckets; // 1 = fresh
-            ctx.globalAlpha = clamp(0.18 + fr * 0.8, 0.18, 0.98);
-            ctx.strokeStyle = theme.trail; ctx.lineWidth = (1.4 + fr * 2.4) * lvl * base;
+            const fr = 1 - (k + 0.5) / buckets;
+            al = clamp(0.18 + fr * 0.8, 0.18, 0.98); lw = (1.5 + fr * 2.4) * lvl * base;
           } else if (o.trailMode === 'speed') {
             const f = (k + 0.5) / buckets;
-            ctx.globalAlpha = 0.95; ctx.strokeStyle = `hsl(${Math.round(210 - f * 210)},92%,58%)`; ctx.lineWidth = 2.6 * lvl * base;
-          } else {
-            ctx.globalAlpha = 0.85; ctx.strokeStyle = theme.trail; ctx.lineWidth = 2.4 * lvl * base;
+            al = 0.96; col = `hsl(${Math.round(210 - f * 210)},92%,58%)`; lw = 2.6 * lvl * base;
           }
-          ctx.stroke(paths[k]);
+          ctx.globalAlpha = al * 0.52; ctx.strokeStyle = 'rgba(6,10,18,0.9)'; ctx.lineWidth = lw + 2 * base; ctx.stroke(paths[k]);
+          ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(paths[k]);
         }
         ctx.globalAlpha = 1;
       }
 
-      // 8. Kill markers: pulse ring right after the kill, dot afterwards
+      // 8. Kill markers: crosshair target emblem + pill label
       for (const ke of kills) {
         if (ke.t > t || ke.x == null || ke.y == null) continue;
         const kx = toX(ke.x), ky = toY(ke.y);
@@ -3303,43 +3310,88 @@
         const age = t - ke.t;
         if (age < 1400) {
           const p = age / 1400;
-          ctx.beginPath(); ctx.arc(kx, ky, (6 + p * 26) * u, 0, Math.PI * 2);
+          ctx.beginPath(); ctx.arc(kx, ky, (7 + p * 28) * u, 0, Math.PI * 2);
           ctx.strokeStyle = `rgba(254,240,138,${(1 - p) * 0.9})`; ctx.lineWidth = 2.2 * u; ctx.stroke();
         }
-        const kr = 5.5 * Math.max(1, u);
+        const kr = 6.2 * Math.max(1, u);
         ctx.beginPath(); ctx.arc(kx, ky, kr, 0, Math.PI * 2);
-        ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.lineWidth = 1.6 * Math.max(1, u); ctx.strokeStyle = '#fef08a'; ctx.stroke();
-        if (zoom > 1.9 || age < 3500) {
-          ctx.font = `800 ${Math.round(9 * u + 2)}px system-ui,sans-serif`; ctx.textAlign = 'center';
-          ctx.fillStyle = '#fff'; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillStyle = '#18131d'; ctx.fill();
+        ctx.lineWidth = 1.8 * Math.max(1, u); ctx.strokeStyle = '#ff4d6d'; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(kx - kr * 0.55, ky); ctx.lineTo(kx + kr * 0.55, ky);
+        ctx.moveTo(kx, ky - kr * 0.55); ctx.lineTo(kx, ky + kr * 0.55);
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.4 * Math.max(1, u); ctx.stroke();
+        if (zoom > 1.7 || age < 4000) {
           const lbl = `#${ke.killNum || ''}`;
-          ctx.strokeText(lbl, kx, ky - kr - 4 * u); ctx.fillText(lbl, kx, ky - kr - 4 * u);
+          ctx.font = `800 ${Math.round(8.5 * u + 2)}px system-ui,sans-serif`;
+          const tw = ctx.measureText(lbl).width + 8 * u, th = 12 * u + 2;
+          ctx.fillStyle = 'rgba(15,12,22,0.88)';
+          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(kx - tw / 2, ky - kr - th - 3 * u, tw, th, 4 * u) : ctx.rect(kx - tw / 2, ky - kr - th - 3 * u, tw, th); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(lbl, kx, ky - kr - th / 2 - 2.5 * u);
+          ctx.textBaseline = 'alphabetic';
         }
       }
 
-      // 9. Player: glow, heading arrow, dot; end marker once the run is over
+      // 9. Player: selectable marker style (Survivr / Chevron / Beacon) + end badge
       if (trail.length) {
         const hx = toX(pose.x), hy = toY(pose.y);
-        const hr = clamp(5.2 * lvl, 5.2, 8.5) * Math.max(1, u);
+        const hr = clamp(6.0 * lvl, 5.8, 9.2) * Math.max(1, u);
         const ended = t >= totalMs - 1;
-        if (ended) {
-          ctx.font = `${Math.round(18 * u + 4)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(isWin ? '🏆' : '⚰️', hx, hy - hr * 2.2); ctx.textBaseline = 'alphabetic';
-        }
-        ctx.beginPath(); ctx.arc(hx, hy, hr * 2 + Math.sin(t / 260) * hr * 0.12, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fill();
-        // arrow (screen y is flipped vs world y)
-        const ax = Math.cos(pose.a), ay = -Math.sin(pose.a);
-        if (!ended && (pose.spd > 0.5 || pose.i < trail.length - 1)) {
-          const tip = hr * 2.1, bk = hr * 0.9;
+        const pCol = ended && !isWin ? '#94a3b8' : theme.trail;
+        const pStyle = o.playerStyle || st.playerStyle || 'survivr';
+        const haloR = hr * 2.15 + Math.sin(t / 240) * hr * 0.14;
+        const grad = ctx.createRadialGradient(hx, hy, hr * 0.25, hx, hy, haloR);
+        grad.addColorStop(0, 'rgba(255,255,255,0.34)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(hx, hy, haloR, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(-pose.a);
+        if (pStyle === 'chevron') {
           ctx.beginPath();
-          ctx.moveTo(hx + ax * tip, hy + ay * tip);
-          ctx.lineTo(hx - ax * bk - ay * hr * 0.85, hy - ay * bk + ax * hr * 0.85);
-          ctx.lineTo(hx - ax * bk + ay * hr * 0.85, hy - ay * bk - ax * hr * 0.85);
-          ctx.closePath(); ctx.fillStyle = theme.trail; ctx.fill(); ctx.lineWidth = 1.5 * Math.max(1, u); ctx.strokeStyle = '#fff'; ctx.stroke();
+          ctx.moveTo(hr * 1.65, 0); ctx.lineTo(-hr * 1.05, hr * 1.05); ctx.lineTo(-hr * 0.45, 0); ctx.lineTo(-hr * 1.05, -hr * 1.05); ctx.closePath();
+          ctx.fillStyle = pCol; ctx.fill();
+          ctx.lineWidth = 2 * Math.max(1, u); ctx.strokeStyle = '#0c0f18'; ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, hr * 0.34, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+        } else if (pStyle === 'beacon') {
+          ctx.beginPath(); ctx.arc(0, 0, hr * 1.25, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(12,15,24,0.68)'; ctx.fill();
+          ctx.lineWidth = 1.8 * Math.max(1, u); ctx.strokeStyle = pCol; ctx.stroke();
+          if (!ended) {
+            ctx.beginPath(); ctx.moveTo(hr * 0.55, 0); ctx.lineTo(hr * 1.95, 0);
+            ctx.lineWidth = 2.6 * Math.max(1, u); ctx.strokeStyle = '#fff'; ctx.stroke();
+          }
+          ctx.beginPath(); ctx.arc(0, 0, hr * 0.56, 0, Math.PI * 2);
+          ctx.fillStyle = pCol; ctx.fill();
+          ctx.lineWidth = 1.4 * Math.max(1, u); ctx.strokeStyle = '#fff'; ctx.stroke();
+        } else {
+          if (!ended && (pose.spd > 0.5 || pose.i < trail.length - 1)) {
+            ctx.beginPath();
+            ctx.moveTo(hr * 1.85, 0); ctx.lineTo(hr * 0.35, hr * 0.72); ctx.lineTo(hr * 0.35, -hr * 0.72); ctx.closePath();
+            ctx.fillStyle = '#ffffff'; ctx.fill();
+            ctx.lineWidth = 1.6 * Math.max(1, u); ctx.strokeStyle = '#0c0f18'; ctx.stroke();
+          }
+          ctx.beginPath(); ctx.arc(0, 0, hr * 0.94, 0, Math.PI * 2);
+          ctx.fillStyle = pCol; ctx.fill();
+          ctx.lineWidth = 2.1 * Math.max(1, u); ctx.strokeStyle = '#0c0f18'; ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, hr * 0.58, 0, Math.PI * 2);
+          ctx.lineWidth = 1.3 * Math.max(1, u); ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.stroke();
         }
-        ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2);
-        ctx.fillStyle = ended && !isWin ? '#94a3b8' : theme.trail; ctx.fill(); ctx.lineWidth = 2 * Math.max(1, u); ctx.strokeStyle = '#fff'; ctx.stroke();
+        ctx.restore();
+
+        if (ended) {
+          const badge = isWin ? '🏆 WIN' : `☠ ${summary.placement || 'OUT'}`;
+          ctx.font = `800 ${Math.round(9 * u + 2)}px system-ui,sans-serif`;
+          const bw = ctx.measureText(badge).width + 12 * u, bh = 15 * u + 2;
+          ctx.fillStyle = isWin ? 'rgba(245,185,66,0.92)' : 'rgba(15,16,24,0.88)';
+          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(hx - bw / 2, hy - hr * 2.1 - bh, bw, bh, 5 * u) : ctx.rect(hx - bw / 2, hy - hr * 2.1 - bh, bw, bh); ctx.fill();
+          ctx.strokeStyle = isWin ? '#fff' : '#f87171'; ctx.lineWidth = 1.2 * u; ctx.stroke();
+          ctx.fillStyle = isWin ? '#181408' : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(badge, hx, hy - hr * 2.1 - bh / 2 + 0.5);
+          ctx.textBaseline = 'alphabetic';
+        }
       } else {
         ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(size * 0.15, size * 0.44, size * 0.7, 36 * u);
         ctx.fillStyle = '#fff'; ctx.font = `600 ${Math.round(12 * u + 1)}px system-ui,sans-serif`; ctx.textAlign = 'center';
@@ -10829,8 +10881,18 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.8.3',
+              version: '2.8.4',
               date: 'Current',
+              title: 'Clean Map Only, Player Marker Styles & Tactical Icons',
+              items: [
+                'Removed the procedural Vector Map renderer and map-source switcher in Match Review — Match Review now uses the clean captured game map directly.',
+                'Added selectable Player Marker styles in Match Review (Survivr, Chevron, and Beacon) saved across sessions.',
+                'Redesigned timelapse markers: directional enemy chevrons with FOV wedges, gold loot diamonds, dark grave badges, crosshair kill targets, end-of-match badge, and contrasted trails.',
+              ],
+            },
+            {
+              version: '2.8.3',
+              date: 'Previous',
               title: 'Clean Game Map Capture, Live Feed & Emote Name Fix',
               items: [
                 'Match Review now captures the clean offscreen WebGL/Canvas map texture directly as the match starts — no teammates, no reload/heal pie timers, and no gas rings baked into the map.',
