@@ -2,6 +2,9 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.8.5 (beta)
+- Added a secret feature.
+
 ## 2.8.4 (beta)
 - **Clean Game Map Only:** Removed the procedural Vector map renderer and map-source switcher in Match Review so timelapses always use the clean captured game map directly.
 - **Multi-Format `MAP` Parser:** Hardened `SURVEV_MSG.MAP` river/place decoding across bit-layout variations.
