@@ -21,6 +21,10 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
+## New in 2.8.5
+
+- Added a secret feature 👀
+
 ## New in 2.8.4
 
 - Removed the procedural Vector map and map-source switcher in Match Review so timelapses always use the clean captured game map directly
