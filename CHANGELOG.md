@@ -2,6 +2,15 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.8.3 (beta)
+- **Clean Game Map Capture:** Match Review now captures the game's clean offscreen WebGL/Canvas map texture at match start instead of screenshotting the composite screen canvas — eliminating teammates, reload/heal pie timers, and zone circles from captured maps.
+- **Map Source Switcher:** Match Review now lets you toggle between `Clean Game Map` and `Vector Map` (and defaults older legacy screenshots to the upgraded vector map with oriented building rendering).
+- **Live Match Feed & Telemetry Strip:**
+  - Decodes live HP and Adrenaline/Boost from match packets and tracks weapon swaps, shot bursts, damage/healing, enemy sightings, live killfeed lines, and zone transitions.
+  - Replaced the static Highlights box in Match Review with a streaming **Live Match Feed** (`Live Sync` / `Show All` + `All / Combat / Moves / Zone` filters) and a live telemetry bar (`📍 POI · ❤️ HP · ⚡ AD · 🔫 Weapon · 📏 Distance · 💨 Speed`).
+  - Added an optional draggable **Live Match Feed** HUD overlay (`HUD → Live match feed overlay`).
+- **Emote Sender Name Fix:** Fixed Emote Sounds broadcasting stale names or Chess nicknames instead of your active `survev.io` player name (now checks live visible name inputs, logged-in account name, and `surviv_config.playerName` first).
+
 ## 2.8.2 (beta)
 
 ### Fixes
