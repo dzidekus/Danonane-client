@@ -2,7 +2,7 @@
 
 Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
 
-- **Client:** 2.8.2 (beta)
+- **Client:** 2.8.3 (beta)
 - **Loader:** 3.0.0
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -21,7 +21,14 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.8.2
+## New in 2.8.3
+
+- Match Review now captures the game's clean offscreen WebGL/Canvas map texture at match start, keeping teammates, reload/heal timers, and zone circles out of the saved map
+- Added a **Clean Game Map / Vector Map** switcher inside Match Review, plus improved oriented building rendering in the vector fallback
+- Added a **Live Match Feed** and live telemetry strip inside Match Review (HP, adrenaline, weapon, closest POI, distance, speed, plus combat/movement/zone filters and Live Sync) and an optional draggable **Live Match Feed** HUD overlay
+- Fixed Emote Sounds showing stale nicknames or Chess usernames instead of your live survev.io player name
+
+## Also in 2.8.2
 
 - Stricter and more tolerant reading of match-end stats, with a Debug "Match report" line
 - The saved map picture is no longer painted over
@@ -56,9 +63,9 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
 
 ## Features
 
-- **In-game HUD:** FPS, ping, match time, health, adrenaline, keystrokes, and clicks per second
+- **In-game HUD:** FPS, ping, match time, health, adrenaline, keystrokes, clicks per second, and optional live match feed
 - **Replays:** Recording, playback, cinema mode, bookmarks, and replay import/export
-- **Post-Game Review:** Captured in-game map or 13-mode detailed map timelapse with player movement trail plus weapon shots, kills, and damage breakdown
+- **Post-Game Review:** Clean captured in-game map or 13-mode detailed map timelapse with player movement trail, live match feed, telemetry strip, plus weapon shots, kills, and damage breakdown
 - **Combat visuals:** Custom crosshairs, weapon caliber borders, kill sounds, and low-health alerts
 - **Music:** YouTube playlists, an embedded player, and an audio visualizer
 - **Lobby and spectator tools:** Lobby themes, spectator stats, emote sounds, wallpapers, and particles
@@ -91,6 +98,6 @@ Danonane Client is a beta userscript. Game updates may require a matching client
 - **Tampermonkey does not run the script:** In your browser's extension settings, open Tampermonkey's details and turn on **Allow User Scripts**. Then refresh survev.io.
 - **The client did not appear:** Refresh survev.io and confirm the userscript is enabled for `survev.io` and subdomains.
 - **The loader could not load:** Check that the userscript manager has network access and try refreshing the page.
-- **Timelapse uses the fallback map instead of the exact seed layout:** Tap `M` or `G` briefly once during a match to capture the full-resolution big map snapshot.
+- **Timelapse uses the fallback map instead of the exact seed layout:** Clean map textures are captured automatically at match start; if a capture was missed, tap `M` or `G` briefly during a match or switch between `Clean Game` and `Vector` in Match Review.
 - **A feature stopped working after a game update:** Reload once, then update or reinstall the loader/standalone script.
 - **You want to return to a previous build:** Install the standalone script to use a fixed client version.
