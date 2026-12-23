@@ -2,6 +2,18 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.8.4 (beta)
+- **Clean Game Map Only:** Removed the procedural Vector map renderer and map-source switcher in Match Review so timelapses always use the clean captured game map directly.
+- **Multi-Format `MAP` Parser:** Hardened `SURVEV_MSG.MAP` river/place decoding across bit-layout variations.
+- **Selectable Player Marker Styles:** Added a **You: Survivr / Chevron / Beacon** marker style picker in Match Review (saved locally across sessions and used in PNG/Video exports).
+- **Tactical Timelapse Markers:** Replaced plain circles with directional enemy chevrons (including subtle FOV wedges), compact gold loot diamonds, dark grave badges, crosshair kill targets, an end-of-match status badge, and dark-outlined trails.
+
+## 2.8.3 (beta)
+- **Clean WebGL/Canvas Map Capture:** Captures the game's clean offscreen map texture automatically at match start instead of screenshotting the composite screen canvas — keeping teammates, reload/heal pie timers, and zone circles out of saved maps.
+- **Live Match Feed & Telemetry Strip:** Decodes live HP and Adrenaline/Boost from match packets and tracks weapon swaps, shot bursts, damage/healing, enemy sightings, live killfeed lines, and zone updates inside Match Review (`Live Sync` / `Show All` + `All / Combat / Moves / Zone` filters) alongside a live telemetry strip (`POI · HP · AD · Weapon · Distance · Speed`).
+- **Live Match Feed HUD:** Added an optional draggable `Live match feed overlay` toggle in HUD settings.
+- **Emote Sender Name Fix:** Fixed Emote Sounds broadcasting stale nicknames or Chess usernames instead of your active `survev.io` player name.
+
 ## 2.8.3 (beta)
 - **Clean Game Map Capture:** Match Review now captures the game's clean offscreen WebGL/Canvas map texture at match start instead of screenshotting the composite screen canvas — eliminating teammates, reload/heal pie timers, and zone circles from captured maps.
 - **Map Source Switcher:** Match Review now lets you toggle between `Clean Game Map` and `Vector Map` (and defaults older legacy screenshots to the upgraded vector map with oriented building rendering).
