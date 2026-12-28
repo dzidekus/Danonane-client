@@ -21,11 +21,15 @@ The loader is the recommended installation. It stays small and downloads the lat
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.8.5
+## New in 2.8.6
+
+- Fixed the secret feature
+
+## Also in 2.8.5
 
 - Added a secret feature 👀
 
-## New in 2.8.4
+## Also in 2.8.4
 
 - Removed the procedural Vector map and map-source switcher in Match Review so timelapses always use the clean captured game map directly
 - Hardened `MAP` packet river/place decoding across layout variations
@@ -90,6 +94,10 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
 | J | Toggle replay cinema mode |
 
 The settings menu hotkey and replay hotkeys can be changed or disabled in settings.
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to report bugs or propose changes. Released under the [MIT License](LICENSE).
 
 ## Data and privacy
 
