@@ -2,6 +2,9 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.8.6 (beta)
+- Fixed the secret feature.
+
 ## 2.8.5 (beta)
 - Added a secret feature.
 
