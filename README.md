@@ -1,14 +1,19 @@
+<div align="center">
+
 # Danonane Client
 
+<img src=".github/assets/logo.png" alt="Danonane Client logo" width="360">
+
+**A customizable quality-of-life userscript for [survev.io](https://survev.io/)**
+
+[![Version](https://img.shields.io/badge/version-2.8.6_beta-ff4fa3?style=for-the-badge)](CHANGELOG.md)
+[![Loader](https://img.shields.io/badge/loader-3.0.0-7b61ff?style=for-the-badge)](#installation)
+[![License](https://img.shields.io/badge/license-MIT-5cb100?style=for-the-badge)](LICENSE)
 [![Checks](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml/badge.svg)](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml)
 
-Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
+</div>
 
-- **Client:** 2.8.6 (beta)
-- **Loader:** 3.0.0
-- **Release notes:** [CHANGELOG.md](CHANGELOG.md)
-
-**[Install the loader](https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js)** (recommended) · [Features](#features) · [Controls](#controls) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Troubleshooting](#troubleshooting) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+**[Install the loader](https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js)** (recommended) · [Screenshots](#screenshots) · [Features](#features) · [Controls](#controls) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Troubleshooting](#troubleshooting) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
 
 The loader is the recommended installation. It stays small and downloads the latest client whenever you visit survev.io, so client updates do not require reinstalling the userscript.
 
@@ -26,6 +31,20 @@ The loader is the recommended installation. It stays small and downloads the lat
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
 > **Beta software.** The loader runs whatever version is currently on the `main` branch, so updates reach you without a prompt.
+
+## Screenshots
+
+<div align="center">
+
+<img src=".github/assets/settings.png" alt="Settings menu showing the HUD options" width="700">
+
+<sub>Settings menu</sub>
+
+<img src=".github/assets/replay.png" alt="Replay timeline with playback controls and HUD counters" width="700">
+
+<sub>Replay timeline and HUD counters</sub>
+
+</div>
 
 ## Features
 
