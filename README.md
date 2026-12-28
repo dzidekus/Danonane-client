@@ -1,79 +1,31 @@
 # Danonane Client
 
+[![Checks](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml/badge.svg)](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml)
+
 Danonane Client is a customizable quality-of-life userscript for [survev.io](https://survev.io/).
 
 - **Client:** 2.8.6 (beta)
 - **Loader:** 3.0.0
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
 
+**[Install the loader](https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js)** (recommended) · [Features](#features) · [Controls](#controls) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Troubleshooting](#troubleshooting) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+
 The loader is the recommended installation. It stays small and downloads the latest client whenever you visit survev.io, so client updates do not require reinstalling the userscript.
 
 ## Installation
 
 1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
-2. Open the script you want to install:
+2. Click the script you want to install:
 
 | Installation | Script | Updates |
 | --- | --- | --- |
-| **Recommended** | [`Danonane-Client-8-Loader.user.js`](Danonane-Client-8-Loader.user.js) | Loads the current client automatically from GitHub |
-| **Standalone** | [`Danonane-Client-latest.user.js`](Danonane-Client-latest.user.js) | Update this userscript manually |
+| **Recommended** | [`Danonane-Client-8-Loader.user.js`](https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js) | Loads the current client automatically from GitHub |
+| **Standalone** | [`Danonane-Client-latest.user.js`](https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-latest.user.js) | Update this userscript manually |
 
 3. Confirm the userscript-manager installation prompt.
 4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
 
-## New in 2.8.6
-
-- Fixed the secret feature
-
-## Also in 2.8.5
-
-- Added a secret feature 👀
-
-## Also in 2.8.4
-
-- Removed the procedural Vector map and map-source switcher in Match Review so timelapses always use the clean captured game map directly
-- Hardened `MAP` packet river/place decoding across layout variations
-- Added a selectable **Player Marker** style in Match Review (**Survivr**, **Chevron**, or **Beacon**) saved across sessions
-- Redesigned timelapse markers with directional enemy chevrons (showing facing direction), gold loot diamonds, dark grave badges, crosshair kill targets, end-of-match badges, and high-contrast trails
-
-## Also in 2.8.3
-
-- Match Review now captures the game's clean offscreen WebGL/Canvas map texture at match start, keeping teammates, reload/heal timers, and zone circles out of the saved map
-- Added a **Live Match Feed** and live telemetry strip inside Match Review (HP, adrenaline, weapon, closest POI, distance, speed, plus combat/movement/zone filters and Live Sync) and an optional draggable **Live Match Feed** HUD overlay
-- Fixed Emote Sounds showing stale nicknames or Chess usernames instead of your live survev.io player name
-
-## Also in 2.8.2
-
-- Stricter and more tolerant reading of match-end stats, with a Debug "Match report" line
-- The saved map picture is no longer painted over
-
-## Also in 2.8.1
-
-- Match Review now shows damage dealt/taken, time survived and placement
-- The safe zone is recorded and shown in the timelapse
-- The saved map no longer contains the reload timer or the white zone circle
-
-## Also in 2.8.0
-
-- Rebuilt Match Review timelapse: smooth movement, heading arrow, safe zone and next zone, kill pulses, compass, scale bar and grid
-- Zoom with the mouse wheel, drag to pan, trail styles, kill markers on the timeline, a Highlights list and keyboard shortcuts
-- Export a PNG or record the whole timelapse as a video, all on your device
-- Fixed mirrored place names and the map image when zoomed in
-
-## Also in 2.7.0
-
-- Every emote is now built in: upload a sound for any emote and it works, with no scanning or linking step
-- All emotes show up in the Emote Sounds list with their icons
-- Automatic fallback to wheel linking if the game ever changes its emote numbers
-
-## Also in 2.6.1
-
-- Live in-game map capture from survev.io replacing the flat Match Review timelapse canvas with your real randomly generated match map
-- Automatic mode color detection and 13-mode palette support (`Winter`, `Classic`, `Woods`, `Desert`, `Savannah`, `Cobalt`, `Potato`, `50v50`, `Halloween`, `Beach`, `Spring`, `Inferno`, and `Turkey`)
-- Match Review modal toolbar with background dimming (`0%`, `25%`, `45%`) for trail visibility and 1-click **Export PNG**
-- Zero-observer capture hook to keep gameplay free of stutters
-
-See [CHANGELOG.md](CHANGELOG.md) for the complete release notes.
+> **Beta software.** The loader runs whatever version is currently on the `main` branch, so updates reach you without a prompt.
 
 ## Features
 
