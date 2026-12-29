@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.8.6
+// @version      2.9.0
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.8.6';
+  const VERSION = '2.9.0';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1613,7 +1613,9 @@
   };
 
   let S;
+  let HAD_SETTINGS = false;
   try {
+    HAD_SETTINGS = localStorage.getItem(STORE_KEY) !== null;
     S = merge(clone(DEFAULTS), JSON.parse(localStorage.getItem(STORE_KEY) || '{}'));
   } catch (_) {
     S = clone(DEFAULTS);
@@ -10666,6 +10668,15 @@ select:focus { border-color: #67a646; }
 .mr-pill { position: fixed; right: 18px; bottom: 18px; z-index: 45; pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; background: rgba(16, 16, 22, 0.94); border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent); color: #fff; font: 700 12px system-ui, -apple-system, sans-serif; box-shadow: 0 12px 32px rgba(0,0,0,0.62); cursor: pointer; backdrop-filter: blur(8px); transition: transform .15s ease, border-color .15s ease; }
 .mr-pill:hover { transform: translateY(-2px); border-color: var(--accent); }
 .mr-pill[hidden] { display: none; }
+.mr-stats { margin-bottom: 10px; }
+.mr-stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 6px; }
+.mr-stat { padding: 8px 4px; border-radius: 8px; background: rgba(255,255,255,0.05); text-align: center; }
+.mr-stat-value { font-size: 16px; font-weight: 700; color: var(--accent); }
+.mr-stat-label { font-size: 10px; opacity: 0.65; }
+.whats-new { position: fixed; right: 18px; bottom: 18px; z-index: 46; pointer-events: auto; width: 300px; box-sizing: border-box; padding: 14px 16px; border-radius: 12px; background: rgba(16, 16, 22, 0.96); border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent); color: #fff; font: 12px system-ui, -apple-system, sans-serif; box-shadow: 0 12px 32px rgba(0,0,0,0.62); }
+.whats-new-title { font-weight: 700; font-size: 14px; color: var(--accent); }
+.whats-new ul { margin: 8px 0 12px; padding-left: 18px; line-height: 1.5; }
+.whats-new-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .mr-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .mr-pill-x { all: unset; margin-left: 4px; padding: 0 4px; opacity: 0.6; font-size: 13px; cursor: pointer; }
 .mr-pill-x:hover { opacity: 1; }
@@ -10922,8 +10933,17 @@ select:focus { border-color: #67a646; }
           type: 'changelog',
           entries: [
             {
-              version: '2.8.6',
+              version: '2.9.0',
               date: 'Current',
+              title: 'Match stats and What\'s New',
+              items: [
+                'Stats summary above Match History: wins, averages and your best match.',
+                'A What\'s New card appears once after each update.',
+              ],
+            },
+            {
+              version: '2.8.6',
+              date: 'Previous',
               title: 'Secret Fix',
               items: [
                 'Fixed secret.',
@@ -11460,9 +11480,13 @@ select:focus { border-color: #67a646; }
     if (r.section) return h('div', { class: 'section' }, r.section);
     if (r.type === 'matchHistory') {
       const listWrap = h('div', { class: 'mr-hist-list' });
+      const statsWrap = h('div');
       const drawHist = () => {
         listWrap.textContent = '';
+        statsWrap.textContent = '';
         const list = loadMatchHistory();
+        const stats = buildMatchStats(list);
+        if (stats) statsWrap.append(stats);
         if (!list.length) {
           listWrap.append(h('div', { class: 'hint' }, 'No matches recorded yet. Finish a match or click 🗺️ Map on any saved replay!'));
           return;
@@ -11502,6 +11526,7 @@ select:focus { border-color: #67a646; }
             },
           }, 'Clear History')
         ),
+        statsWrap,
         listWrap
       );
     }
@@ -15942,6 +15967,74 @@ select:focus { border-color: #67a646; }
     readBars();
   }
 
+  /* Match stats summary + "What's new" card (2.9.0) */
+  const SEEN_VERSION_KEY = 'danonane.seenVersion';
+
+  function summarizeMatches(list) {
+    const matches = list.filter(Boolean);
+    if (!matches.length) return null;
+    const num = (v) => Number(v) || 0;
+    const average = (key) => matches.reduce((sum, m) => sum + num(m[key]), 0) / matches.length;
+    const best = matches.reduce((a, b) =>
+      (num(b.kills) - num(a.kills) || num(b.damageDealt) - num(a.damageDealt)) > 0 ? b : a);
+    return {
+      count: matches.length,
+      wins: matches.filter((m) => String(m.placement || '').replace(/[^0-9]/g, '') === '1').length,
+      avgKills: average('kills'),
+      avgDamage: average('damageDealt'),
+      avgSurvivalMs: average('durationMs'),
+      best,
+    };
+  }
+
+  function buildMatchStats(list) {
+    const s = summarizeMatches(list);
+    if (!s) return null;
+    const cell = (label, value) => h('div', { class: 'mr-stat' },
+      h('div', { class: 'mr-stat-value' }, value),
+      h('div', { class: 'mr-stat-label' }, label));
+    return h('div', { class: 'mr-stats' },
+      h('div', { class: 'mr-stats-grid' },
+        cell('Matches', String(s.count)),
+        cell('Wins', String(s.wins)),
+        cell('Avg kills', s.avgKills.toFixed(1)),
+        cell('Avg damage', String(Math.round(s.avgDamage))),
+        cell('Avg survival', fmtShortDuration(s.avgSurvivalMs))),
+      h('div', { class: 'hint' },
+        `Best match: ${s.best.kills || 0} kills, ${s.best.damageDealt || 0} damage (${new Date(s.best.createdAt || Date.now()).toLocaleDateString()})`));
+  }
+
+  // Shown once after an update. A brand new install has no saved settings, so it sees nothing.
+  function showWhatsNew(shadow) {
+    let seen = null;
+    try {
+      seen = localStorage.getItem(SEEN_VERSION_KEY);
+      localStorage.setItem(SEEN_VERSION_KEY, VERSION);
+    } catch (_) {
+      return;
+    }
+    if (seen ? !isNewerVersion(VERSION, seen) : !HAD_SETTINGS) return;
+    const entry = TABS.find((t) => t.id === 'changelog')?.rows
+      .find((r) => r.type === 'changelog')?.entries
+      .find((e) => e.version === VERSION);
+    if (!entry) return;
+
+    const card = h('div', { class: 'whats-new' });
+    const close = () => card.remove();
+    card.append(
+      h('div', { class: 'whats-new-title' }, `What's new in v${VERSION}`),
+      h('ul', {}, ...entry.items.map((item) => h('li', {}, item))),
+      h('div', { class: 'whats-new-actions' },
+        h('button', { class: 'btn', onclick: () => { close(); activeTab = 'changelog'; setMenu(true); } }, 'Full changelog'),
+        h('button', { class: 'btn active', onclick: close }, 'Got it')));
+    // keep clicks on the card from reaching the game underneath
+    for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']) {
+      card.addEventListener(type, (e) => e.stopPropagation());
+    }
+    shadow.append(card);
+    setTimeout(close, 30000); // never stay on screen into a match
+  }
+
   /* Boot Loader & UI Variant Picker */
   const VARIANT_ACCENT = { classic: '#67a646', modern: '#ff4fa3' };
 
@@ -15998,6 +16091,7 @@ select:focus { border-color: #67a646; }
     if (!S.ui.askVariant) {
       setVariant(S.ui.variant);
       toast(`${S.ui.variant === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
+      showWhatsNew(shadow);
       return;
     }
     booting = true;
@@ -16019,6 +16113,7 @@ select:focus { border-color: #67a646; }
       setVariant(id);
       overlay.classList.add('out');
       setTimeout(() => overlay.remove(), 400);
+      showWhatsNew(shadow);
       toast(`${id === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
     };
 

@@ -54,6 +54,7 @@
     if (!S.ui.askVariant) {
       setVariant(S.ui.variant);
       toast(`${S.ui.variant === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
+      showWhatsNew(shadow);
       return;
     }
     booting = true;
@@ -75,6 +76,7 @@
       setVariant(id);
       overlay.classList.add('out');
       setTimeout(() => overlay.remove(), 400);
+      showWhatsNew(shadow);
       toast(`${id === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
     };
 

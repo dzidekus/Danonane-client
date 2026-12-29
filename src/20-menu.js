@@ -181,8 +181,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.8.6',
+              version: '2.9.0',
               date: 'Current',
+              title: 'Match stats and What\'s New',
+              items: [
+                'Stats summary above Match History: wins, averages and your best match.',
+                'A What\'s New card appears once after each update.',
+              ],
+            },
+            {
+              version: '2.8.6',
+              date: 'Previous',
               title: 'Secret Fix',
               items: [
                 'Fixed secret.',
@@ -719,9 +728,13 @@
     if (r.section) return h('div', { class: 'section' }, r.section);
     if (r.type === 'matchHistory') {
       const listWrap = h('div', { class: 'mr-hist-list' });
+      const statsWrap = h('div');
       const drawHist = () => {
         listWrap.textContent = '';
+        statsWrap.textContent = '';
         const list = loadMatchHistory();
+        const stats = buildMatchStats(list);
+        if (stats) statsWrap.append(stats);
         if (!list.length) {
           listWrap.append(h('div', { class: 'hint' }, 'No matches recorded yet. Finish a match or click 🗺️ Map on any saved replay!'));
           return;
@@ -761,6 +774,7 @@
             },
           }, 'Clear History')
         ),
+        statsWrap,
         listWrap
       );
     }

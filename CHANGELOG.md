@@ -2,6 +2,10 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.0 (beta)
+- Stats summary above Match History: wins, average kills, damage and survival, and your best match.
+- A "What's new" card appears once after each update.
+
 ## 2.8.6 (beta)
 - Fixed the secret feature.
 
