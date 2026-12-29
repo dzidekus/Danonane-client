@@ -97,7 +97,7 @@
   nav { align-items: center; }
   nav a[aria-current] { color: var(--text); box-shadow: 0 2px 0 var(--pink); }
   nav .nav-button, nav .nav-button:hover { background: var(--pink); color: #1b0610; font-weight: 700; padding: 3px 14px; border-radius: 6px; }
-  main { overflow-x: clip; }
+  body { overflow-x: clip; }
   .intro { display: block; text-align: center; padding-top: 72px; padding-bottom: 48px; }
   h1 { font-size: clamp(34px, 5.4vw, 60px); max-width: 17em; margin: 0 auto; }
   .intro p { max-width: 52ch; margin: 20px auto 26px; font-size: 19px; }
@@ -150,9 +150,49 @@
     .facts div { border: 0; padding: 0 8px; }
     section { padding-top: 80px; }
   }
+
+  /* Glow and motion */
+  #progress { position: fixed; top: 0; left: 0; z-index: 10; height: 3px; width: 100%; background: var(--pink); box-shadow: 0 0 12px var(--pink); transform-origin: 0 0; transform: scaleX(0); }
+  #spotlight { position: fixed; top: 0; left: 0; z-index: 4; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .4s; background: radial-gradient(circle, rgba(255,79,163,.11), transparent 65%); mix-blend-mode: screen; }
+  .intro { position: relative; isolation: isolate; }
+  #sparks { position: absolute; z-index: -1; top: 0; left: 50%; width: 100vw; height: 100%; transform: translateX(-50%); pointer-events: none; }
+  h1 { text-shadow: 0 0 40px rgba(255,79,163,.35); }
+  .button, .nav-button, .tabs button[aria-pressed="true"], .feature button, #tour-start { transition: box-shadow .2s, transform .2s, background-color .2s; }
+  .button:not(.quiet), nav .nav-button, .tabs button[aria-pressed="true"] { box-shadow: 0 0 22px rgba(255,79,163,.5); }
+  .button:hover, .feature button:hover, #tour-start:hover { transform: translateY(-2px); box-shadow: 0 0 34px rgba(255,79,163,.75); }
+  .demo { animation: breathe 6s ease-in-out infinite; }
+  @keyframes breathe { 50% { box-shadow: 0 30px 110px -20px rgba(255,79,163,.55), 0 24px 60px rgba(0,0,0,.5); } }
+  .intro > :not(canvas) { animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+  .intro > p { animation-delay: .1s; }
+  .intro > .actions { animation-delay: .2s; }
+  .intro > .facts { animation-delay: .3s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+  .reveal { opacity: 0; transform: translateY(32px); transition: opacity .7s, transform .7s cubic-bezier(.2,.8,.2,1); }
+  .reveal.seen { opacity: 1; transform: none; }
+  .feature img.shot { transition: transform .25s, box-shadow .25s, border-color .25s; will-change: transform; }
+  .feature img.shot:hover { border-color: var(--pink); box-shadow: 0 0 46px -6px rgba(255,79,163,.6); }
+  .steps li, .news article { transition: border-color .2s, box-shadow .2s; }
+  .steps li { background: radial-gradient(260px circle at var(--x, -300px) var(--y, -300px), rgba(255,79,163,.2), transparent 70%), var(--panel); }
+  .steps li:hover { border-color: var(--pink); box-shadow: 0 0 30px -8px rgba(255,79,163,.55); }
+  .group details { transition: background-color .2s, box-shadow .2s; }
+  .group details[open] { box-shadow: inset 3px 0 0 var(--pink); padding-left: 14px; }
+  details[open] p { animation: rise .3s both; }
+  .guide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 15px; }
+  .guide p { flex: 1; min-width: 200px; color: var(--muted); }
+  .guide button { background: none; border: 1px solid var(--pink); border-radius: 6px; padding: 5px 14px; font-size: 15px; }
+  .guide.touring p { color: var(--text); }
+  .guide.touring #tour-start { background: var(--pink); color: #1b0610; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) {
+    .demo, .intro > *, details[open] p { animation: none; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    #sparks, #spotlight { display: none; }
+    .button:hover, .feature button:hover, #tour-start:hover { transform: none; }
+  }
 </style>
 </head>
 <body>
+<div id="progress" aria-hidden="true"></div>
+<div id="spotlight" aria-hidden="true"></div>
 <div class="top">
   <header class="wrap">
     <a class="brand" href="./"><img src="assets/icon.svg" alt="">DANONANE</a>
@@ -170,6 +210,7 @@
 
 <main class="wrap">
   <div class="intro">
+    <canvas id="sparks" aria-hidden="true"></canvas>
     <h1>Your own HUD, replays and match review for survev.io</h1>
     <p>Danonane Client is a userscript that adds them to the game. Try its menu below before you install it.</p>
     <div class="actions">
@@ -188,6 +229,11 @@
     <div class="demo">
       <div class="title" aria-hidden="true"><i></i><i></i><i></i><span>Danonane Client on survev.io</span></div>
       <div class="tabs" id="tabs" role="group" aria-label="Menu tabs"></div>
+      <div class="guide">
+        <button type="button" id="tour-start">Show me around</button>
+        <p id="tour-text" aria-live="polite">New here? Take a five step tour of the menu.</p>
+        <button type="button" id="tour-stop" hidden>Stop</button>
+      </div>
       <div class="stage" id="stage"><iframe id="client" src="demo/" title="Danonane Client menu, live demo"></iframe></div>
     </div>
     <div class="demo-foot">
@@ -326,6 +372,7 @@
       </div>
       <div class="group">
         <h3>Safety and problems</h3>
+        <details name="faq"><summary>Is it a cheat client?</summary><p>No. It is a quality-of-life client. It has no aimbot and nothing plays the game for you. It changes how the game looks, records replays and reviews your matches. survev.io decides what is allowed in its game, so check its rules.</p></details>
         <details name="faq"><summary>Is it made by survev.io?</summary><p>No. It is an independent project. Check the game's rules before you use it, because no one here can promise how the game treats userscripts.</p></details>
         <details name="faq"><summary>Where is my data kept?</summary><p>Settings, replays and match history are stored in your browser. Optional online features can share some data. The <a href="https://github.com/dzidekus/Danonane-client/blob/main/PRIVACY.md">privacy page</a> lists what and when.</p></details>
         <details name="faq"><summary>I installed it and nothing happens</summary><p>Open your browser's extension settings, open Tampermonkey's details and turn on “Allow User Scripts”. Then refresh survev.io.</p></details>
@@ -428,6 +475,117 @@
       card.append(title, list);
       news.append(card);
     }
+  }
+
+  // Guided tour: each step opens a tab and says what to try there.
+  const steps = [
+    ['HUD', 'Choose what shows on screen: FPS, ping, health numbers.'],
+    ['Visuals', 'Pick a theme preset and watch the menu change colour.'],
+    ['Crosshair', 'Change the style or size and watch the preview.'],
+    ['Replay', 'Set how matches are recorded and kept.'],
+    ['Extras', 'Open a sample match and press Timelapse.'],
+  ];
+  const guide = document.querySelector('.guide');
+  const start = document.getElementById('tour-start');
+  const stop = document.getElementById('tour-stop');
+  const text = document.getElementById('tour-text');
+  const intro = text.textContent;
+  let step = -1;
+  const show = () => {
+    const touring = step >= 0;
+    guide.classList.toggle('touring', touring);
+    stop.hidden = !touring;
+    start.textContent = !touring ? 'Show me around' : step === steps.length - 1 ? 'Finish' : 'Next';
+    text.textContent = touring ? `${step + 1} of ${steps.length}. ${steps[step][1]}` : intro;
+    if (touring) open(steps[step][0]);
+  };
+  start.addEventListener('click', () => { step = step === steps.length - 1 ? -1 : step + 1; show(); });
+  stop.addEventListener('click', () => { step = -1; show(); });
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const progress = document.getElementById('progress');
+  const scrolled = () => {
+    progress.style.transform = `scaleX(${scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)})`;
+  };
+  addEventListener('scroll', scrolled, { passive: true });
+  scrolled();
+
+  if (!calm && 'IntersectionObserver' in window) {
+    const seen = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('seen');
+      seen.unobserve(entry.target);
+    }), { threshold: 0.12 });
+    document.querySelectorAll('.feature, section > h2, section video, .steps li, .news article, .group').forEach((el) => {
+      el.classList.add('reveal');
+      seen.observe(el);
+    });
+  }
+
+  if (!calm && matchMedia('(pointer: fine)').matches) {
+    const spotlight = document.getElementById('spotlight');
+    addEventListener('pointermove', (e) => {
+      spotlight.style.opacity = 1;
+      spotlight.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    });
+    // The page can't follow the pointer inside the demo, so the light goes out there.
+    stage.addEventListener('pointerenter', () => { spotlight.style.opacity = 0; });
+    // Screenshots tilt towards the pointer, and the install boxes light up under it.
+    document.querySelectorAll('.feature img.shot').forEach((img) => {
+      img.addEventListener('pointermove', (e) => {
+        const box = img.getBoundingClientRect();
+        const x = (e.clientX - box.left) / box.width - 0.5, y = (e.clientY - box.top) / box.height - 0.5;
+        img.style.transform = `perspective(900px) rotateY(${x * 7}deg) rotateX(${-y * 7}deg) scale(1.02)`;
+      });
+      img.addEventListener('pointerleave', () => { img.style.transform = ''; });
+    });
+    document.querySelectorAll('.steps li').forEach((li) => li.addEventListener('pointermove', (e) => {
+      const box = li.getBoundingClientRect();
+      li.style.setProperty('--x', `${e.clientX - box.left}px`);
+      li.style.setProperty('--y', `${e.clientY - box.top}px`);
+    }));
+  }
+
+  // Drifting sparks behind the headline that move away from the pointer, like the client's particles.
+  if (!calm) {
+    const canvas = document.getElementById('sparks');
+    const ctx = canvas.getContext('2d');
+    const mouse = { x: -999, y: -999 };
+    let sparks = [], visible = true;
+    const size = () => {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+      sparks = Array.from({ length: Math.min(90, Math.round(canvas.width / 15)) }, () => ({
+        x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+        r: 1 + Math.random() * 2.2, vy: -0.15 - Math.random() * 0.35, dx: 0, dy: 0,
+      }));
+    };
+    addEventListener('resize', size);
+    addEventListener('pointermove', (e) => {
+      const box = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - box.left;
+      mouse.y = e.clientY - box.top;
+    });
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(canvas);
+    const draw = () => {
+      requestAnimationFrame(draw);
+      if (!visible) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ff4fa3';
+      ctx.shadowColor = '#ff4fa3';
+      ctx.shadowBlur = 10;
+      for (const p of sparks) {
+        const ax = p.x - mouse.x, ay = p.y - mouse.y, far = Math.hypot(ax, ay) || 1;
+        if (far < 120) { p.dx += (ax / far) * 0.6; p.dy += (ay / far) * 0.6; }
+        p.dx *= 0.93; p.dy *= 0.93;
+        p.x += p.dx; p.y += p.vy + p.dy;
+        if (p.y < -5) { p.y = canvas.height + 5; p.x = Math.random() * canvas.width; }
+        ctx.globalAlpha = 0.25 + p.r / 6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+      }
+    };
+    size();
+    draw();
   }
 </script>
 </body>
