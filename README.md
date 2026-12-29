@@ -40,9 +40,9 @@ The loader is the recommended installation. It stays small and downloads the lat
 
 <sub>Settings menu</sub>
 
-<img src=".github/assets/replay.png" alt="Replay timeline with playback controls and HUD counters" width="700">
+<img src=".github/assets/showcase.gif" alt="Animated tour of the client menu and Match Review" width="700">
 
-<sub>Replay timeline and HUD counters</sub>
+<sub>A quick tour of the client (sped up)</sub>
 
 </div>
 
