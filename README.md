@@ -1,7 +1,5 @@
 <div align="center">
 
-# Danonane Client
-
 <img src=".github/assets/logo.png" alt="Danonane Client logo" width="360">
 
 **A customizable quality-of-life userscript for [survev.io](https://survev.io/)**
