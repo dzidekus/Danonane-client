@@ -413,7 +413,7 @@
     ui.tabBtns = {};
     const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION));
     for (const t of TABS) {
-      const b = h('button', { class: 'tab' }, t.name);
+      const b = h('button', { class: 'tab', 'data-tab': t.id }, t.name);
       if (t.secret && !S.chess.unlocked) b.hidden = true;
       b.addEventListener('click', () => {
         activeTab = t.id;
