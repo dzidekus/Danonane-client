@@ -1,6 +1,7 @@
   /* Menu Configuration Schema */
-  const SWATCHES = ['#67a646', '#ff4fa3', '#a370ff', '#34d6ff', '#4ade80', '#ffb347', '#ff5c5c'];
+  const SWATCHES = ['#4f7cff', '#67a646', '#ff4fa3', '#a370ff', '#34d6ff', '#4ade80', '#ffb347', '#ff5c5c'];
   const THEME_PRESETS = [
+    { name: 'Midnight Blue', accent: '#4f7cff', glow: false },
     { name: 'Vanilla Green', accent: '#67a646', glow: false },
     { name: 'Sakura Pink', accent: '#ff4fa3', glow: true },
     { name: 'Cyber Cyan', accent: '#34d6ff', glow: true },
@@ -181,8 +182,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.0',
+              version: '2.9.5',
               date: 'Current',
+              title: 'Midnight UI',
+              items: [
+                'UI 1 is redesigned and renamed to Midnight: icon sidebar, grouped settings and a blue theme.',
+                'Fixed the emote list being unstyled in UI 1.',
+              ],
+            },
+            {
+              version: '2.9.0',
+              date: 'Previous',
               title: 'Match stats and What\'s New',
               items: [
                 'Stats summary above Match History: wins, averages and your best match.',
@@ -842,7 +852,7 @@
 
     if (r.type === 'uiVariant') {
       const wrap = h('div', { class: 'ctl' });
-      for (const [id, name] of [['classic', 'UI 1 · Classic'], ['modern', 'UI 2 · Modern']]) {
+      for (const [id, name] of [['classic', 'UI 1 · Midnight'], ['modern', 'UI 2 · Modern']]) {
         wrap.append(h('button', {
           class: 'btn' + (S.ui.variant === id ? ' active' : ''),
           onclick: () => {
