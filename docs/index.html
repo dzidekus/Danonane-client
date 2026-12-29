@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Danonane Client · userscript for survev.io</title>
+<meta name="description" content="Quality-of-life userscript for survev.io with HUD stats, replays and match review timelapses.">
+<meta property="og:title" content="Danonane Client">
+<meta property="og:description" content="Quality-of-life userscript for survev.io with HUD stats, replays and match review timelapses.">
+<meta property="og:image" content="https://dzidekus.github.io/Danonane-client/assets/poster.jpg">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0d0b11; --card: #16131d; --line: #262130; --text: #efecf4; --muted: #9a93a8; --pink: #ff4fa3; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font: 17px/1.6 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  a { color: var(--text); text-underline-offset: 3px; }
+  a:hover { color: var(--pink); }
+  a:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+  header.wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 22px; padding-bottom: 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .3em; color: var(--pink); text-decoration: none; }
+  .brand img { width: 26px; }
+  nav { display: flex; gap: 22px; font-size: 15px; }
+  nav a { text-decoration: none; color: var(--muted); }
+  .hero { text-align: center; padding-top: 64px; padding-bottom: 40px; }
+  h1 { font-size: clamp(38px, 7vw, 68px); line-height: 1.05; letter-spacing: -.01em; }
+  h1 span { color: var(--pink); }
+  .hero p { color: var(--muted); max-width: 520px; margin: 18px auto 30px; font-size: 19px; }
+  .button { display: inline-block; background: var(--pink); color: #17070f; font-weight: 700; text-decoration: none; padding: 13px 30px; border-radius: 10px; }
+  .button:hover { color: #17070f; filter: brightness(1.1); }
+  .hero small { display: block; margin-top: 14px; color: var(--muted); }
+  video, .shot { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); }
+  section { padding-top: 64px; }
+  h2 { font-size: 28px; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card h3 { font-size: 18px; color: var(--pink); margin-bottom: 6px; }
+  .card p { color: var(--muted); }
+  .shot { max-width: 700px; margin: 0 auto; border: 0; }
+  ol { padding-left: 22px; }
+  li { margin-bottom: 10px; }
+  .note { color: var(--muted); margin-top: 16px; }
+  .center { text-align: center; }
+  footer.wrap { border-top: 1px solid var(--line); margin-top: 80px; padding-top: 24px; padding-bottom: 40px; color: var(--muted); font-size: 15px; }
+  footer a { color: var(--muted); margin-right: 18px; }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <a class="brand" href="./"><img src="assets/icon.svg" alt="">DANONANE</a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/dzidekus/Danonane-client">GitHub</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>Danonane <span>Client</span></h1>
+    <p>A quality-of-life userscript for survev.io, with HUD stats, replays and match review timelapses.</p>
+    <a class="button" href="#install">Get the client</a>
+    <small>Free and open source · Beta</small>
+  </div>
+
+  <video src="assets/showcase.mp4" poster="assets/poster.jpg" autoplay muted loop playsinline controls aria-label="Tour of the client menu and Match Review"></video>
+
+  <section id="features">
+    <h2>Features</h2>
+    <div class="grid">
+      <div class="card"><h3>In-game HUD</h3><p>FPS, ping, match time, health, adrenaline, keystrokes and clicks per second.</p></div>
+      <div class="card"><h3>Replays</h3><p>Record and play back matches, with cinema mode, bookmarks and import or export.</p></div>
+      <div class="card"><h3>Match review</h3><p>A map timelapse of your match with kill and loot markers, weapon stats and averages.</p></div>
+      <div class="card"><h3>Make it yours</h3><p>Custom crosshairs, lobby themes, wallpapers, particles and kill sounds.</p></div>
+      <div class="card"><h3>Music and emotes</h3><p>YouTube playlists with a visualizer, and your own emote sounds.</p></div>
+      <div class="card"><h3>Debug tools</h3><p>A live log and diagnostics you can copy when something breaks.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="center">One menu for everything</h2>
+    <img class="shot" src="assets/settings.png" alt="Settings menu showing the HUD options" loading="lazy">
+    <p class="note center">Press Right Shift in the game to open it.</p>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <ol>
+      <li>Add <a href="https://www.tampermonkey.net/">Tampermonkey</a> or <a href="https://violentmonkey.github.io/">Violentmonkey</a> to your browser.</li>
+      <li>Open the <a href="https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js">loader script</a> and confirm the installation.</li>
+      <li>Open or refresh <a href="https://survev.io/">survev.io</a>.</li>
+    </ol>
+    <p class="note">Nothing happening in Tampermonkey? Turn on “Allow User Scripts” in the extension's details. The loader always runs the newest version.</p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <a href="https://github.com/dzidekus/Danonane-client/blob/main/CHANGELOG.md">Changelog</a>
+  <a href="https://github.com/dzidekus/Danonane-client/blob/main/PRIVACY.md">Privacy</a>
+  <a href="https://github.com/dzidekus/Danonane-client/issues">Report a bug</a>
+  <a href="https://github.com/dzidekus/Danonane-client/blob/main/LICENSE">MIT License</a>
+</footer>
+</body>
+</html>
