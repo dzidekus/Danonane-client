@@ -75,3 +75,8 @@ test('loader refuses a failed download or an unrelated file', () => {
   assert.equal(runLoader({ status: 404, responseText: client }).evaluated.length, 0);
   assert.equal(runLoader({ status: 200, responseText: '<html></html>' }).evaluated.length, 0);
 });
+
+test('the userscript matches src/ (run "node build.js" after editing)', () => {
+  const { build, OUTPUT } = require('../build.js');
+  assert.ok(build().equals(fs.readFileSync(OUTPUT)), 'Danonane-Client-latest.user.js is out of date');
+});
