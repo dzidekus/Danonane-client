@@ -81,3 +81,8 @@ test('the userscript matches src/ (run "node build.js" after editing)', () => {
   assert.ok(build().equals(fs.readFileSync(OUTPUT)), 'Danonane-Client-latest.user.js is out of date');
   assert.ok(build().equals(fs.readFileSync(DEMO)), 'docs/demo/client.js is out of date');
 });
+
+test('the website news matches CHANGELOG.md (run "node build.js" after editing)', () => {
+  const { news, NEWS } = require('../build.js');
+  assert.equal(fs.readFileSync(NEWS, 'utf8').replace(/\r/g, ''), news());
+});

@@ -8,77 +8,18 @@
 <meta name="robots" content="noindex">
 <title>Danonane Client demo</title>
 <style>
-  html, body, #game-area-wrapper, #cvs { margin: 0; width: 100%; height: 100%; overflow: hidden; display: block; }
-  body { background: #5a7a3e; font: 700 13px Arial, sans-serif; color: #fff; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(circle at 30% 20%, #3a1d3a, #15101c 55%, #0d0b11); font: 700 15px Arial, sans-serif; color: #fff; user-select: none; }
   #start-menu-wrapper { position: fixed; width: 1px; height: 1px; pointer-events: none; }
-  #ui-bottom { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: 360px; }
-  #ui-boost-counter { display: flex; gap: 2px; height: 8px; margin-bottom: 6px; }
-  .ui-boost-base { background: rgba(0,0,0,.45); height: 100%; }
-  .ui-boost-base:nth-child(1), .ui-boost-base:nth-child(2) { width: 25%; }
-  .ui-boost-base:nth-child(3) { width: 40%; }
-  .ui-boost-base:nth-child(4) { width: 10%; }
-  .ui-bar-inner { height: 100%; background: #ff9100; }
-  #ui-health-container { height: 28px; background: rgba(0,0,0,.45); border-radius: 4px; padding: 3px; }
-  #ui-health-actual { height: 100%; background: #ddd; border-radius: 2px; transition: width .3s; }
-  #weapons { position: fixed; right: 16px; bottom: 16px; width: 150px; }
-  .ui-weapon-switch { background: rgba(0,0,0,.45); border-radius: 8px; padding: 14px 10px; margin-top: 6px; text-align: right; }
+  #reopen { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #ff4fa3; color: #17070f; font: inherit; border: 0; border-radius: 10px; padding: 14px 28px; cursor: pointer; }
 </style>
 </head>
 <body>
+<!-- Only the client's own menu is shown; there is no game behind it. -->
 <div id="start-menu-wrapper"></div>
-<div id="game-area-wrapper"><canvas id="cvs"></canvas></div>
-<div id="ui-bottom">
-  <div id="ui-boost-counter">
-    <div class="ui-boost-base"><div class="ui-bar-inner" style="width:100%"></div></div>
-    <div class="ui-boost-base"><div class="ui-bar-inner" style="width:100%"></div></div>
-    <div class="ui-boost-base"><div class="ui-bar-inner" style="width:30%"></div></div>
-    <div class="ui-boost-base"><div class="ui-bar-inner" style="width:0%"></div></div>
-  </div>
-  <div id="ui-health-container"><div id="ui-health-actual" style="width:100%"></div></div>
-</div>
-<div id="weapons">
-  <div class="ui-weapon-switch" id="ui-weapon-id-1"><span class="ui-weapon-name">M416</span></div>
-  <div class="ui-weapon-switch" id="ui-weapon-id-2"><span class="ui-weapon-name">MP5</span></div>
-</div>
+<button id="reopen" type="button">Open the menu</button>
 <script>
 'use strict';
-// A pretend game for the client to sit on top of: walk with WASD, click to shoot.
-const canvas = document.getElementById('cvs');
-const ctx = canvas.getContext('2d');
-const keys = {}, shots = [];
-const me = { x: 0, y: 0 }, mouse = { x: 0, y: 0 };
-const rocks = [[-420,-200,46],[330,-160,34],[-260,230,28],[470,210,52],[60,-330,30],[-600,90,38]];
-addEventListener('keydown', (e) => { keys[e.code] = true; });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
-addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
-canvas.addEventListener('mousedown', () => {
-  const a = Math.atan2(mouse.y - innerHeight / 2, mouse.x - innerWidth / 2);
-  shots.push({ x: me.x, y: me.y, a, life: 60 });
-  const hp = document.getElementById('ui-health-actual');
-  const left = parseFloat(hp.style.width) - 8;   // shooting lowers health, to show the warnings
-  hp.style.width = (left < 8 ? 100 : left) + '%';
-});
-function dot(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
-function frame() {
-  if (canvas.width !== innerWidth || canvas.height !== innerHeight) { canvas.width = innerWidth; canvas.height = innerHeight; }
-  me.x += ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * 4;
-  me.y += ((keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0)) * 4;
-  const cx = canvas.width / 2 - me.x, cy = canvas.height / 2 - me.y;
-  ctx.fillStyle = '#80af49'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 2;
-  for (let x = cx % 64; x < canvas.width; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
-  for (let y = cy % 64; y < canvas.height; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
-  for (const [x, y, r] of rocks) { dot(cx + x, cy + y, r + 5, '#333'); dot(cx + x, cy + y, r, '#9a9a9a'); }
-  for (const s of shots) { s.x += Math.cos(s.a) * 14; s.y += Math.sin(s.a) * 14; s.life--; dot(cx + s.x, cy + s.y, 4, '#ffe9a0'); }
-  while (shots.length && shots[0].life <= 0) shots.shift();
-  const mx = canvas.width / 2, my = canvas.height / 2, a = Math.atan2(mouse.y - my, mouse.x - mx);
-  for (const side of [-0.6, 0.6]) dot(mx + Math.cos(a + side) * 26, my + Math.sin(a + side) * 26, 10, '#333');
-  dot(mx, my, 27, '#333'); dot(mx, my, 23, '#f8c574');
-  for (const side of [-0.6, 0.6]) dot(mx + Math.cos(a + side) * 26, my + Math.sin(a + side) * 26, 7, '#f8c574');
-  requestAnimationFrame(frame);
-}
-frame();
-
 // Fake ping server, so the ping counter has something to show.
 window.WebSocket = class extends EventTarget {
   static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
@@ -94,7 +35,7 @@ window.WebSocket = class extends EventTarget {
 // First visit: skip the UI picker and add sample matches so Extras has something in it.
 try {
   if (!localStorage.getItem('pinkline.settings.v6')) {
-    localStorage.setItem('pinkline.settings.v6', JSON.stringify({ ui: { askVariant: false, variant: 'modern', updateCheck: false }, hud: { keystrokes: true } }));
+    localStorage.setItem('pinkline.settings.v6', JSON.stringify({ ui: { askVariant: false, variant: 'modern', updateCheck: false }, hud: { onlyInGame: true } }));
     // A made-up wandering path, so the timelapse has something to draw.
     const match = (i, placement, kills, damageDealt) => {
       const durationMs = 100000 + i * 40000;
@@ -117,13 +58,40 @@ if (window !== parent) {
 }
 const script = document.createElement('script');
 script.src = source;
-script.onload = () => parent.postMessage('demo-ready', location.origin);
 document.body.append(script);
 
-addEventListener('message', (e) => {
-  if (e.origin !== location.origin || e.data !== 'toggle-menu') return;
+const menuShadow = () => document.getElementById('Danonane-root')?.shadowRoot;
+const isOpen = () => document.getElementById('Danonane-root')?.classList.contains('open');
+function toggleMenu() {
   for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'ShiftRight', key: 'Shift', bubbles: true }));
+}
+function showTab(name) {
+  if (!isOpen()) toggleMenu();
+  [...menuShadow().querySelectorAll('.tab')].find((tab) => tab.textContent.trim().endsWith(name))?.click();
+}
+// Tell the page which tab is showing.
+setInterval(() => {
+  const active = menuShadow()?.querySelector('.tab.active');
+  if (active && isOpen()) parent.postMessage({ showing: active.textContent.trim() }, location.origin);
+}, 400);
+document.getElementById('reopen').addEventListener('click', () => { if (!isOpen()) toggleMenu(); });
+
+addEventListener('message', (e) => {
+  if (e.origin === location.origin && typeof e.data?.tab === 'string') showTab(e.data.tab);
 });
+
+// Open the menu as soon as the client has finished starting.
+const opener = setInterval(() => {
+  if (!menuShadow()) return;
+  if (isOpen()) {
+    // Only the menu belongs in the demo, so the floating on-screen counters are hidden.
+    const style = document.createElement('style');
+    style.textContent = '.panel.stats, .panel.keys { display: none !important; }';
+    menuShadow().append(style);
+    clearInterval(opener);
+  } else toggleMenu();
+}, 150);
+setTimeout(() => clearInterval(opener), 8000);
 </script>
 </body>
 </html>
