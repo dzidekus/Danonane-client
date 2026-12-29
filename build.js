@@ -14,9 +14,13 @@ function build() {
   return Buffer.concat(names.map((name) => fs.readFileSync(path.join(SRC, name))));
 }
 
-module.exports = { build, OUTPUT };
+// The website's live demo runs a copy of the same file.
+const DEMO = path.join(__dirname, 'docs', 'demo', 'client.js');
+
+module.exports = { build, OUTPUT, DEMO };
 
 if (require.main === module) {
   fs.writeFileSync(OUTPUT, build());
+  fs.writeFileSync(DEMO, build());
   console.log('Built', path.basename(OUTPUT));
 }
