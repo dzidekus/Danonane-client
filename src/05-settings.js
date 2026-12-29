@@ -233,7 +233,9 @@
   };
 
   let S;
+  let HAD_SETTINGS = false;
   try {
+    HAD_SETTINGS = localStorage.getItem(STORE_KEY) !== null;
     S = merge(clone(DEFAULTS), JSON.parse(localStorage.getItem(STORE_KEY) || '{}'));
   } catch (_) {
     S = clone(DEFAULTS);

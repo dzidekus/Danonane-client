@@ -34,6 +34,8 @@ Danonane Client stores configuration and user-created content locally in your br
 
 \- \*\*Saved lobby background images/videos and custom audio files:\*\* Uploaded media stored locally (including IndexedDB storage when used).
 
+\- \*\*Last seen version:\*\* The client version you last ran (`danonane.seenVersion`), stored in `localStorage` so the "What's new" card shows once per update.
+
 \- \*\*Cached remote script data or timestamps:\*\* Data used by the loader and daily version check.
 
 
