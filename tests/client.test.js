@@ -34,11 +34,11 @@ test('client version is the same everywhere', () => {
   const header = meta(client, 'version');
   assert.equal(/const VERSION = '([\d.]+)'/.exec(client)?.[1], header, 'const VERSION');
   assert.equal(/^## (\d+\.\d+\.\d+)/m.exec(read('CHANGELOG.md'))?.[1], header, 'top of CHANGELOG.md');
-  assert.equal(/\*\*Client:\*\* (\d+\.\d+\.\d+)/.exec(read('README.md'))?.[1], header, 'README.md');
+  assert.equal(/badge\/version-(\d+\.\d+\.\d+)/.exec(read('README.md'))?.[1], header, 'README.md');
 });
 
 test('loader version matches the README', () => {
-  assert.equal(/\*\*Loader:\*\* (\d+\.\d+\.\d+)/.exec(read('README.md'))?.[1], meta(loader, 'version'));
+  assert.equal(/badge\/loader-(\d+\.\d+\.\d+)/.exec(read('README.md'))?.[1], meta(loader, 'version'));
 });
 
 test('update check can find the version in the first 2 KB', () => {

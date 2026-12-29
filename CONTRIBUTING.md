@@ -41,7 +41,7 @@ Update the version in all of these places (the checks fail if they differ):
 - `// @version` at the top of `Danonane-Client-latest.user.js`
 - `const VERSION` inside the same file
 - A new entry at the top of `CHANGELOG.md`
-- The **Client** line in `README.md`
+- The version badge at the top of `README.md`
 
 If you add stored data or a network request, update `PRIVACY.md` too.
 
