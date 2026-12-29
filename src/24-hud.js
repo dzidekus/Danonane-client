@@ -50,7 +50,7 @@
     if (!root) return;
     const modern = S.ui.variant === 'modern';
     root.classList.toggle('ui-modern', modern);
-    if (ui.variantStyle) ui.variantStyle.textContent = modern ? MODERN_CSS : '';
+    if (ui.variantStyle) ui.variantStyle.textContent = EMOTE_CSS + MODERN_CSS + (modern ? '' : CLASSIC_CSS);
     root.style.setProperty('--accent', S.accent);
     root.style.setProperty('--scale', String(S.hud.scale / 100));
     root.style.setProperty('--opacity', String(S.hud.opacity / 100));

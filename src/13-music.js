@@ -553,20 +553,16 @@
     const beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2)), 8);
     const vol = 0.45 + 0.55 * (S.music.volume / 100);
 
-    const modern = S.ui.variant === 'modern';
-    const accent = modern ? S.accent : '#67a646';
+    const accent = S.accent;
     const gap = 3;
     const bw = (w - gap * (VIZ_BARS - 1)) / VIZ_BARS;
     const mid = (VIZ_BARS - 1) / 2;
 
-    let fill = accent;
-    if (modern) {
-      fill = ctx.createLinearGradient(0, 0, 0, hgt);
-      fill.addColorStop(0, '#ffffff');
-      fill.addColorStop(0.38, accent);
-      fill.addColorStop(0.62, accent);
-      fill.addColorStop(1, '#ffffff');
-    }
+    const fill = ctx.createLinearGradient(0, 0, 0, hgt);
+    fill.addColorStop(0, '#ffffff');
+    fill.addColorStop(0.38, accent);
+    fill.addColorStop(0.62, accent);
+    fill.addColorStop(1, '#ffffff');
 
     for (let i = 0; i < VIZ_BARS; i++) {
       const d = Math.abs(i - mid) / mid; // 0 in the centre, 1 at the edges
@@ -583,20 +579,9 @@
       ctx.globalAlpha = 0.45 + 0.55 * Math.max(viz.energy, 0.2) * (1 - d * 0.35);
       ctx.fillStyle = fill;
       ctx.beginPath();
-      if (modern) {
-        const bh = Math.max(bw, viz.level[i] * (hgt - 4));
-        ctx.roundRect(x, (hgt - bh) / 2, bw, bh, bw / 2);
-        ctx.fill();
-      } else {
-        const bh = Math.max(3, viz.level[i] * (hgt - 7));
-        ctx.roundRect(x, hgt - bh, bw, bh, 2);
-        ctx.fill();
-        ctx.fillStyle = '#2f541e';
-        ctx.fillRect(x, hgt - 2, bw, 2);
-        ctx.fillStyle = '#9bd36d';
-        ctx.globalAlpha *= viz.energy;
-        ctx.fillRect(x, hgt - Math.max(3, viz.peak[i] * (hgt - 7)) - 4, bw, 2);
-      }
+      const bh = Math.max(bw, viz.level[i] * (hgt - 4));
+      ctx.roundRect(x, (hgt - bh) / 2, bw, bh, bw / 2);
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
   }

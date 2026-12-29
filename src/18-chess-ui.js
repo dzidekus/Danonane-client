@@ -906,7 +906,7 @@
     u.openingBar.replaceChildren(
       h('span', { class: 'ch-opening-kicker' }, opening.eco || 'OPENING'),
       h('span', { class: 'ch-opening-name', title: opening.name }, opening.name),
-      opening.ply ? h('span', { class: 'ch-opening-ply' }, `${opening.ply} ply`) : null
+      opening.ply ? h('span', { class: 'ch-opening-ply' }, `${opening.ply} ply`) : ''
     );
     renderChessBoard();
     renderChessReviewOverlay();

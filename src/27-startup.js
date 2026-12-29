@@ -1,5 +1,5 @@
   /* Boot Loader & UI Variant Picker */
-  const VARIANT_ACCENT = { classic: '#67a646', modern: '#ff4fa3' };
+  const VARIANT_ACCENT = { classic: '#4f7cff', modern: '#ff4fa3' };
 
   function setVariant(id) {
     const prev = S.ui.variant;
@@ -13,27 +13,27 @@
   }
 
   const BOOT_CSS = `
-.boot { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8,9,7,0.88); pointer-events: auto; color: #fff; transition: opacity 0.35s ease; animation: boot-fade 0.25s ease; }
+.boot { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5,6,10,0.9); pointer-events: auto; color: #fff; transition: opacity 0.35s ease; animation: boot-fade 0.25s ease; }
 .boot.out { opacity: 0; pointer-events: none; }
 .boot.out .boot-card { translate: 0 -12px; scale: 0.96; }
-.boot-card { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 24px; text-align: center; background: #272722; border: 2px solid #141411; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,0.8); transition: translate 0.35s ease, scale 0.35s ease; animation: boot-pop 0.4s cubic-bezier(0.2,1.3,0.4,1); }
+.boot-card { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 24px; text-align: center; background: #0d1017; border: 2px solid #232838; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,0.8); transition: translate 0.35s ease, scale 0.35s ease; animation: boot-pop 0.4s cubic-bezier(0.2,1.3,0.4,1); }
 .boot-logo { font-size: 30px; font-weight: 800; letter-spacing: 0.22em; text-shadow: 0 3px 0 rgba(0,0,0,0.5); }
 .boot-sub { font-size: 12px; letter-spacing: 0.14em; color: rgba(255,255,255,0.45); margin: 4px 0 18px; }
 .boot-stage { animation: boot-pop 0.35s cubic-bezier(0.2,1.2,0.4,1); }
-.boot-track { height: 12px; padding: 2px; border-radius: 4px; background: #181814; border: 1px solid #44453a; }
-.boot-fill { height: 100%; width: 0%; border-radius: 2px; background: repeating-linear-gradient(135deg, #67a646 0 8px, #538c38 8px 16px); background-size: 22.6px 100%; animation: boot-stripes 0.6s linear infinite; }
+.boot-track { height: 12px; padding: 2px; border-radius: 4px; background: #07080c; border: 1px solid #232838; }
+.boot-fill { height: 100%; width: 0%; border-radius: 2px; background: repeating-linear-gradient(135deg, #4f7cff 0 8px, #3a63e0 8px 16px); background-size: 22.6px 100%; animation: boot-stripes 0.6s linear infinite; }
 .boot-status { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: rgba(255,255,255,0.6); font-variant-numeric: tabular-nums; }
 .boot-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .boot-choice { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 8px; background: rgba(0,0,0,0.34); border: 2px solid rgba(255,255,255,0.1); transition: translate 0.18s ease, border-color 0.18s, box-shadow 0.18s; }
 .boot-choice:hover, .boot-choice:focus-visible { translate: 0 -4px; box-shadow: 0 10px 24px rgba(0,0,0,0.5); }
-.boot-choice.classic:hover, .boot-choice.classic:focus-visible, .boot-choice.classic.last { border-color: #67a646; }
+.boot-choice.classic:hover, .boot-choice.classic:focus-visible, .boot-choice.classic.last { border-color: #4f7cff; }
 .boot-choice.modern:hover, .boot-choice.modern:focus-visible, .boot-choice.modern.last { border-color: #ff4fa3; }
-.mock { display: grid; grid-template-columns: 30% 1fr; height: 92px; overflow: hidden; border-radius: 4px; background: #272722; border: 1px solid #141411; }
+.mock { display: grid; grid-template-columns: 30% 1fr; height: 92px; overflow: hidden; border-radius: 4px; background: #0d1017; border: 1px solid #232838; }
 .mock > div { display: flex; flex-direction: column; gap: 5px; padding: 7px; }
-.mock > div:first-child { background: #1d1e19; }
-.mock i { display: block; height: 9px; border-radius: 2px; background: #4a4b42; }
-.mock > div:first-child i:nth-child(2) { background: #538c38; }
-.mock > div:last-child i { height: 16px; background: #1b1c17; }
+.mock > div:first-child { background: #11141d; }
+.mock i { display: block; height: 9px; border-radius: 2px; background: #232838; }
+.mock > div:first-child i:nth-child(2) { background: #3a63e0; }
+.mock > div:last-child i { height: 16px; background: #151a26; }
 .modern .mock { background: #0e0c14; border-color: #3a2234; border-radius: 10px; }
 .modern .mock > div:first-child { background: #16131d; }
 .modern .mock i { border-radius: 6px; background: #231f2c; }
@@ -42,7 +42,7 @@
 .boot-name { font-size: 16px; font-weight: 800; }
 .boot-desc { font-size: 12px; color: rgba(255,255,255,0.5); }
 .boot-remember { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 16px; font-size: 12px; color: rgba(255,255,255,0.6); cursor: pointer; }
-.boot-remember input { accent-color: #67a646; }
+.boot-remember input { accent-color: #4f7cff; }
 @keyframes boot-fade { from { opacity: 0; } }
 @keyframes boot-pop { from { opacity: 0; translate: 0 14px; scale: 0.96; } }
 @keyframes boot-stripes { to { background-position: 22.6px 0; } }
@@ -93,7 +93,7 @@
           },
         }, h('div', { class: 'mock' }, side, body), h('div', { class: 'boot-name' }, name), h('div', { class: 'boot-desc' }, desc));
       };
-      const one = choice('classic', 'Load UI 1', 'Classic survev style');
+      const one = choice('classic', 'Load UI 1', 'Midnight');
       const two = choice('modern', 'Load UI 2', 'Modern dark glass');
       stage.replaceWith(
         h('div', { class: 'boot-stage' },
@@ -413,7 +413,7 @@
     ui.tabBtns = {};
     const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION));
     for (const t of TABS) {
-      const b = h('button', { class: 'tab' }, t.name);
+      const b = h('button', { class: 'tab', 'data-tab': t.id }, t.name);
       if (t.secret && !S.chess.unlocked) b.hidden = true;
       b.addEventListener('click', () => {
         activeTab = t.id;

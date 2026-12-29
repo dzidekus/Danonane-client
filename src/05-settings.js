@@ -50,8 +50,9 @@
 
   /* Settings & Storage */
   const DEFAULTS = {
+    midnightColor: true,
     menuKey: 'ShiftRight',
-    accent: '#67a646',
+    accent: '#4f7cff',
     hud: {
       fps: true,
       ping: true,
@@ -236,7 +237,10 @@
   let HAD_SETTINGS = false;
   try {
     HAD_SETTINGS = localStorage.getItem(STORE_KEY) !== null;
-    S = merge(clone(DEFAULTS), JSON.parse(localStorage.getItem(STORE_KEY) || '{}'));
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    S = merge(clone(DEFAULTS), saved);
+    // 2.9.5: UI 1 was redesigned. Move people still on its old default green to its new blue, once.
+    if (!saved.midnightColor && S.ui.variant === 'classic' && S.accent.toLowerCase() === '#67a646') S.accent = '#4f7cff';
   } catch (_) {
     S = clone(DEFAULTS);
   }
