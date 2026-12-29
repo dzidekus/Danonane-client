@@ -5,6 +5,7 @@ All notable changes to Danonane Client are documented in this file.
 ## 2.9.5 (beta)
 - UI 1 is redesigned and renamed to Midnight: icon sidebar, grouped settings and a new blue theme. If you were on its old green, it switches to blue once; you can pick green again in Settings.
 - Fixed the emote list being unstyled in UI 1.
+- Fixed a white scrollbar in the Midnight sidebar.
 - Green parts in pop-ups, replay controls and playlists now follow your theme colour in both styles.
 
 ## 2.9.0 (beta)

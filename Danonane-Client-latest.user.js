@@ -9449,17 +9449,18 @@
 * { font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .backdrop { background: rgba(4,5,8,0.66); backdrop-filter: blur(3px); }
 .win { grid-template-columns: 208px 1fr; color: #d9dce6; background: #0b0d13; border: 6px solid #151923; border-radius: 22px; box-shadow: 0 30px 90px rgba(0,0,0,0.75); }
-.side { padding: 16px 12px 12px; background: #0d1017; border-right: 1px solid #1c202c; overflow-y: auto; }
+.side { padding: 14px 12px 8px; background: #0d1017; border-right: 1px solid #1c202c; overflow-y: auto; scrollbar-width: none; }
+.side::-webkit-scrollbar { display: none; }
 .logo { font-size: 17px; font-weight: 800; letter-spacing: 0.14em; padding: 0 8px; text-shadow: none; background: none; color: #fff; }
 .ver { font-size: 10px; letter-spacing: 0.1em; padding: 2px 8px 12px; margin-bottom: 4px; border-bottom: 1px solid #1c202c; }
-.tab { position: relative; display: flex; align-items: center; gap: 11px; flex-shrink: 0; padding: 7px 10px; margin-bottom: 2px; border: 0; border-radius: 9px; font-size: 13.5px; font-weight: 500; background: transparent; color: #a3a8b8; }
+.tab { position: relative; display: flex; align-items: center; gap: 11px; flex-shrink: 0; padding: 5px 10px; margin-bottom: 1px; border: 0; border-radius: 9px; font-size: 13.5px; font-weight: 500; background: transparent; color: #a3a8b8; }
 .tab::before { content: ''; position: static; scale: 1; border-radius: 0; width: 17px; height: 17px; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
 .tab:hover { background: #141823; color: #fff; filter: none; translate: none; }
 .tab:active { transform: none; border: 0; }
 .tab.active { background: #171c29; color: #fff; }
 .tab.active::before { background: var(--accent); }
-.tab[data-tab="hud"], .tab[data-tab="crosshair"], .tab[data-tab="debug"] { margin-top: 24px; }
-.tab[data-tab="hud"]::after, .tab[data-tab="crosshair"]::after, .tab[data-tab="debug"]::after { position: absolute; left: 10px; top: -18px; font-size: 10px; letter-spacing: 0.1em; font-weight: 700; color: #575d6e; }
+.tab[data-tab="hud"], .tab[data-tab="crosshair"], .tab[data-tab="debug"] { margin-top: 20px; }
+.tab[data-tab="hud"]::after, .tab[data-tab="crosshair"]::after, .tab[data-tab="debug"]::after { position: absolute; left: 10px; top: -16px; font-size: 10px; letter-spacing: 0.1em; font-weight: 700; color: #575d6e; }
 .tab[data-tab="hud"]::after { content: 'GAME'; }
 .tab[data-tab="crosshair"]::after { content: 'COMMON'; }
 .tab[data-tab="debug"]::after { content: 'CLIENT'; }

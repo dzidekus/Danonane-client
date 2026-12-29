@@ -9,9 +9,9 @@
 <title>Danonane Client demo</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; }
-  body { background: radial-gradient(circle at 30% 20%, #3a1d3a, #15101c 55%, #0d0b11); font: 700 15px Arial, sans-serif; color: #fff; user-select: none; }
+  body { background: radial-gradient(circle at 30% 20%, #14203f, #0d1017 55%, #0b0d13); font: 700 15px Arial, sans-serif; color: #fff; user-select: none; }
   #start-menu-wrapper { position: fixed; width: 1px; height: 1px; pointer-events: none; }
-  #reopen { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #ff4fa3; color: #17070f; font: inherit; border: 0; border-radius: 10px; padding: 14px 28px; cursor: pointer; }
+  #reopen { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #4f7cff; color: #050b1c; font: inherit; border: 0; border-radius: 10px; padding: 14px 28px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -34,8 +34,8 @@ window.WebSocket = class extends EventTarget {
 
 // First visit: skip the UI picker and add sample matches so Extras has something in it.
 try {
-  if (!localStorage.getItem('pinkline.settings.v6')) {
-    localStorage.setItem('pinkline.settings.v6', JSON.stringify({ ui: { askVariant: false, variant: 'modern', updateCheck: false }, hud: { onlyInGame: true } }));
+  if (!localStorage.getItem('danonane.demo.midnight')) {
+    localStorage.setItem('pinkline.settings.v6', JSON.stringify({ accent: '#4f7cff', ui: { askVariant: false, variant: 'classic', updateCheck: false }, hud: { onlyInGame: true } }));
     // A made-up wandering path, so the timelapse has something to draw.
     const match = (i, placement, kills, damageDealt) => {
       const durationMs = 100000 + i * 40000;
@@ -48,6 +48,7 @@ try {
     };
     localStorage.setItem('pinkline.matches.v1', JSON.stringify([match(1, '#1', 6, 742), match(2, '#9', 1, 180), match(3, '#3', 3, 415)]));
   }
+  localStorage.setItem('danonane.demo.midnight', '1');
   localStorage.setItem('danonane.seenVersion', '999.0.0');
 } catch (_) {}
 

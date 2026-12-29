@@ -4,6 +4,7 @@ window.NEWS = [
     "items": [
       "UI 1 is redesigned and renamed to Midnight: icon sidebar, grouped settings and a new blue theme. If you were on its old green, it switches to blue once; you can pick green again in Settings.",
       "Fixed the emote list being unstyled in UI 1.",
+      "Fixed a white scrollbar in the Midnight sidebar.",
       "Green parts in pop-ups, replay controls and playlists now follow your theme colour in both styles."
     ]
   },
