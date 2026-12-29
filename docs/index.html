@@ -90,6 +90,66 @@
     .columns > div + div { margin-top: 64px; }
   }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  /* Polish */
+  h1, h2 { letter-spacing: -.015em; text-wrap: balance; }
+  .top { background: rgba(16,13,21,.88); backdrop-filter: blur(10px); }
+  nav { align-items: center; }
+  nav a[aria-current] { color: var(--text); box-shadow: 0 2px 0 var(--pink); }
+  nav .nav-button, nav .nav-button:hover { background: var(--pink); color: #1b0610; font-weight: 700; padding: 3px 14px; border-radius: 6px; }
+  main { overflow-x: clip; }
+  .intro { display: block; text-align: center; padding-top: 72px; padding-bottom: 48px; }
+  h1 { font-size: clamp(34px, 5.4vw, 60px); max-width: 17em; margin: 0 auto; }
+  .intro p { max-width: 52ch; margin: 20px auto 26px; font-size: 19px; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .button { margin: 0; border: 1px solid var(--pink); }
+  .button.quiet, .button.quiet:hover { background: none; color: var(--text); border-color: var(--line); }
+  .button.quiet:hover { border-color: var(--pink); }
+  .facts { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 40px; }
+  .facts div { padding: 0 28px; border-left: 1px solid var(--line); }
+  .facts div:first-child { border-left: 0; }
+  .facts dt { font-size: 14px; color: var(--muted); }
+  .facts dd { font-weight: 700; }
+  .demo { border-color: #3d3350; box-shadow: 0 40px 90px -30px rgba(255,79,163,.28), 0 24px 60px rgba(0,0,0,.5); }
+  .title { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  .title i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .title i:first-child { background: var(--pink); }
+  .title span { margin-left: 8px; }
+  section { padding-top: 120px; }
+  h2 { margin-bottom: 12px; }
+  #features > h2, #features > .lead { text-align: center; margin-left: auto; margin-right: auto; }
+  .feature { margin-top: 88px; }
+  img.shot { border-color: #3d3350; box-shadow: 0 24px 50px -20px rgba(0,0,0,.8); }
+  .steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; padding: 0; max-width: none; margin: 28px 0 20px; }
+  .steps li { counter-increment: step; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin: 0; }
+  .steps li::before { content: counter(step); display: block; font: 700 34px var(--display); color: var(--pink); }
+  .steps h3 { font-size: 20px; margin-bottom: 6px; }
+  .steps p { color: var(--muted); }
+  .faq { display: grid; grid-template-columns: 1fr 2fr; gap: 24px 48px; align-items: start; }
+  .faq-head { position: sticky; top: 92px; }
+  .group + .group { margin-top: 36px; }
+  .group h3 { font-size: 19px; color: var(--pink); margin-bottom: 8px; }
+  .group details, .group details:first-of-type { margin: 0; max-width: none; padding: 0; }
+  summary { display: flex; justify-content: space-between; gap: 16px; padding: 15px 0; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; color: var(--pink); font-size: 22px; line-height: 1.1; }
+  details[open] summary::after { content: '−'; }
+  summary:hover { color: var(--pink); }
+  details p { margin: 0 0 16px; max-width: 62ch; }
+  footer { background: #0b0910; margin-top: 120px; padding: 48px 0; }
+  .foot { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 32px; }
+  .foot p { margin-top: 10px; max-width: 36ch; }
+  .foot h3 { color: var(--text); font-size: 17px; margin-bottom: 8px; }
+  .foot h3 ~ a { display: block; margin: 4px 0; text-decoration: none; }
+  .foot .brand { color: var(--pink); margin: 0; }
+  @media (max-width: 820px) {
+    .top { position: static; }
+    .faq, .foot { grid-template-columns: 1fr; }
+    .faq-head { position: static; }
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 0; }
+    .facts div { border: 0; padding: 0 8px; }
+    section { padding-top: 80px; }
+  }
 </style>
 </head>
 <body>
@@ -100,10 +160,10 @@
       <a href="#demo">Demo</a>
       <a href="#features">Features</a>
       <a href="#controls">Controls</a>
-      <a href="#install">Install</a>
       <a href="#new">What's new</a>
       <a href="#questions">Questions</a>
       <a href="https://github.com/dzidekus/Danonane-client">GitHub</a>
+      <a class="nav-button" href="#install">Install</a>
     </nav>
   </header>
 </div>
@@ -111,15 +171,22 @@
 <main class="wrap">
   <div class="intro">
     <h1>Your own HUD, replays and match review for survev.io</h1>
-    <div>
-      <p>Danonane Client is a free, open source userscript. It's in beta. Try its menu below before you install it.</p>
+    <p>Danonane Client is a userscript that adds them to the game. Try its menu below before you install it.</p>
+    <div class="actions">
       <a class="button" href="#install">Install it</a>
-      <a href="https://github.com/dzidekus/Danonane-client">View the code</a>
+      <a class="button quiet" href="https://github.com/dzidekus/Danonane-client">View the code</a>
     </div>
+    <dl class="facts">
+      <div><dt>Price</dt><dd>Free</dd></div>
+      <div><dt>License</dt><dd>MIT, open source</dd></div>
+      <div><dt>Version</dt><dd id="version">Beta</dd></div>
+      <div><dt>Made for</dt><dd>Computers</dd></div>
+    </dl>
   </div>
 
   <div id="demo">
     <div class="demo">
+      <div class="title" aria-hidden="true"><i></i><i></i><i></i><span>Danonane Client on survev.io</span></div>
       <div class="tabs" id="tabs" role="group" aria-label="Menu tabs"></div>
       <div class="stage" id="stage"><iframe id="client" src="demo/" title="Danonane Client menu, live demo"></iframe></div>
     </div>
@@ -224,10 +291,10 @@
 
   <section id="install">
     <h2>Install</h2>
-    <ol>
-      <li>Add <a href="https://www.tampermonkey.net/">Tampermonkey</a> or <a href="https://violentmonkey.github.io/">Violentmonkey</a> to your browser.</li>
-      <li>Open the <a href="https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js">loader script</a> and confirm the installation.</li>
-      <li>Open or refresh <a href="https://survev.io/">survev.io</a>, then press <kbd>Right Shift</kbd>.</li>
+    <ol class="steps">
+      <li><h3>Get a script manager</h3><p>Add <a href="https://www.tampermonkey.net/">Tampermonkey</a> or <a href="https://violentmonkey.github.io/">Violentmonkey</a> to your browser.</p></li>
+      <li><h3>Add the client</h3><p>Open the <a href="https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js">loader script</a> and confirm the installation.</p></li>
+      <li><h3>Play</h3><p>Open or refresh <a href="https://survev.io/">survev.io</a>, then press <kbd>Right Shift</kbd>.</p></li>
     </ol>
     <p class="lead">The loader always runs the newest version. If you would rather update by hand, install the <a href="https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-latest.user.js">standalone script</a> instead.</p>
   </section>
@@ -237,21 +304,46 @@
     <div class="news" id="news"><p class="lead">See the <a href="https://github.com/dzidekus/Danonane-client/blob/main/CHANGELOG.md">changelog</a>.</p></div>
   </section>
 
-  <section id="questions">
-    <h2>Questions</h2>
-    <details><summary>I installed it and nothing happens</summary><p>Open your browser's extension settings, open Tampermonkey's details and turn on “Allow User Scripts”. Then refresh survev.io.</p></details>
-    <details><summary>Where is my data kept?</summary><p>Settings, replays and match history are stored in your browser. Optional online features can share some data. The <a href="https://github.com/dzidekus/Danonane-client/blob/main/PRIVACY.md">privacy page</a> lists what and when.</p></details>
-    <details><summary>Does it work on phones?</summary><p>It's made for a computer, with a keyboard and mouse.</p></details>
-    <details><summary>A feature stopped working after a game update</summary><p>Reload once. If it's still broken, <a href="https://github.com/dzidekus/Danonane-client/issues">report it on GitHub</a>.</p></details>
+  <section id="questions" class="faq">
+    <div class="faq-head">
+      <h2>Questions</h2>
+      <p class="lead">Can't find yours? <a href="https://github.com/dzidekus/Danonane-client/issues">Ask on GitHub</a>.</p>
+    </div>
+    <div>
+      <div class="group">
+        <h3>Getting it</h3>
+        <details name="faq"><summary>Is it free?</summary><p>Yes. It is free and open source under the MIT License, so anyone can read the code.</p></details>
+        <details name="faq"><summary>Which browsers can I use?</summary><p>Any desktop browser that can run Tampermonkey or Violentmonkey.</p></details>
+        <details name="faq"><summary>Loader or standalone: which one?</summary><p>Use the loader. It fetches the newest version each time you open survev.io. The standalone script stays on the version you installed until you update it yourself.</p></details>
+        <details name="faq"><summary>How do I remove it?</summary><p>Turn it off or delete it in Tampermonkey or Violentmonkey, then refresh survev.io. Data saved in your browser stays until you clear the site data for survev.io.</p></details>
+      </div>
+      <div class="group">
+        <h3>Using it</h3>
+        <details name="faq"><summary>How do I open the menu?</summary><p>Press <kbd>Right Shift</kbd> on survev.io. You can change the key in the Settings tab.</p></details>
+        <details name="faq"><summary>Can I move my settings to another computer?</summary><p>Yes. In the Settings tab, press Export to copy them, then press Import on the other computer and paste.</p></details>
+        <details name="faq"><summary>Does it work on phones?</summary><p>It's made for a computer, with a keyboard and mouse.</p></details>
+        <details name="faq"><summary>Why is the demo different from the game?</summary><p>The demo runs the menu on its own, with sample matches. It can't connect to anything, so online features, music and live matches don't work.</p></details>
+      </div>
+      <div class="group">
+        <h3>Safety and problems</h3>
+        <details name="faq"><summary>Is it made by survev.io?</summary><p>No. It is an independent project. Check the game's rules before you use it, because no one here can promise how the game treats userscripts.</p></details>
+        <details name="faq"><summary>Where is my data kept?</summary><p>Settings, replays and match history are stored in your browser. Optional online features can share some data. The <a href="https://github.com/dzidekus/Danonane-client/blob/main/PRIVACY.md">privacy page</a> lists what and when.</p></details>
+        <details name="faq"><summary>I installed it and nothing happens</summary><p>Open your browser's extension settings, open Tampermonkey's details and turn on “Allow User Scripts”. Then refresh survev.io.</p></details>
+        <details name="faq"><summary>A feature stopped working after a game update</summary><p>Reload once. If it is still broken, <a href="https://github.com/dzidekus/Danonane-client/issues">report it on GitHub</a> and paste the diagnostics from the Debug tab.</p></details>
+        <details name="faq"><summary>How do I suggest a feature?</summary><p><a href="https://github.com/dzidekus/Danonane-client/issues">Open an issue on GitHub</a> and describe what you would like.</p></details>
+      </div>
+    </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">
-    <a href="https://github.com/dzidekus/Danonane-client/blob/main/CHANGELOG.md">Changelog</a>
-    <a href="https://github.com/dzidekus/Danonane-client/blob/main/PRIVACY.md">Privacy</a>
-    <a href="https://github.com/dzidekus/Danonane-client/issues">Report a bug</a>
-    <a href="https://github.com/dzidekus/Danonane-client/blob/main/LICENSE">MIT License</a>
+  <div class="wrap foot">
+    <div>
+      <a class="brand" href="./"><img src="assets/icon.svg" alt="">DANONANE</a>
+      <p>A userscript for survev.io. An independent project, not made by survev.io.</p>
+    </div>
+    <div><h3>Project</h3><a href="https://github.com/dzidekus/Danonane-client">Source code</a><a href="https://github.com/dzidekus/Danonane-client/releases">Releases</a><a href="https://github.com/dzidekus/Danonane-client/blob/main/CHANGELOG.md">Changelog</a></div>
+    <div><h3>Help</h3><a href="#questions">Questions</a><a href="https://github.com/dzidekus/Danonane-client/issues">Report a bug</a><a href="https://github.com/dzidekus/Danonane-client/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/dzidekus/Danonane-client/blob/main/LICENSE">MIT License</a></div>
   </div>
 </footer>
 <script src="news.js"></script>
@@ -305,6 +397,20 @@
     mark();
     client.src = 'demo/';
   });
+
+  // Show the newest version number, and underline the section being read.
+  if (window.NEWS?.length) document.getElementById('version').textContent = window.NEWS[0].version.replace(/[()]/g, '');
+  const links = [...document.querySelectorAll('nav a[href^="#"]:not(.nav-button)')];
+  const spy = () => {
+    let active;
+    for (const link of links) {
+      const target = document.querySelector(link.hash);
+      if (target.getBoundingClientRect().top < innerHeight * 0.4) active = link;
+    }
+    links.forEach((link) => link.toggleAttribute('aria-current', link === active));
+  };
+  addEventListener('scroll', spy, { passive: true });
+  spy();
 
   if (window.NEWS) {
     const news = document.getElementById('news');
