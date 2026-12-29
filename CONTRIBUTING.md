@@ -17,6 +17,7 @@ Open an [issue](https://github.com/dzidekus/Danonane-client/issues) and include:
 | --- | --- |
 | `src/` | The client's code, split by feature. **Edit these.** |
 | `Danonane-Client-latest.user.js` | Built from `src/`. This is what people install. Do not edit it by hand. |
+| `docs/` | The website. `docs/demo/client.js` is also built from `src/` |
 | `build.js`, `Build.bat` | Turn `src/` into the userscript |
 | `Danonane-Client-8-Loader.user.js` | Small loader that downloads and runs the client |
 | `tests/` | Automatic checks |
