@@ -537,97 +537,92 @@
   const VIZ_BARS = 48;
   const viz = { level: new Float32Array(VIZ_BARS), peak: new Float32Array(VIZ_BARS), energy: 0, last: 0 };
 
-  // Midnight: layered light ribbons with sparks thrown off on the beat.
-  const sparks = [];
-  function renderAurora(ctx, w, hgt, t, dt, beat, vol, accent) {
+  // Midnight: mirrored bars, low notes in the middle, with falling caps and a glow that hits on the beat.
+  const spectrum = { level: [], cap: [], hold: [] };
+  function renderSpectrum(ctx, w, hgt, t, dt, targets, beat, accent) {
+    const count = targets.length;
+    const step = w / count;
+    const bw = Math.max(2, step - 2.5);
     const mid = hgt / 2;
-    const real = hearing();
-    const e = real ? 1 : viz.energy;
-    const swell = real ? 0.14 + tap.bass * 0.45 + beat * 0.18 : 0.1 + e * (0.5 * vol + 0.4 * beat);
-    // With real sound each ribbon follows its own range: bass, voices, highs.
-    const gains = real ? [0.75 + tap.bass * 0.4, 0.55 + tap.mid * 0.6, 0.4 + tap.high * 0.8] : [1, 0.78, 0.56];
-    const N = 72;
-    const hue = ctx.createLinearGradient(0, 0, w, 0);
-    hue.addColorStop(0, '#7b5cff');
-    hue.addColorStop(0.5, accent);
-    hue.addColorStop(1, '#38e1ff');
-    ctx.globalCompositeOperation = 'lighter';
-    let crest = [];
-    for (let k = 0; k < 3; k++) {
-      const top = [];
-      for (let i = 0; i <= N; i++) {
-        const x = i / N;
-        const envelope = Math.pow(Math.sin(Math.PI * x), 1.4);
-        const wave =
-          0.62 +
-          0.26 * Math.sin(x * (9 + k * 4) - t * (2.6 + k * 1.3) + k * 2) +
-          0.16 * Math.sin(x * (23 - k * 3) + t * (4.1 + k));
-        const sample = real ? tap.wave[Math.floor(x * (tap.wave.length - 1))] || 0 : 0;
-        top.push([x * w, Math.max(0.6, Math.min(1, envelope * (wave * swell + sample * 0.3) * gains[k]) * (mid - 6))]);
-      }
-      if (!k) crest = top;
-      ctx.beginPath();
-      top.forEach(([x, a], i) => (i ? ctx.lineTo(x, mid - a) : ctx.moveTo(x, mid - a)));
-      for (let i = top.length - 1; i >= 0; i--) ctx.lineTo(top[i][0], mid + top[i][1] * 0.72);
-      ctx.closePath();
-      ctx.globalAlpha = 0.24 + k * 0.08;
-      ctx.fillStyle = hue;
-      ctx.fill();
-    }
-    ctx.globalAlpha = 0.9;
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = '#e4ecff';
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    crest.forEach(([x, a], i) => (i ? ctx.lineTo(x, mid - a) : ctx.moveTo(x, mid - a)));
-    ctx.stroke();
+    const room = mid - 7;
 
-    if (e > 0.5 && sparks.length < 36 && Math.random() < dt * (6 + beat * 60)) {
-      const [x, a] = crest[8 + Math.floor(Math.random() * (N - 16))];
-      sparks.push({ x, y: mid - a, vx: (Math.random() - 0.5) * 18, vy: -8 - Math.random() * 22, life: 1 });
-    }
-    ctx.fillStyle = '#dbe6ff';
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const s = sparks[i];
-      s.life -= dt * 1.1;
-      if (s.life <= 0) {
-        sparks.splice(i, 1);
-        continue;
+    const glow = ctx.createRadialGradient(w / 2, mid, 0, w / 2, mid, w * 0.42);
+    glow.addColorStop(0, accent);
+    glow.addColorStop(1, 'transparent');
+    ctx.globalAlpha = 0.03 + beat * 0.14;
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, hgt);
+
+    const hue = ctx.createLinearGradient(0, 0, w, 0);
+    hue.addColorStop(0, '#38e1ff');
+    hue.addColorStop(0.22, accent);
+    hue.addColorStop(0.5, '#8a63ff');
+    hue.addColorStop(0.78, accent);
+    hue.addColorStop(1, '#38e1ff');
+
+    for (let i = 0; i < count; i++) {
+      const from = spectrum.level[i] || 0;
+      const speed = targets[i] > from ? 30 : 9; // jump up with the sound, fall back smoothly
+      const level = from + (targets[i] - from) * (1 - Math.exp(-dt * speed));
+      spectrum.level[i] = level;
+      if (level >= (spectrum.cap[i] || 0)) {
+        spectrum.cap[i] = level;
+        spectrum.hold[i] = 0.22;
+      } else if ((spectrum.hold[i] -= dt) < 0) {
+        spectrum.cap[i] = Math.max(level, spectrum.cap[i] - dt * 0.9);
       }
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      ctx.globalAlpha = s.life;
+
+      const x = i * step + (step - bw) / 2;
+      const half = Math.max(1.5, level * room);
+      ctx.globalAlpha = 0.55 + 0.45 * level;
+      ctx.fillStyle = hue;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, 0.6 + s.life, 0, Math.PI * 2);
+      ctx.roundRect(x, mid - half, bw, half * 2, bw / 2);
       ctx.fill();
+      if (spectrum.cap[i] > 0.06) {
+        const cap = spectrum.cap[i] * room + 3;
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = '#e4ecff';
+        ctx.fillRect(x, mid - cap - 1.5, bw, 1.5);
+        ctx.fillRect(x, mid + cap, bw, 1.5);
+      }
     }
-    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
   }
 
   // Real sound comes from the loader script, which also runs inside the YouTube player and sends
   // loudness numbers back. Without them the movement is simulated.
-  const tap = { bands: [], wave: [], bass: 0, mid: 0, high: 0, floor: 0, hit: 0, at: -1e9, asked: -1e9 };
+  const tap = { levels: [], floor: [], low: [], bass: 0, peak: 0.2, flux: 0, hit: 0, at: -1e9, asked: -1e9 };
   // A short gap (buffering, the next song) must not flip back to the simulated movement and back.
   const hearing = () => performance.now() - tap.at < 3000;
   const playerWindow = () => music.player?.getIframe?.()?.contentWindow || null;
 
   window.addEventListener('message', (e) => {
     if (e.origin !== 'https://www.youtube.com' || e.data?.danonane !== 'levels' || e.source !== playerWindow()) return;
-    const level = (v) => clamp(Number(v) || 0, 0, 1);
-    const { bands, wave } = e.data;
-    if (!Array.isArray(bands) || !Array.isArray(wave)) return;
-    // Ease towards each new reading so the shapes flow and don't twitch.
-    const ease = (from, to) => (from || 0) + (to - (from || 0)) * 0.4;
-    tap.bands = bands.slice(0, 48).map((v, i) => ease(tap.bands[i], level(v)));
-    tap.wave = wave.slice(0, 73).map((v, i) => ease(tap.wave[i], level(v)));
-    tap.bass = ease(tap.bass, Math.pow(level(e.data.bass), 1.8));
-    tap.mid = ease(tap.mid, level(e.data.mid));
-    tap.high = ease(tap.high, level(e.data.high));
-    tap.at = performance.now();
+    const { bands } = e.data;
+    if (Array.isArray(bands)) takeLevels(bands.slice(0, 48).map((v) => clamp(Number(v) || 0, 0, 1)));
   });
+
+  // Turns raw loudness into movement. The range is learned from the song itself, so a quiet song
+  // (or a low volume) moves as much as a loud one, and what stands out right now stands tall.
+  function takeLevels(raw) {
+    const loudest = Math.max(...raw);
+    tap.peak = Math.max(loudest, tap.peak * 0.992, 0.12);
+    tap.levels = raw.map((v, i) => {
+      const floor = tap.floor[i] ?? v;
+      tap.floor[i] = v < floor ? v : floor + (v - floor) * 0.02;
+      const standsOut = (v - tap.floor[i]) / Math.max(0.1, tap.peak - tap.floor[i]);
+      return loudest < 0.02 ? 0 : clamp(0.3 * (v / tap.peak) ** 3 + 0.85 * standsOut, 0, 1);
+    });
+    // A beat is a sudden rise in the low notes compared with how much they usually move.
+    const low = raw.slice(0, 12);
+    const rise = low.reduce((sum, v, i) => sum + Math.max(0, v - (tap.low[i] ?? v)), 0) / low.length;
+    tap.low = low;
+    if (rise > tap.flux * 1.7 + 0.012) tap.hit = 1;
+    tap.flux += (rise - tap.flux) * 0.08;
+    tap.bass = tap.levels.slice(0, 12).reduce((sum, v) => sum + v, 0) / 12;
+    tap.at = performance.now();
+  }
 
   // Called every frame the visualizer is drawn: keeps the helper awake and picks out beats.
   function readSoundTap(dt) {
@@ -638,16 +633,8 @@
       ui.vizStatus?.();
     }
     if (!hearing()) return false;
-    if (now - tap.at > 150) {
-      const fade = Math.exp(-dt * 5); // nothing new: settle down instead of freezing
-      tap.bass *= fade;
-      tap.mid *= fade;
-      tap.high *= fade;
-      tap.bands = tap.bands.map((v) => v * fade);
-      tap.wave = tap.wave.map((v) => v * fade);
-    }
-    tap.hit = Math.max(tap.hit * Math.exp(-dt * 9), clamp((tap.bass - tap.floor) * 5, 0, 1)); // a jump in bass is a beat
-    tap.floor += (tap.bass - tap.floor) * (1 - Math.exp(-dt * 6));
+    tap.hit *= Math.exp(-dt * 7);
+    if (now - tap.at > 150) tap.levels = tap.levels.map((v) => v * Math.exp(-dt * 5)); // nothing new: settle down
     return true;
   }
 
@@ -676,7 +663,15 @@
     const accent = S.accent;
     const real = readSoundTap(dt);
     if (S.ui.variant !== 'modern') {
-      renderAurora(ctx, w, hgt, t, dt, real ? tap.hit * 0.4 : beat * vol, vol, accent);
+      const targets = Array.from({ length: 56 }, (_, i) => {
+        const d = Math.abs(i - 27.5) / 27.5; // 0 in the centre, 1 at the edges
+        // The very lowest steps read nearly the same, so start a little higher; squaring-ish keeps peaks sharp.
+        // The curve gives bass less width, and the lift towards the edges lets quieter highs show.
+        if (real) return Math.min(1, (0.85 + d * 0.7) * (tap.levels[5 + Math.floor(d ** 0.7 * 42)] || 0) ** 1.5);
+        const wave = 0.5 + 0.3 * Math.sin(t * 5.1 + d * 9) + 0.2 * Math.sin(t * 8.3 - d * 17 + i * 0.35);
+        return 0.04 + viz.energy * vol * Math.max(0, wave * (1 - d * 0.6) + beat * 0.3 * (1 - d));
+      });
+      renderSpectrum(ctx, w, hgt, t, dt, targets, real ? tap.hit : beat * viz.energy, accent);
       return;
     }
     const gap = 3;
@@ -697,7 +692,7 @@
       const idle = 0.045 + 0.035 * Math.sin(t * 1.6 - d * 5);
       // Real sound: low notes in the middle, high notes towards the edges.
       const target = real
-        ? Math.min(1, 0.04 + Math.pow(tap.bands[Math.floor(d * 47)] || 0, 1.6) * 0.85)
+        ? Math.min(1, 0.04 + (tap.levels[Math.floor(d * 47)] || 0) * 0.92)
         : Math.min(1, idle + (live - idle) * viz.energy);
       const speed = target > viz.level[i] ? 18 : 7; // fast attack, soft release
       viz.level[i] += (target - viz.level[i]) * (1 - Math.exp(-dt * speed));
