@@ -60,6 +60,8 @@
     if (ui.variantStyle) ui.variantStyle.textContent = EMOTE_CSS + MODERN_CSS + (modern ? '' : CLASSIC_CSS);
     root.style.setProperty('--accent', S.accent);
     root.style.setProperty('--scale', String(S.hud.scale / 100));
+    root.style.setProperty('--ui-scale', String(clamp(S.ui.scale || 100, 50, 200) / 100));
+    ui.stats.classList.toggle('row', !S.hud.statsVertical);
     root.style.setProperty('--opacity', String(S.hud.opacity / 100));
 
     ui.fps.row.hidden = !S.hud.fps;
@@ -146,7 +148,7 @@
         last = now;
       }
       if (replay.active) updateReplayHud();
-      if (menuOpen && activeTab === 'music' && ui.visualizerCanvas?.isConnected && now - (tick.lastVisualizer || 0) >= 33) {
+      if (menuOpen && activeTab === 'music' && ui.visualizerCanvas?.isConnected && now - (tick.lastVisualizer || 0) >= (S.ui.variant === 'modern' ? 33 : 16)) {
         tick.lastVisualizer = now;
         renderVisualizer(ui.visualizerCanvas);
       }

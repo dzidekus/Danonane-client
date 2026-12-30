@@ -116,7 +116,7 @@
         h('div', { class: 'boot-stage' },
           h('div', { class: 'boot-choices' },
             withInfo(one, 'Modern', 'The intended Danonane look: dark glass, soft glow and roomy settings that are easy to read.'),
-            withInfo(two, 'Midnight', 'Minimalistic and compact: a smaller window, tighter settings, a slim counter bar and lots of motion.')),
+            withInfo(two, 'Midnight', 'Minimalistic and compact: a smaller window, tighter settings, a neat counter card and lots of motion.')),
           about,
           h('label', { class: 'boot-remember' }, remember, "Remember my choice (change it later in Settings)"))
       );
@@ -148,6 +148,7 @@
 
     ui.fps = statRow('FPS');
     ui.ping = statRow('PING');
+    ui.ping.row.classList.add('ping');
     ui.match = statRow('MATCH');
     ui.clock = statRow('TIME');
     ui.stats = h('div', { class: 'panel stats' }, ui.fps.row, ui.ping.row, ui.match.row, ui.clock.row);
@@ -505,6 +506,12 @@
     ui.matchReviewOverlay.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
 
     win.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    // Midnight: the soft light in the window follows the pointer.
+    win.addEventListener('pointermove', (e) => {
+      const r = win.getBoundingClientRect();
+      win.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
+      win.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
+    }, { passive: true });
     ui.playlistModal.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
 
     shadow.append(

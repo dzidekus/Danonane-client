@@ -2,6 +2,11 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.7 (beta)
+- The FPS and ping box is now vertical by default. Turn off "Vertical counter box" in HUD to get the side-by-side bar.
+- New UI scale setting from 50% to 200% in Settings.
+- Midnight has a new music visualizer, a light that follows your mouse and more animations.
+
 ## 2.9.6 (beta)
 - Midnight is smaller and tighter, with much more motion and a slim FPS and ping bar.
 - Modern is now UI 1 and Midnight is UI 2 (keys 1 and 2 on the startup screen follow).

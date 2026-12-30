@@ -31,6 +31,7 @@
         { type: 'slider', path: 'hud.barTextSize', label: 'Health text size', min: 12, max: 28, step: 1, unit: 'px' },
         { type: 'toggle', path: 'hud.lowHpAlert', label: 'Low HP warning vignette', hint: 'Red pulsing screen vignette below 25% HP' },
         { section: 'Overlay Customization' },
+        { type: 'toggle', path: 'hud.statsVertical', label: 'Vertical counter box', hint: 'Turn off to put FPS, ping and timers side by side' },
         { type: 'slider', path: 'hud.scale', label: 'HUD scale', min: 60, max: 160, step: 5, unit: '%' },
         { type: 'slider', path: 'hud.opacity', label: 'HUD opacity', min: 30, max: 100, step: 5, unit: '%' },
       ],
@@ -182,8 +183,18 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.6',
+              version: '2.9.7',
               date: 'Current',
+              title: 'UI scale and a new visualizer',
+              items: [
+                'The FPS and ping box is vertical by default; side by side is still an option in HUD.',
+                'New UI scale setting from 50% to 200%.',
+                'Midnight has a new music visualizer and more animations.',
+              ],
+            },
+            {
+              version: '2.9.6',
+              date: 'Previous',
               title: 'Compact, animated Midnight',
               items: [
                 'Midnight is smaller and tighter, with much more motion and a slim counter bar.',
@@ -705,6 +716,7 @@
       rows: [
         { section: 'Interface Style' },
         { type: 'uiVariant' },
+        { type: 'uiScale' },
         { type: 'toggle', path: 'ui.askVariant', label: 'Ask which UI to load on page load', hint: 'Off: the loader goes straight to your last choice, with no loading screen' },
         { type: 'toggle', path: 'ui.updateCheck', label: 'Check for new versions once a day', hint: 'Reads the version number from GitHub. Turn off to never contact GitHub.' },
         { section: 'Theme Accent' },
@@ -857,6 +869,22 @@
         wrap.append(b);
       }
       return h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'Accent presets')), wrap);
+    }
+
+    if (r.type === 'uiScale') {
+      const wrap = h('div', { class: 'ctl ui-scales' });
+      for (const pct of [50, 75, 100, 125, 150, 175, 200]) {
+        wrap.append(h('button', {
+          class: 'btn' + (S.ui.scale === pct ? ' active' : ''),
+          onclick: () => {
+            S.ui.scale = pct;
+            save();
+            applyAll();
+            renderTab();
+          },
+        }, pct + '%'));
+      }
+      return h('div', { class: 'row ui-scale-row' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'UI scale'), h('div', { class: 'hint' }, 'Size of the menu and the on-screen boxes')), wrap);
     }
 
     if (r.type === 'uiVariant') {

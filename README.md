@@ -4,7 +4,7 @@
 
 **A customizable quality-of-life userscript for [survev.io](https://survev.io/)**
 
-[![Version](https://img.shields.io/badge/version-2.9.6_beta-4f7cff?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.9.7_beta-4f7cff?style=for-the-badge)](CHANGELOG.md)
 [![Loader](https://img.shields.io/badge/loader-3.0.0-7b61ff?style=for-the-badge)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-5cb100?style=for-the-badge)](LICENSE)
 [![Checks](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml/badge.svg)](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml)

@@ -531,6 +531,72 @@
   const VIZ_BARS = 48;
   const viz = { level: new Float32Array(VIZ_BARS), peak: new Float32Array(VIZ_BARS), energy: 0, last: 0 };
 
+  // Midnight: layered light ribbons with sparks thrown off on the beat.
+  const sparks = [];
+  function renderAurora(ctx, w, hgt, t, dt, beat, vol, accent) {
+    const mid = hgt / 2;
+    const e = viz.energy;
+    const swell = 0.1 + e * (0.5 * vol + 0.4 * beat);
+    const N = 72;
+    const hue = ctx.createLinearGradient(0, 0, w, 0);
+    hue.addColorStop(0, '#7b5cff');
+    hue.addColorStop(0.5, accent);
+    hue.addColorStop(1, '#38e1ff');
+    ctx.globalCompositeOperation = 'lighter';
+    let crest = [];
+    for (let k = 0; k < 3; k++) {
+      const top = [];
+      for (let i = 0; i <= N; i++) {
+        const x = i / N;
+        const envelope = Math.pow(Math.sin(Math.PI * x), 1.4);
+        const wave =
+          0.62 +
+          0.26 * Math.sin(x * (9 + k * 4) - t * (2.6 + k * 1.3) + k * 2) +
+          0.16 * Math.sin(x * (23 - k * 3) + t * (4.1 + k));
+        top.push([x * w, Math.max(0.6, envelope * wave * swell * (1 - k * 0.22) * (mid - 6))]);
+      }
+      if (!k) crest = top;
+      ctx.beginPath();
+      top.forEach(([x, a], i) => (i ? ctx.lineTo(x, mid - a) : ctx.moveTo(x, mid - a)));
+      for (let i = top.length - 1; i >= 0; i--) ctx.lineTo(top[i][0], mid + top[i][1] * 0.72);
+      ctx.closePath();
+      ctx.globalAlpha = 0.24 + k * 0.08;
+      ctx.fillStyle = hue;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = '#e4ecff';
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    crest.forEach(([x, a], i) => (i ? ctx.lineTo(x, mid - a) : ctx.moveTo(x, mid - a)));
+    ctx.stroke();
+
+    if (e > 0.5 && sparks.length < 36 && Math.random() < dt * (6 + beat * 60)) {
+      const [x, a] = crest[8 + Math.floor(Math.random() * (N - 16))];
+      sparks.push({ x, y: mid - a, vx: (Math.random() - 0.5) * 18, vy: -8 - Math.random() * 22, life: 1 });
+    }
+    ctx.fillStyle = '#dbe6ff';
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.life -= dt * 1.1;
+      if (s.life <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      ctx.globalAlpha = s.life;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 0.6 + s.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   function renderVisualizer(canvas) {
     const ctx = canvas && canvas.getContext('2d');
     if (!ctx) return;
@@ -554,6 +620,10 @@
     const vol = 0.45 + 0.55 * (S.music.volume / 100);
 
     const accent = S.accent;
+    if (S.ui.variant !== 'modern') {
+      renderAurora(ctx, w, hgt, t, dt, beat * vol, vol, accent);
+      return;
+    }
     const gap = 3;
     const bw = (w - gap * (VIZ_BARS - 1)) / VIZ_BARS;
     const mid = (VIZ_BARS - 1) / 2;
