@@ -1,5 +1,15 @@
 window.NEWS = [
   {
+    "version": "2.9.10 (beta)",
+    "items": [
+      "No second script needed: the loader (3.1.0) now lets the music visualizer follow the real song.",
+      "The visualizer no longer jumps between real and simulated movement.",
+      "Fixed Midnight sliders where the blue fill did not follow the knob.",
+      "The visualizer moves more calmly.",
+      "Fixed the pink outline around the music video window in Midnight."
+    ]
+  },
+  {
     "version": "2.9.9 (beta)",
     "items": [
       "Midnight has new buttons, sliders, drop-downs and a tidier playlist manager.",
@@ -15,14 +25,6 @@ window.NEWS = [
       "Valorant crosshair codes now import properly, including the settings a code leaves at Valorant's defaults.",
       "Fixed the cursor crosshair sitting slightly off centre with some settings.",
       "Less work while you play: no blur behind the on-screen boxes, and moving the mouse no longer checks the whole page for the emote wheel."
-    ]
-  },
-  {
-    "version": "2.9.7 (beta)",
-    "items": [
-      "The FPS and ping box is now vertical by default. Turn off \"Vertical counter box\" in HUD to get the side-by-side bar.",
-      "New UI scale setting from 50% to 200% in Settings.",
-      "Midnight has a new music visualizer, a light that follows your mouse and more animations."
     ]
   }
 ];

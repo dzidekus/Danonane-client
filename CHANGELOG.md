@@ -2,6 +2,13 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.10 (beta)
+- No second script needed: the loader (3.1.0) now lets the music visualizer follow the real song.
+- The visualizer no longer jumps between real and simulated movement.
+- Fixed Midnight sliders where the blue fill did not follow the knob.
+- The visualizer moves more calmly.
+- Fixed the pink outline around the music video window in Midnight.
+
 ## 2.9.9 (beta)
 - Midnight has new buttons, sliders, drop-downs and a tidier playlist manager.
 - Emoji on the music and playlist buttons are now matching line icons.

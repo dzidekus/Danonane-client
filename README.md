@@ -4,8 +4,8 @@
 
 **A customizable quality-of-life userscript for [survev.io](https://survev.io/)**
 
-[![Version](https://img.shields.io/badge/version-2.9.9_beta-ff4fa3?style=for-the-badge)](CHANGELOG.md)
-[![Loader](https://img.shields.io/badge/loader-3.0.0-7b61ff?style=for-the-badge)](#installation)
+[![Version](https://img.shields.io/badge/version-2.9.10_beta-ff4fa3?style=for-the-badge)](CHANGELOG.md)
+[![Loader](https://img.shields.io/badge/loader-3.1.0-7b61ff?style=for-the-badge)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-5cb100?style=for-the-badge)](LICENSE)
 [![Checks](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml/badge.svg)](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml)
 
@@ -26,7 +26,7 @@ The loader is the recommended installation. It stays small and downloads the lat
 | **Standalone** | [`Danonane-Client-latest.user.js`](https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-latest.user.js) | Update this userscript manually |
 
 3. Confirm the userscript-manager installation prompt.
-4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages.
+4. Open or refresh [survev.io](https://survev.io/). The client runs only on survev.io pages. The loader also runs a few lines inside YouTube's embedded player, so the music visualizer can follow the song.
 
 > **Beta software.** The loader runs whatever version is currently on the `main` branch, so updates reach you without a prompt.
 
@@ -53,10 +53,6 @@ The loader is the recommended installation. It stays small and downloads the lat
 - **Music:** YouTube playlists, an embedded player, and an audio visualizer
 - **Lobby and spectator tools:** Lobby themes, spectator stats, emote sounds, wallpapers, and particles
 - **Extras:** Optional chess lounge, post-game review tools, and a live debug console with diagnostics
-
-### Optional: visualizer that follows the song
-
-Without it the music visualizer moves on its own. To make it follow the real song, open [Danonane-Visualizer-Helper.user.js](https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Visualizer-Helper.user.js), install it in your userscript manager, then reload survev.io and play a song.
 
 ## Controls
 

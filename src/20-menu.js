@@ -185,8 +185,18 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.9',
+              version: '2.9.10',
               date: 'Current',
+              title: 'Built-in real sound',
+              items: [
+                'The visualizer follows the real song with loader 3.1.0; no extra script.',
+                'Midnight sliders fill correctly while dragging.',
+                'Calmer visualizer, and no pink outline on the video window in Midnight.',
+              ],
+            },
+            {
+              version: '2.9.9',
+              date: 'Previous',
               title: 'Cleaner controls, no tab sharing',
               items: [
                 'Midnight has new buttons, sliders and a tidier playlist manager.',
@@ -1288,12 +1298,9 @@
       const searchBox = h('div', { style: 'padding:9px 10px; margin-top:8px; border-radius:8px; background:rgba(0,0,0,.22);' }, h('div', { style: 'font-size:12px;font-weight:700;margin-bottom:2px;' }, 'Search music'), searchRow, ui.musicSearchStatus, ui.musicSearchResults);
 
       const tapHint = h('div', { class: 'hint' });
-      const tapBtn = h('button', { class: 'btn', onclick: () => window.open(HELPER_URL, '_blank', 'noopener') }, 'Get helper');
-      const tapRow = h('div', { class: 'row viz-tap' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'React to the real song'), tapHint), tapBtn);
+      const tapRow = h('div', { class: 'row viz-tap' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'React to the real song'), tapHint));
       ui.vizStatus = () => {
-        const on = hearing();
-        tapHint.textContent = on ? 'The visualizer is following the song.' : 'Install the small helper script, reload, then play a song. No tab sharing.';
-        tapBtn.hidden = on;
+        tapHint.textContent = hearing() ? 'The visualizer is following the song.' : 'Play a song and it follows along. Needs loader 3.1.0 or newer.';
       };
       ui.vizStatus();
       return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);
