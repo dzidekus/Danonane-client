@@ -4,6 +4,13 @@
     return { row: h('div', { class: 'stat' }, h('span', { class: 'k' }, label), v), v };
   }
 
+  // Midnight: a changed counter drops into place.
+  function setStat(el, text) {
+    if (el.textContent === text) return;
+    el.textContent = text;
+    if (S.ui.variant !== 'modern') el.animate?.([{ transform: 'translateY(-7px)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' });
+  }
+
   function placePanel(el, key) {
     if (!el || !S.pos[key]) return;
     const p = S.pos[key];
@@ -104,19 +111,19 @@
     ui.lastFps = fps;
     ui.stats.classList.toggle('away', S.hud.onlyInGame && !net.gameWs);
 
-    ui.fps.v.textContent = fps ? String(fps) : '--';
+    setStat(ui.fps.v, fps ? String(fps) : '--');
     tone(ui.fps.v, !fps ? '' : fps >= 90 ? 'good' : fps >= 50 ? 'ok' : 'bad');
 
     if (net.ping == null) {
-      ui.ping.v.textContent = '--';
+      setStat(ui.ping.v, '--');
       tone(ui.ping.v, '');
     } else {
-      ui.ping.v.textContent = net.ping + ' ms';
+      setStat(ui.ping.v, net.ping + ' ms');
       tone(ui.ping.v, net.ping < 60 ? 'good' : net.ping < 120 ? 'ok' : 'bad');
     }
 
-    ui.match.v.textContent = net.matchStart ? fmtTime((performance.now() - net.matchStart) / 1000) : '--:--';
-    ui.clock.v.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setStat(ui.match.v, net.matchStart ? fmtTime((performance.now() - net.matchStart) / 1000) : '--:--');
+    setStat(ui.clock.v, new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 
     refreshCpsInstant();
     if (music.playing || (menuOpen && activeTab === 'music') || S.hud.musicHud || S.music.showVideo) updateMusicUI();

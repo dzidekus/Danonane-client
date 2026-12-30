@@ -4,7 +4,7 @@
 
 **A customizable quality-of-life userscript for [survev.io](https://survev.io/)**
 
-[![Version](https://img.shields.io/badge/version-2.9.5_beta-4f7cff?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.9.6_beta-4f7cff?style=for-the-badge)](CHANGELOG.md)
 [![Loader](https://img.shields.io/badge/loader-3.0.0-7b61ff?style=for-the-badge)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-5cb100?style=for-the-badge)](LICENSE)
 [![Checks](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml/badge.svg)](https://github.com/dzidekus/Danonane-client/actions/workflows/test.yml)
@@ -40,7 +40,7 @@ The loader is the recommended installation. It stays small and downloads the lat
 
 <img src=".github/assets/showcase.gif" alt="Animated tour of the client menu and Match Review" width="700">
 
-<sub>A quick tour of the client (sped up)</sub>
+<sub>A quick tour of the client (sped up). This footage is from an older version of the client, so it may look a little different. It is only updated now and then.</sub>
 
 </div>
 

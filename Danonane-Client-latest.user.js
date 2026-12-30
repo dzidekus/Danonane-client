@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.5
+// @version      2.9.6
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.5';
+  const VERSION = '2.9.6';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -9515,6 +9515,66 @@ input[type=color] { border: 0; border-radius: 7px; }
 .chip { border: 0; border-radius: 20px; background: #1c202c; }
 .chip.on { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .toast { background: #11141d; border: 1px solid #232838; border-radius: 10px; }
+/* compact window */
+.win { width: min(720px, 94vw); height: min(500px, 92vh); grid-template-columns: 164px 1fr; border-width: 1px; border-color: #202534; border-radius: 14px; }
+.side { padding: 12px 8px 6px; }
+.logo { font-size: 14px; }
+.ver { font-size: 9px; padding-bottom: 8px; }
+.tab { padding: 4px 9px; gap: 9px; font-size: 12.5px; border-radius: 7px; }
+.tab::before { width: 14px; height: 14px; }
+.tab[data-tab="hud"], .tab[data-tab="crosshair"], .tab[data-tab="debug"] { margin-top: 17px; }
+.tab[data-tab="hud"]::after, .tab[data-tab="crosshair"]::after, .tab[data-tab="debug"]::after { top: -14px; font-size: 9px; }
+.hint-foot { font-size: 10px; padding: 6px; }
+.head { padding: 8px 14px; }
+.head h2 { font-size: 13px; }
+.x { width: 26px; height: 26px; }
+.content { padding: 0 14px 14px; }
+.section { font-size: 10px; margin: 12px 4px 6px; }
+.row { padding: 6px 12px; min-height: 36px; }
+.lbl .t { font-size: 12.5px; }
+.lbl .hint { font-size: 10.5px; margin-top: 0; }
+.btn { padding: 5px 11px; font-size: 12px; }
+.switch i { width: 30px; height: 17px; }
+.switch i::after { width: 11px; height: 11px; }
+.switch input:checked + i::after { left: 16px; }
+/* motion */
+.win::before { content: ''; position: absolute; z-index: 5; left: 0; top: 0; width: 40%; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), #fff, var(--accent), transparent); pointer-events: none; }
+:host(.open) .win { animation: mn-open 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+:host(.open) .win::before { animation: mn-sweep 2.8s cubic-bezier(0.6, 0, 0.4, 1) infinite; }
+@keyframes mn-open { from { opacity: 0; scale: 0.9; filter: blur(10px); clip-path: inset(45% 0 45% 0 round 14px); } to { clip-path: inset(0 0 0 0 round 14px); } }
+@keyframes mn-sweep { from { translate: -100% 0; } to { translate: 250% 0; } }
+:host(.open) .tab { animation: mn-slide 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+:host(.open) .tab:nth-of-type(2n) { animation-delay: 0.04s; }
+:host(.open) .tab:nth-of-type(n+6) { animation-delay: 0.09s; }
+:host(.open) .tab:nth-of-type(n+10) { animation-delay: 0.14s; }
+@keyframes mn-slide { from { opacity: 0; translate: -14px 0; } }
+.tab, .tab::before, .row, .btn, .x { transition: background-color 0.18s, color 0.18s, box-shadow 0.22s, border-color 0.18s, translate 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), scale 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), rotate 0.3s; }
+.tab:hover { translate: 3px 0; }
+.tab:hover::before { rotate: -12deg; scale: 1.2; }
+.tab.active { box-shadow: inset 2px 0 0 var(--accent), inset 22px 0 24px -22px var(--accent); }
+.tab.active::before { animation: mn-pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes mn-pop { from { scale: 0.3; rotate: -90deg; } }
+.content.enter > * { animation: mn-row 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
+@keyframes mn-row { from { opacity: 0; translate: 26px 0; filter: blur(4px); } }
+.row:hover { box-shadow: inset 2px 0 0 var(--accent), inset 60px 0 50px -50px color-mix(in srgb, var(--accent) 45%, transparent); }
+.switch input:checked + i { animation: mn-ping 0.5s ease-out; }
+@keyframes mn-ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 80%, transparent); } to { box-shadow: 0 0 0 9px transparent; } }
+.switch:active i::after { width: 15px; }
+.btn:hover { translate: 0 -2px; box-shadow: 0 6px 16px -6px var(--accent); }
+.btn:active, .x:active { scale: 0.92; }
+.x:hover { rotate: 90deg; }
+/* on-screen counters: one slim pill */
+.panel.stats:not(.away), :host(.open) .panel.stats { display: flex; align-items: center; gap: 12px; padding: 5px 14px 5px 11px; border: 1px solid rgba(255,255,255,0.09); border-radius: 999px; overflow: hidden; }
+.panel.stats::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: mn-beat 1.6s ease-in-out infinite; }
+.panel.stats::after { content: ''; position: absolute; left: 0; bottom: 0; width: 45%; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: mn-sweep 2.4s linear infinite; }
+@keyframes mn-beat { 50% { scale: 1.6; opacity: 0.45; } }
+.panel.stats .stat { flex-direction: row-reverse; align-items: baseline; gap: 4px; }
+.panel.stats .k { font-size: 8.5px; align-self: baseline; }
+.panel.stats .v { display: inline-block; min-width: 3ch; font-size: 13px; }
+.panel.keys, .panel.replay-hud, .panel.hud-music { border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; }
+.key { transition: background 0.05s, scale 0.14s cubic-bezier(0.3, 1.8, 0.5, 1), box-shadow 0.14s; }
+.key.on { scale: 0.9; }
+.toast { border-radius: 999px; }
 `;
 
   /* UI 2 (Modern): overrides layered on top of the Classic styles */
@@ -9523,6 +9583,8 @@ input[type=color] { border: 0; border-radius: 7px; }
 :host(.glow) .panel { box-shadow: 0 8px 24px rgba(0,0,0,0.45), 0 0 18px color-mix(in srgb, var(--accent) 42%, transparent); }
 .backdrop { background: radial-gradient(ellipse at center, rgba(24,10,34,0.55), rgba(5,3,10,0.8)); backdrop-filter: blur(4px); }
 .win { grid-template-columns: 200px 1fr; color: #ecebf1; background: rgba(14,12,20,0.98); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; box-shadow: 0 30px 90px rgba(0,0,0,0.7), 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+.side { scrollbar-width: none; }
+.side::-webkit-scrollbar { display: none; }
 .side { padding: 20px 12px 14px; background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0)); border-right: 1px solid rgba(255,255,255,0.06); }
 .logo { font-weight: 800; letter-spacing: 0.2em; padding: 0 10px 4px; text-shadow: none; background: linear-gradient(90deg, var(--accent), #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ver { color: rgba(255,255,255,0.35); padding: 0 10px 18px; }
@@ -11001,8 +11063,17 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.5',
+              version: '2.9.6',
               date: 'Current',
+              title: 'Compact, animated Midnight',
+              items: [
+                'Midnight is smaller and tighter, with much more motion and a slim counter bar.',
+                'Modern is now UI 1 and Midnight is UI 2, with an info button for each on the startup screen.',
+              ],
+            },
+            {
+              version: '2.9.5',
+              date: 'Previous',
               title: 'Midnight UI',
               items: [
                 'UI 1 is redesigned and renamed to Midnight: icon sidebar, grouped settings and a blue theme.',
@@ -11671,7 +11742,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
 
     if (r.type === 'uiVariant') {
       const wrap = h('div', { class: 'ctl' });
-      for (const [id, name] of [['classic', 'UI 1 · Midnight'], ['modern', 'UI 2 · Modern']]) {
+      for (const [id, name] of [['modern', 'UI 1 · Modern'], ['classic', 'UI 2 · Midnight']]) {
         wrap.append(h('button', {
           class: 'btn' + (S.ui.variant === id ? ' active' : ''),
           onclick: () => {
@@ -13759,6 +13830,13 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     return { row: h('div', { class: 'stat' }, h('span', { class: 'k' }, label), v), v };
   }
 
+  // Midnight: a changed counter drops into place.
+  function setStat(el, text) {
+    if (el.textContent === text) return;
+    el.textContent = text;
+    if (S.ui.variant !== 'modern') el.animate?.([{ transform: 'translateY(-7px)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' });
+  }
+
   function placePanel(el, key) {
     if (!el || !S.pos[key]) return;
     const p = S.pos[key];
@@ -13859,19 +13937,19 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     ui.lastFps = fps;
     ui.stats.classList.toggle('away', S.hud.onlyInGame && !net.gameWs);
 
-    ui.fps.v.textContent = fps ? String(fps) : '--';
+    setStat(ui.fps.v, fps ? String(fps) : '--');
     tone(ui.fps.v, !fps ? '' : fps >= 90 ? 'good' : fps >= 50 ? 'ok' : 'bad');
 
     if (net.ping == null) {
-      ui.ping.v.textContent = '--';
+      setStat(ui.ping.v, '--');
       tone(ui.ping.v, '');
     } else {
-      ui.ping.v.textContent = net.ping + ' ms';
+      setStat(ui.ping.v, net.ping + ' ms');
       tone(ui.ping.v, net.ping < 60 ? 'good' : net.ping < 120 ? 'ok' : 'bad');
     }
 
-    ui.match.v.textContent = net.matchStart ? fmtTime((performance.now() - net.matchStart) / 1000) : '--:--';
-    ui.clock.v.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setStat(ui.match.v, net.matchStart ? fmtTime((performance.now() - net.matchStart) / 1000) : '--:--');
+    setStat(ui.clock.v, new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 
     refreshCpsInstant();
     if (music.playing || (menuOpen && activeTab === 'music') || S.hud.musicHud || S.music.showVideo) updateMusicUI();
@@ -16153,6 +16231,12 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
 .modern .mock i { border-radius: 6px; background: #231f2c; }
 .modern .mock > div:first-child i:nth-child(2) { background: #ff4fa3; }
 .modern .mock > div:last-child i { background: #1a1722; }
+.boot-option { position: relative; display: flex; }
+.boot-option > .boot-choice { flex: 1; }
+.boot-info { all: unset; box-sizing: border-box; position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; font: italic 700 13px Georgia, serif; color: #fff; background: #151a26; border: 1px solid rgba(255,255,255,0.35); transition: scale 0.18s cubic-bezier(0.3,1.8,0.5,1), background 0.15s; }
+.boot-info:hover, .boot-info:focus-visible { scale: 1.2; background: #4f7cff; }
+.boot-about { margin-top: 12px; padding: 10px 14px; text-align: left; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.75); background: #11141d; border: 1px solid #232838; border-radius: 8px; animation: boot-pop 0.3s ease; }
+.boot-about b { display: block; color: #fff; }
 .boot-name { font-size: 16px; font-weight: 800; }
 .boot-desc { font-size: 12px; color: rgba(255,255,255,0.5); }
 .boot-remember { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 16px; font-size: 12px; color: rgba(255,255,255,0.6); cursor: pointer; }
@@ -16167,7 +16251,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     // No fake loading screen: with the picker off, go straight to the saved UI without blocking the page.
     if (!S.ui.askVariant) {
       setVariant(S.ui.variant);
-      toast(`${S.ui.variant === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
+      toast(`${S.ui.variant === 'modern' ? 'UI 1' : 'UI 2'} loaded · Press ${keyName(S.menuKey)} for settings`);
       showWhatsNew(shadow);
       return;
     }
@@ -16191,7 +16275,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       overlay.classList.add('out');
       setTimeout(() => overlay.remove(), 400);
       showWhatsNew(shadow);
-      toast(`${id === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
+      toast(`${id === 'modern' ? 'UI 1' : 'UI 2'} loaded · Press ${keyName(S.menuKey)} for settings`);
     };
 
     const showPicker = () => {
@@ -16207,22 +16291,36 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           },
         }, h('div', { class: 'mock' }, side, body), h('div', { class: 'boot-name' }, name), h('div', { class: 'boot-desc' }, desc));
       };
-      const one = choice('classic', 'Load UI 1', 'Midnight');
-      const two = choice('modern', 'Load UI 2', 'Modern dark glass');
+      const about = h('div', { class: 'boot-about', hidden: true });
+      const withInfo = (card, name, text) => h('div', { class: 'boot-option' }, card,
+        h('button', {
+          class: 'boot-info', title: 'About ' + name, 'aria-label': 'About ' + name,
+          onclick: () => {
+            const open = about.hidden || about.dataset.name !== name;
+            about.hidden = !open;
+            about.dataset.name = name;
+            about.replaceChildren(h('b', {}, name), h('span', {}, text));
+          },
+        }, 'i'));
+      const one = choice('modern', 'Load UI 1', 'Modern');
+      const two = choice('classic', 'Load UI 2', 'Midnight');
       stage.replaceWith(
         h('div', { class: 'boot-stage' },
-          h('div', { class: 'boot-choices' }, one, two),
+          h('div', { class: 'boot-choices' },
+            withInfo(one, 'Modern', 'The intended Danonane look: dark glass, soft glow and roomy settings that are easy to read.'),
+            withInfo(two, 'Midnight', 'Minimalistic and compact: a smaller window, tighter settings, a slim counter bar and lots of motion.')),
+          about,
           h('label', { class: 'boot-remember' }, remember, "Remember my choice (change it later in Settings)"))
       );
       onKey = (e) => {
         let id = null;
-        if (e.code === 'Digit1' || e.code === 'Numpad1') id = 'classic';
-        else if (e.code === 'Digit2' || e.code === 'Numpad2') id = 'modern';
+        if (e.code === 'Digit1' || e.code === 'Numpad1') id = 'modern';
+        else if (e.code === 'Digit2' || e.code === 'Numpad2') id = 'classic';
         else if (e.code === 'Escape') id = S.ui.variant;
         if (!id) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        (id === 'modern' ? two : one).click();
+        (id === 'modern' ? one : two).click();
       };
       window.addEventListener('keydown', onKey, true);
     };
