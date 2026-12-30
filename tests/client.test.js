@@ -88,6 +88,53 @@ test('inside the music player the loader only listens, and downloads nothing', (
   assert.deepEqual(listeners, ['message']);
 });
 
+test('the loader answers each request at once, without waiting for a timer', () => {
+  const posts = [];
+  let onMessage;
+  class Analyser {
+    fftSize = 2048;
+    frequencyBinCount = 1024;
+    getByteFrequencyData(a) { a.fill(128); }
+    getByteTimeDomainData(a) { a.fill(128); }
+  }
+  class AudioContext {
+    sampleRate = 48000;
+    state = 'running';
+    createAnalyser() { return new Analyser(); }
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    close() { return Promise.resolve(); }
+  }
+  const top = {};
+  const video = { paused: false, currentSrc: 'song', captureStream: () => ({ getAudioTracks: () => [{ readyState: 'live' }] }) };
+  const parent = { postMessage: (data, origin) => posts.push({ data, origin }) };
+  vm.runInNewContext(loader, {
+    location: { hostname: 'www.youtube.com' },
+    window: { top, self: {} },
+    document: { querySelector: () => video },
+    // Timers never fire, like in a player the browser has slowed down.
+    setTimeout: () => 1,
+    clearTimeout() {},
+    setInterval: () => 1,
+    clearInterval() {},
+    unsafeWindow: {
+      parent,
+      AudioContext,
+      Uint8Array,
+      MediaStream: class {},
+      addEventListener: (type, fn) => { onMessage = fn; },
+    },
+  });
+  const listen = { source: parent, origin: 'https://survev.io', data: { danonane: 'listen' } };
+  onMessage(listen);
+  onMessage(listen);
+  assert.equal(posts.length, 2);
+  assert.equal(posts[0].origin, 'https://survev.io');
+  assert.equal(posts[0].data.live, true);
+  assert.equal(posts[0].data.bands.length, 48);
+  onMessage({ ...listen, origin: 'https://example.com' });
+  assert.equal(posts.length, 2);
+});
+
 test('the userscript matches src/ (run "node build.js" after editing)', () => {
   const { build, OUTPUT, DEMO } = require('../build.js');
   assert.ok(build().equals(fs.readFileSync(OUTPUT)), 'Danonane-Client-latest.user.js is out of date');

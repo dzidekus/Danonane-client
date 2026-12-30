@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 Loader
 // @namespace    https://survev.io/
-// @version      3.1.0
+// @version      3.2.0
 // @description  Downloads the latest Danonane Client 8 automatically.
 // @updateURL    https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js
 // @downloadURL  https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js
@@ -62,13 +62,12 @@
     }
   });
 
-  // While the client draws its visualizer it asks for the song's levels. Only numbers are passed
-  // back, only to survev.io; nothing is recorded.
+  // While the client draws its visualizer it asks for the song's levels about 30 times a second, and
+  // each request is answered straight away. No timer drives this: browsers slow timers down to once a
+  // second in a player that is off screen. Only numbers are passed back, only to survev.io.
   function listenToSong(page) {
     const SURVEV = /^https:\/\/([a-z0-9-]+\.)*survev\.io$/;
-    let origin = '';
-    let until = 0;
-    let timer = 0;
+    let idle = 0;
     let ctx = null;
     let analyser = null;
     let source = null;
@@ -78,8 +77,6 @@
     let wave = null;
 
     function stop() {
-      clearInterval(timer);
-      timer = 0;
       track = null;
       source = null;
       analyser = null;
@@ -118,8 +115,7 @@
       return sum / (b - a) / 255;
     }
 
-    function tick() {
-      if (Date.now() > until) return stop(); // the visualizer is no longer on screen
+    function answer(origin) {
       const video = document.querySelector('video');
       if (!video || video.paused || typeof video.captureStream !== 'function') return;
       try {
@@ -132,6 +128,7 @@
       analyser.getByteTimeDomainData(wave);
       page.parent.postMessage({
         danonane: 'levels',
+        live: true, // one answer per request (loaders before 3.2.0 sent these from a timer)
         // 48 steps from low notes to high ones, for the bars.
         bands: Array.from({ length: 48 }, (_, i) => level(40 * Math.pow(200, i / 50), 40 * Math.pow(200, (i + 2.4) / 50))),
         wave: Array.from({ length: 73 }, (_, i) => Math.abs(wave[Math.floor((i / 72) * (wave.length - 1))] - 128) / 128),
@@ -143,9 +140,9 @@
 
     page.addEventListener('message', (e) => {
       if (e.source !== page.parent || !SURVEV.test(e.origin) || e.data?.danonane !== 'listen') return;
-      origin = e.origin;
-      until = Date.now() + 2500;
-      if (!timer) timer = setInterval(tick, 33);
+      clearTimeout(idle);
+      idle = setTimeout(stop, 2500); // the visualizer is no longer on screen
+      answer(e.origin);
     });
   }
 })();
