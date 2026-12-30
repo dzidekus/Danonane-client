@@ -63,7 +63,7 @@
         overflow: hidden;
         pointer-events: auto;
         box-shadow: 0 0 25px rgba(0,0,0,0.85);
-        border: 2px solid var(--accent, #ff4fa3);
+        border: 1px solid #4f7cff;
         opacity: 0;
         transform: translateY(14px);
         transition: transform 0.22s ease, opacity 0.22s ease, left 0s linear 0.22s, top 0s linear 0.22s;
@@ -504,6 +504,11 @@
 
     const bridge = document.getElementById('pl-yt-light-bridge');
     if (bridge) {
+      const edge = (S.ui.variant === 'modern' ? '2px' : '1px') + ' solid ' + S.accent;
+      if (cache.bridgeEdge !== edge) {
+        bridge.style.border = edge;
+        cache.bridgeEdge = edge;
+      }
       const show = !!S.music.showVideo;
       if (cache.bridgeShow !== show) {
         bridge.style.transitionDelay = show ? '0s, 0s, 0s' : '0s, 0s, 0.22s';
@@ -538,9 +543,9 @@
     const mid = hgt / 2;
     const real = hearing();
     const e = real ? 1 : viz.energy;
-    const swell = real ? 0.1 + tap.bass * 0.9 + beat * 0.6 : 0.1 + e * (0.5 * vol + 0.4 * beat);
+    const swell = real ? 0.14 + tap.bass * 0.45 + beat * 0.18 : 0.1 + e * (0.5 * vol + 0.4 * beat);
     // With real sound each ribbon follows its own range: bass, voices, highs.
-    const gains = real ? [0.55 + tap.bass * 1.1, 0.35 + tap.mid * 1.4, 0.25 + tap.high * 2] : [1, 0.78, 0.56];
+    const gains = real ? [0.75 + tap.bass * 0.4, 0.55 + tap.mid * 0.6, 0.4 + tap.high * 0.8] : [1, 0.78, 0.56];
     const N = 72;
     const hue = ctx.createLinearGradient(0, 0, w, 0);
     hue.addColorStop(0, '#7b5cff');
@@ -558,7 +563,7 @@
           0.26 * Math.sin(x * (9 + k * 4) - t * (2.6 + k * 1.3) + k * 2) +
           0.16 * Math.sin(x * (23 - k * 3) + t * (4.1 + k));
         const sample = real ? tap.wave[Math.floor(x * (tap.wave.length - 1))] || 0 : 0;
-        top.push([x * w, Math.max(0.6, Math.min(1, envelope * (wave * swell + sample * 0.9) * gains[k]) * (mid - 6))]);
+        top.push([x * w, Math.max(0.6, Math.min(1, envelope * (wave * swell + sample * 0.3) * gains[k]) * (mid - 6))]);
       }
       if (!k) crest = top;
       ctx.beginPath();
@@ -602,11 +607,11 @@
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  // Real sound comes from the optional helper script (Danonane-Visualizer-Helper.user.js), which runs
-  // inside the YouTube player and sends loudness numbers. Without it the movement is simulated.
-  const HELPER_URL = 'https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Visualizer-Helper.user.js';
+  // Real sound comes from the loader script, which also runs inside the YouTube player and sends
+  // loudness numbers back. Without them the movement is simulated.
   const tap = { bands: [], wave: [], bass: 0, mid: 0, high: 0, floor: 0, hit: 0, at: -1e9, asked: -1e9 };
-  const hearing = () => performance.now() - tap.at < 600;
+  // A short gap (buffering, the next song) must not flip back to the simulated movement and back.
+  const hearing = () => performance.now() - tap.at < 3000;
   const playerWindow = () => music.player?.getIframe?.()?.contentWindow || null;
 
   window.addEventListener('message', (e) => {
@@ -614,11 +619,13 @@
     const level = (v) => clamp(Number(v) || 0, 0, 1);
     const { bands, wave } = e.data;
     if (!Array.isArray(bands) || !Array.isArray(wave)) return;
-    tap.bands = bands.slice(0, 48).map(level);
-    tap.wave = wave.slice(0, 73).map(level);
-    tap.bass = Math.pow(level(e.data.bass), 1.8);
-    tap.mid = level(e.data.mid);
-    tap.high = level(e.data.high);
+    // Ease towards each new reading so the shapes flow and don't twitch.
+    const ease = (from, to) => (from || 0) + (to - (from || 0)) * 0.4;
+    tap.bands = bands.slice(0, 48).map((v, i) => ease(tap.bands[i], level(v)));
+    tap.wave = wave.slice(0, 73).map((v, i) => ease(tap.wave[i], level(v)));
+    tap.bass = ease(tap.bass, Math.pow(level(e.data.bass), 1.8));
+    tap.mid = ease(tap.mid, level(e.data.mid));
+    tap.high = ease(tap.high, level(e.data.high));
     tap.at = performance.now();
   });
 
@@ -631,6 +638,14 @@
       ui.vizStatus?.();
     }
     if (!hearing()) return false;
+    if (now - tap.at > 150) {
+      const fade = Math.exp(-dt * 5); // nothing new: settle down instead of freezing
+      tap.bass *= fade;
+      tap.mid *= fade;
+      tap.high *= fade;
+      tap.bands = tap.bands.map((v) => v * fade);
+      tap.wave = tap.wave.map((v) => v * fade);
+    }
     tap.hit = Math.max(tap.hit * Math.exp(-dt * 9), clamp((tap.bass - tap.floor) * 5, 0, 1)); // a jump in bass is a beat
     tap.floor += (tap.bass - tap.floor) * (1 - Math.exp(-dt * 6));
     return true;
@@ -661,7 +676,7 @@
     const accent = S.accent;
     const real = readSoundTap(dt);
     if (S.ui.variant !== 'modern') {
-      renderAurora(ctx, w, hgt, t, dt, real ? tap.hit : beat * vol, vol, accent);
+      renderAurora(ctx, w, hgt, t, dt, real ? tap.hit * 0.4 : beat * vol, vol, accent);
       return;
     }
     const gap = 3;
@@ -682,7 +697,7 @@
       const idle = 0.045 + 0.035 * Math.sin(t * 1.6 - d * 5);
       // Real sound: low notes in the middle, high notes towards the edges.
       const target = real
-        ? Math.min(1, 0.04 + Math.pow(tap.bands[Math.floor(d * 47)] || 0, 1.6) * 1.15)
+        ? Math.min(1, 0.04 + Math.pow(tap.bands[Math.floor(d * 47)] || 0, 1.6) * 0.85)
         : Math.min(1, idle + (live - idle) * viz.energy);
       const speed = target > viz.level[i] ? 18 : 7; // fast attack, soft release
       viz.level[i] += (target - viz.level[i]) * (1 - Math.exp(-dt * speed));

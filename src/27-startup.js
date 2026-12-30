@@ -434,8 +434,9 @@
 
     /* Main Settings Menu */
     root.addEventListener('input', (e) => {
-      if (e.target?.type === 'range') paintRange(e.target);
-    });
+      const input = e.composedPath()[0]; // e.target is only the menu's outer element here
+      if (input?.type === 'range') paintRange(input);
+    }, true);
     const backdrop = h('div', { class: 'backdrop' });
     ui.tabBtns = {};
     const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION));

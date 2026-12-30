@@ -76,6 +76,18 @@ test('loader refuses a failed download or an unrelated file', () => {
   assert.equal(runLoader({ status: 200, responseText: '<html></html>' }).evaluated.length, 0);
 });
 
+test('inside the music player the loader only listens, and downloads nothing', () => {
+  const listeners = [];
+  const top = {};
+  vm.runInNewContext(loader, {
+    location: { hostname: 'www.youtube.com' },
+    window: { top, self: {} },
+    unsafeWindow: { addEventListener: (type) => listeners.push(type) },
+    GM_xmlhttpRequest: () => assert.fail('nothing should be downloaded in the player'),
+  });
+  assert.deepEqual(listeners, ['message']);
+});
+
 test('the userscript matches src/ (run "node build.js" after editing)', () => {
   const { build, OUTPUT, DEMO } = require('../build.js');
   assert.ok(build().equals(fs.readFileSync(OUTPUT)), 'Danonane-Client-latest.user.js is out of date');
