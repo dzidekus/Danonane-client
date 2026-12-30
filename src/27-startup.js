@@ -151,7 +151,9 @@
     ui.ping.row.classList.add('ping');
     ui.match = statRow('MATCH');
     ui.clock = statRow('TIME');
-    ui.stats = h('div', { class: 'panel stats' }, ui.fps.row, ui.ping.row, ui.match.row, ui.clock.row);
+    const statsGrip = h('div', { class: 'grip', title: 'Drag to resize, double-click to reset' });
+    ui.stats = h('div', { class: 'panel stats' }, ui.fps.row, ui.ping.row, ui.match.row, ui.clock.row, statsGrip);
+    makeResizable(statsGrip, ui.stats);
 
     ui.kW = h('div', { class: 'key w' }, 'W');
     ui.kA = h('div', { class: 'key a' }, 'A');
@@ -507,10 +509,18 @@
 
     win.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
     // Midnight: the soft light in the window follows the pointer.
+    let light = null;
     win.addEventListener('pointermove', (e) => {
-      const r = win.getBoundingClientRect();
-      win.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
-      win.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
+      if (S.ui.variant === 'modern') return;
+      const queued = light;
+      light = e;
+      if (queued) return; // one update per frame is enough
+      requestAnimationFrame(() => {
+        const r = win.getBoundingClientRect();
+        win.style.setProperty('--mx', ((light.clientX - r.left) / r.width) * 100 + '%');
+        win.style.setProperty('--my', ((light.clientY - r.top) / r.height) * 100 + '%');
+        light = null;
+      });
     }, { passive: true });
     ui.playlistModal.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
 

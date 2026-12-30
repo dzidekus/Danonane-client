@@ -10,8 +10,8 @@
         const curText = opt.textContent || '';
         const stripIdx = curText.lastIndexOf(' · ');
         if (stripIdx !== -1 && /\d+\s*ms$/.test(curText.slice(stripIdx + 3))) {
-          opt.dataset.plOrig = curText.slice(0, stripIdx);
-        } else {
+          if (opt.dataset.plOrig !== curText.slice(0, stripIdx)) opt.dataset.plOrig = curText.slice(0, stripIdx);
+        } else if (opt.dataset.plOrig !== curText) {
           opt.dataset.plOrig = curText;
         }
 

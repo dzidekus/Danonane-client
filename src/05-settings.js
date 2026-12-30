@@ -67,6 +67,8 @@
       lowHpAlert: true,
       scale: 100,
       statsVertical: true,
+      statsSize: 100,
+      pingBars: true,
       opacity: 100,
       keystrokes: false,
       cps: true,

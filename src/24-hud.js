@@ -5,6 +5,7 @@
   }
 
   // Midnight: a changed counter drops into place.
+  const clockFormat = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' });
   function setStat(el, text) {
     if (el.textContent === text) return;
     el.textContent = text;
@@ -51,6 +52,43 @@
     });
   }
 
+  // The grip in the counter box's corner (shown while the menu is open) drags it bigger or smaller.
+  function makeResizable(grip, panel) {
+    grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation(); // not a drag of the whole box
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startSize = S.hud.statsSize;
+      const rect = panel.getBoundingClientRect();
+      try {
+        grip.setPointerCapture(e.pointerId);
+      } catch (_) {}
+      const move = (ev) => {
+        const grow = Math.max((rect.width + ev.clientX - startX) / rect.width, (rect.height + ev.clientY - startY) / rect.height);
+        S.hud.statsSize = Math.round(clamp(startSize * grow, 60, 250));
+        panel.style.setProperty('--size', String(S.hud.statsSize / 100));
+      };
+      const up = () => {
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', up);
+        grip.removeEventListener('pointercancel', up);
+        save();
+        if (menuOpen && activeTab === 'hud') renderTab();
+      };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up);
+      grip.addEventListener('pointercancel', up);
+    });
+    grip.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      S.hud.statsSize = 100;
+      panel.style.setProperty('--size', '1');
+      save();
+      if (menuOpen && activeTab === 'hud') renderTab();
+    });
+  }
+
   /* Apply All Settings */
   function applyAll() {
     applyCss();
@@ -62,6 +100,8 @@
     root.style.setProperty('--scale', String(S.hud.scale / 100));
     root.style.setProperty('--ui-scale', String(clamp(S.ui.scale || 100, 50, 200) / 100));
     ui.stats.classList.toggle('row', !S.hud.statsVertical);
+    ui.stats.classList.toggle('nobars', !S.hud.pingBars);
+    ui.stats.style.setProperty('--size', String(clamp(S.hud.statsSize || 100, 60, 250) / 100));
     root.style.setProperty('--opacity', String(S.hud.opacity / 100));
 
     ui.fps.row.hidden = !S.hud.fps;
@@ -125,7 +165,7 @@
     }
 
     setStat(ui.match.v, net.matchStart ? fmtTime((performance.now() - net.matchStart) / 1000) : '--:--');
-    setStat(ui.clock.v, new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    if (S.hud.clock) setStat(ui.clock.v, clockFormat.format(new Date()));
 
     refreshCpsInstant();
     if (music.playing || (menuOpen && activeTab === 'music') || S.hud.musicHud || S.music.showVideo) updateMusicUI();
@@ -212,8 +252,9 @@
 
   function updateSpectatorCard(hp, avgBoost) {
     if (!ui.specCard) return;
-    const isSpectating = isCurrentlySpectating();
-    const showCard = S.hud.spectatorCard && !!net.gameWs && (isSpectating || menuOpen);
+    const wanted = S.hud.spectatorCard && !!net.gameWs;
+    const isSpectating = wanted && isCurrentlySpectating();
+    const showCard = wanted && (isSpectating || menuOpen);
     ui.specCard.hidden = !showCard;
     if (!showCard) return;
 

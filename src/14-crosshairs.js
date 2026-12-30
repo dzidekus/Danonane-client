@@ -1,5 +1,64 @@
   /* Custom Crosshairs (10 Styles) */
+  // Valorant's own geometry: square-ended lines measured from the centre, each with its own outline.
+  function valorantRects(c) {
+    const rects = [];
+    const lines = (enabled, offset, length, vertical, thickness, opacity) => {
+      if (!enabled || !(thickness > 0)) return;
+      const t = Math.round(thickness);
+      const o = Math.round(offset);
+      const odd = t % 2;
+      const side = -Math.floor(t / 2);
+      const len = Math.round(length);
+      const vlen = Math.round(vertical);
+      if (len > 0) rects.push([-o - len, side, len, t, opacity], [o + odd, side, len, t, opacity]);
+      if (vlen > 0) rects.push([side, -o - vlen, t, vlen, opacity], [side, o + odd, t, vlen, opacity]);
+    };
+    lines(c.innerEnabled !== false, c.innerOffset, c.innerLength, c.innerVerticalLength, c.innerThickness, c.innerOpacity);
+    lines(c.outerEnabled === true, c.outerOffset, c.outerLength, c.outerVerticalLength, c.outerThickness, c.outerOpacity);
+    if (c.dot) {
+      const z = Math.round(c.dotSize) || 2;
+      rects.push([-Math.floor(z / 2), -Math.floor(z / 2), z, z, c.dotOpacity]);
+    }
+    return rects;
+  }
+
+  // Side length of the cursor image. The cursor hotspot is exactly half of it.
+  function crosshairBox(c) {
+    if (c.style === 'valorant') {
+      const reach = Math.max(1, ...valorantRects(c).map(([x, y, w, ht]) => Math.max(-x, -y, x + w, y + ht)));
+      return (Math.ceil(reach + (c.outline ? Number(c.outlineWidth) || 0 : 0)) + 2) * 2;
+    }
+    const num = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+    const half = (Number(c.size) || 24) / 2;
+    const gap = Number(c.gap) || 0;
+    const inner = Math.max(0, num(c.innerOffset, gap));
+    const length = Math.max(0, num(c.innerLength, half - gap));
+    const vertical = Math.max(0, num(c.innerVerticalLength, length));
+    const outer = Math.max(0, num(c.outerOffset, inner + length));
+    const outerLength = c.outerEnabled ? Math.max(num(c.outerLength, length), num(c.outerVerticalLength, length)) : 0;
+    const reach = Math.max(half, inner + Math.max(length, vertical), c.outerEnabled ? outer + outerLength : 0);
+    return Math.ceil((reach * 2 + (Number(c.thickness) || 2) + 16) / 2) * 2;
+  }
+
+  function valorantSVG(c) {
+    const box = crosshairBox(c);
+    const m = box / 2;
+    const rects = valorantRects(c);
+    const ow = Number(c.outlineWidth) || 0;
+    let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}" viewBox="0 0 ${box} ${box}" shape-rendering="crispEdges">`;
+    if (c.outline && ow > 0) {
+      for (const [x, y, w, ht] of rects) {
+        out += `<rect x="${m + x - ow / 2}" y="${m + y - ow / 2}" width="${w + ow}" height="${ht + ow}" fill="none" stroke="${c.outlineColor || '#000000'}" stroke-width="${ow}" opacity="${c.outlineOpacity ?? 1}"/>`;
+      }
+    }
+    for (const [x, y, w, ht, opacity] of rects) {
+      out += `<rect x="${m + x}" y="${m + y}" width="${w}" height="${ht}" fill="${c.color}" opacity="${opacity ?? 1}"/>`;
+    }
+    return out + '</svg>';
+  }
+
   function crosshairSVG(c) {
+    if (c.style === 'valorant') return valorantSVG(c);
     const t = Number(c.thickness) || 2;
     const g = Number(c.gap) || 0;
     const half = (Number(c.size) || 24) / 2;
@@ -14,8 +73,7 @@
     const outerVerticalLength = Math.max(0, finiteOr(c.outerVerticalLength, outerLength));
     const outerThickness = Math.max(1, finiteOr(c.outerThickness, t));
     const outerOffset = Math.max(0, Number.isFinite(Number(c.outerOffset)) ? Number(c.outerOffset) : innerOffset + innerLength);
-    const maxReach = Math.max(half, innerOffset + innerLength, innerOffset + innerVerticalLength, outerOffset + outerLength, outerOffset + outerVerticalLength);
-    const box = Math.ceil((maxReach * 2 + t + 16) / 2) * 2;
+    const box = crosshairBox(c);
     const m = box / 2;
     const dotR = Math.max(1, (c.dotSize || t) * 0.75);
     const outlineW = Math.max(0, Math.min(8, finiteOr(c.outlineWidth, 2.5)));
@@ -91,20 +149,12 @@
 
   const crosshairURI = (c) => 'data:image/svg+xml,' + encodeURIComponent(crosshairSVG(c));
   function cursorCss(c) {
-    const reach = Math.max(
-      (Number(c.size) || 24) / 2,
-      (Number(c.innerOffset) || 0) + (Number(c.innerLength) || 0),
-      (Number(c.innerOffset) || 0) + (Number(c.innerVerticalLength) || 0),
-      c.outerEnabled ? (Number(c.outerOffset) || 0) + (Number(c.outerLength) || 0) : 0,
-      c.outerEnabled ? (Number(c.outerOffset) || 0) + (Number(c.outerVerticalLength) || 0) : 0
-    );
-    const box = Math.ceil((reach * 2 + (Number(c.thickness) || 2) + 16) / 2) * 2;
-    const center = box / 2;
+    const center = crosshairBox(c) / 2;
     return `url("${crosshairURI(c)}") ${center} ${center}, crosshair`;
   }
 
   function sanitizeCrosshair(raw) {
-    const allowedStyles = new Set(['cross', 't-cross', 'circle', 'circle-dot', 'dot', 'cross-dot', 'box', 'box-dot', 'chevron', 'plus']);
+    const allowedStyles = new Set(['cross', 't-cross', 'circle', 'circle-dot', 'dot', 'cross-dot', 'box', 'box-dot', 'chevron', 'plus', 'valorant']);
     const hex = (value, fallback) => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : fallback;
     const n = (value, fallback, min, max) => {
       const parsed = Number(value);
@@ -155,68 +205,68 @@
       }
     }
 
-    const tokens = code.split(';').map((part) => part.trim()).filter(Boolean);
-    const primary = {};
-    let insidePrimary = false;
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i];
-      if (token === 'P') {
-        insidePrimary = true;
-        continue;
-      }
-      if (insidePrimary && /^[A-Z]$/.test(token)) break;
-      if (insidePrimary && i + 1 < tokens.length) {
-        primary[token] = tokens[++i];
-      }
-    }
-    if (!Object.keys(primary).length) return null;
+    return parseValorantCode(code);
+  }
 
-    const number = (key, fallback = 0) => {
-      const value = Number(primary[key]);
+  // A Valorant profile code only lists what differs from the game's defaults, so every setting needs one.
+  function parseValorantCode(code) {
+    const tokens = code.split(';').map((part) => part.trim()).filter(Boolean);
+    if (tokens[0] !== '0') return null;
+    const sections = { general: {}, P: {}, A: {}, S: {} };
+    let section = 'general';
+    for (let i = 1; i < tokens.length; i++) {
+      if (tokens[i] === 'P' || tokens[i] === 'A' || tokens[i] === 'S') section = tokens[i];
+      else if (i + 1 < tokens.length) sections[section][tokens[i]] = tokens[++i];
+      else return null; // a key with no value: the code was cut off
+    }
+    const primary = sections.P;
+    const number = (key, fallback) => {
+      const value = Number(primary[key] ?? fallback);
       return Number.isFinite(value) ? value : fallback;
     };
-    const colorMap = ['#ffffff', '#00ff00', '#7fff00', '#ffff00', '#ffff00', '#00ffff', '#ff00ff', '#ff0000'];
-    let color = colorMap[Math.round(number('c', 0))] || '#ffffff';
-    if (String(primary.c) === '8' && /^[0-9a-f]{6,8}$/i.test(String(primary.u || ''))) {
-      color = '#' + String(primary.u).slice(0, 6);
+    const flag = (key, fallback) => number(key, fallback ? 1 : 0) === 1;
+    const colorMap = ['#ffffff', '#00ff00', '#7fff00', '#dfff00', '#ffff00', '#00ffff', '#ff00ff', '#ff0000'];
+    let color = colorMap[number('c', 0)] || '#ffffff';
+    if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(primary.u || '') && (number('c', 0) === 8 || flag('b', false))) {
+      color = '#' + primary.u.slice(0, 6);
     }
-
-    const innerVisible = primary['0b'] == null || primary['0b'] !== '0';
-    const hasOuterSettings = ['1t', '1l', '1v', '1g', '1o', '1a'].some((key) => primary[key] != null);
-    const outerVisible = primary['1b'] != null ? primary['1b'] === '1' : hasOuterSettings;
-    const hasLines = innerVisible || outerVisible;
-    const innerLength = Math.max(number('0l', 0), 0);
-    const innerOffset = Math.max(number('0o', 0), 0);
-    const outerLength = Math.max(number('1l', 0), 0);
-    const outerOffset = Math.max(number('1o', 0), 0);
-    const gap = innerOffset;
-    const style = hasLines ? (number('d', 0) ? 'cross-dot' : 'cross') : (number('d', 0) ? 'dot' : 'cross');
+    const line = (i, length, offset, opacity) => {
+      const horizontal = number(i + 'l', length);
+      const thickness = number(i + 't', 2);
+      return {
+        enabled: flag(i + 'b', true) && thickness > 0 && number(i + 'a', opacity) > 0,
+        length: horizontal,
+        vertical: flag(i + 'g', false) ? number(i + 'v', length) : horizontal,
+        thickness,
+        offset: number(i + 'o', offset),
+        opacity: number(i + 'a', opacity),
+      };
+    };
+    const inner = line('0', 6, 3, 0.8);
+    const outer = line('1', 2, 10, 0.35);
 
     return sanitizeCrosshair({
-      style,
+      style: 'valorant',
       color,
       outlineColor: '#000000',
-      size: Math.max(8, (Math.max(innerOffset + innerLength, outerOffset + outerLength) + 4) * 2),
-      thickness: Math.max(number('0t', 2), number('1t', 0), 1),
-      gap,
-      innerEnabled: innerVisible,
-      innerLength,
-      innerVerticalLength: Math.max(number('0v', innerLength), 0),
-      innerThickness: number('0t', number('t', 2)),
-      innerOffset,
-      innerOpacity: number('0a', 1),
-      outerEnabled: outerVisible,
-      outerLength,
-      outerVerticalLength: Math.max(number('1v', outerLength), 0),
-      outerThickness: number('1t', number('0t', number('t', 2))),
-      outerOffset,
-      outerOpacity: number('1a', 1),
-      outlineWidth: number('t', 2.5),
-      outlineOpacity: number('o', 1),
-      dot: number('d', 0) === 1,
-      dotSize: number('z', 3),
+      innerEnabled: inner.enabled,
+      innerLength: inner.length,
+      innerVerticalLength: inner.vertical,
+      innerThickness: inner.thickness,
+      innerOffset: inner.offset,
+      innerOpacity: inner.opacity,
+      outerEnabled: outer.enabled,
+      outerLength: outer.length,
+      outerVerticalLength: outer.vertical,
+      outerThickness: outer.thickness,
+      outerOffset: outer.offset,
+      outerOpacity: outer.opacity,
+      outline: flag('h', true),
+      outlineWidth: number('t', 1),
+      outlineOpacity: number('o', 0.5),
+      dot: flag('d', false),
+      dotSize: number('z', 2),
       dotOpacity: number('a', 1),
-      outline: primary.h == null ? number('o', 1) > 0 : number('h', 0) === 1,
     });
   }
 

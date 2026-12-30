@@ -2,6 +2,13 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.8 (beta)
+- The music visualizer can follow the real sound: press "Turn on" in the Music tab and share this tab's audio.
+- Resize the FPS and ping box by dragging its corner while the menu is open, or with the new size slider. The ping bars can be switched off.
+- Valorant crosshair codes now import properly, including the settings a code leaves at Valorant's defaults.
+- Fixed the cursor crosshair sitting slightly off centre with some settings.
+- Less work while you play: no blur behind the on-screen boxes, and moving the mouse no longer checks the whole page for the emote wheel.
+
 ## 2.9.7 (beta)
 - The FPS and ping box is now vertical by default. Turn off "Vertical counter box" in HUD to get the side-by-side bar.
 - New UI scale setting from 50% to 200% in Settings.

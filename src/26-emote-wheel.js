@@ -358,25 +358,28 @@
 
     const onTrack = (e) => {
       emoteNet.mx = e.clientX; emoteNet.my = e.clientY;
+      const listening = S.emoteSfx.enabled && S.emoteSfx.linkWheel && !!net.gameWs && !replay.active && !menuOpen && !vanillaModalOpen;
       if (e.type === 'pointerdown' || e.type === 'mousedown') { emoteNet.lastDownBtn = e.button; emoteNet.lastDownAt = Date.now(); try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {} }
-      else if (e.type === 'pointermove' || e.type === 'mousemove') {
-        const now = performance.now();
-        if (now - emoteNet.lastSnapMoveAt >= 32) {
-          emoteNet.lastSnapMoveAt = now;
-          try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {}
-        }
-      }
       if (e.button === 2 && (e.type === 'pointerdown' || e.type === 'mousedown')) {
         emoteNet.rmbDownX = e.clientX; emoteNet.rmbDownY = e.clientY; emoteNet.rmbDownAt = Date.now();
       }
-      if (!S.emoteSfx.enabled || !S.emoteSfx.linkWheel || !net.gameWs || replay.active || menuOpen || vanillaModalOpen) return;
+      if (!listening) return;
+      const moving = e.type === 'pointermove';
+      if (moving) {
+        const now = performance.now();
+        if (now - emoteNet.lastSnapMoveAt < 32) return;
+        emoteNet.lastSnapMoveAt = now;
+      }
       const w = findActiveGameEmoteWheel();
-      if (w) updateWheelHoverState(w);
+      if (!w) return;
+      if (moving) {
+        try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {}
+      }
+      updateWheelHoverState(w);
     };
     window.addEventListener('pointerdown', onTrack, { capture: true, passive: true });
     window.addEventListener('mousedown', onTrack, { capture: true, passive: true });
     window.addEventListener('pointermove', onTrack, { capture: true, passive: true });
-    window.addEventListener('mousemove', onTrack, { capture: true, passive: true });
 
     const onRelease = (e) => {
       emoteNet.mx = e.clientX; emoteNet.my = e.clientY;

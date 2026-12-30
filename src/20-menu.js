@@ -32,6 +32,8 @@
         { type: 'toggle', path: 'hud.lowHpAlert', label: 'Low HP warning vignette', hint: 'Red pulsing screen vignette below 25% HP' },
         { section: 'Overlay Customization' },
         { type: 'toggle', path: 'hud.statsVertical', label: 'Vertical counter box', hint: 'Turn off to put FPS, ping and timers side by side' },
+        { type: 'slider', path: 'hud.statsSize', label: 'Counter box size', min: 60, max: 250, step: 5, unit: '%' },
+        { type: 'toggle', path: 'hud.pingBars', label: 'Ping signal bars', hint: 'The three little lines next to the ping (Midnight, vertical box)' },
         { type: 'slider', path: 'hud.scale', label: 'HUD scale', min: 60, max: 160, step: 5, unit: '%' },
         { type: 'slider', path: 'hud.opacity', label: 'HUD opacity', min: 30, max: 100, step: 5, unit: '%' },
       ],
@@ -183,8 +185,19 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.7',
+              version: '2.9.8',
               date: 'Current',
+              title: 'Real sound, resizing and Valorant codes',
+              items: [
+                'The visualizer can follow the real sound (Music tab, "Turn on").',
+                'Resize the FPS and ping box, and switch off the ping bars.',
+                'Valorant crosshair codes import properly.',
+                'Less work while you play.',
+              ],
+            },
+            {
+              version: '2.9.7',
+              date: 'Previous',
               title: 'UI scale and a new visualizer',
               items: [
                 'The FPS and ping box is vertical by default; side by side is still an option in HUD.',
@@ -625,6 +638,7 @@
             ['box-dot', 'Box + Center Dot'],
             ['chevron', 'Chevron (Arrow)'],
             ['plus', 'Tight Plus (0 Gap)'],
+            ['valorant', 'Valorant (lines and dot sliders)'],
           ],
         },
         { type: 'color', path: 'crosshair.color', label: 'Crosshair color' },
@@ -1164,7 +1178,7 @@
         placeholder: 'Paste a Valorant or Danonane crosshair code…',
         style: 'width:100%; min-width:0; margin-bottom:7px;',
       });
-      const status = h('div', { class: 'hint', style: 'margin-bottom:7px;' }, 'Valorant movement/error settings are approximated to the supported reticle controls.');
+      const status = h('div', { class: 'hint', style: 'margin-bottom:7px;' }, 'Valorant codes keep their lines, dot, outline and colour. Movement and firing spread are not animated.');
       const applyBtn = h('button', { class: 'btn', style: 'padding:6px 10px;' }, '📥 Apply Code');
       applyBtn.addEventListener('click', () => {
         const next = parseCrosshairCode(input.value);
@@ -1264,7 +1278,12 @@
       const searchRow = h('div', { style: 'display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;' }, ui.musicSearchInput, ui.musicSearchPlaylist, searchBtn);
       const searchBox = h('div', { style: 'padding:9px 10px; margin-top:8px; border-radius:8px; background:rgba(0,0,0,.22);' }, h('div', { style: 'font-size:12px;font-weight:700;margin-bottom:2px;' }, '🎵 Search music'), searchRow, ui.musicSearchStatus, ui.musicSearchResults);
 
-      return h('div', {}, topCard, ui.visualizerCanvas, seekRow, ctrls, inputRow, searchBox);
+      const tapRow = h('div', { class: 'row viz-tap' },
+        h('div', { class: 'lbl' },
+          h('div', { class: 't' }, 'React to the real sound'),
+          h('div', { class: 'hint' }, tap.stream ? 'Listening to this tab (game sounds too).' : 'Your browser asks to share this tab: keep "Also share tab audio" on. Nothing is recorded or sent.')),
+        h('button', { class: 'btn' + (tap.stream ? ' active' : ''), onclick: () => (tap.stream ? stopSoundTap() : startSoundTap()) }, tap.stream ? 'Stop' : 'Turn on'));
+      return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);
     }
 
     if (r.type === 'advancedTelemetry') {
