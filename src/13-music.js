@@ -388,12 +388,12 @@
         h('div', { style: 'font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, result.title),
         h('div', { style: 'font-size:10px;color:rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, `${result.author || 'YouTube'}${duration}`)
       );
-      const addBtn = h('button', { class: 'btn', style: 'padding:5px 8px;font-size:11px;' }, '＋ Add');
+      const addBtn = setLabel(h('button', { class: 'btn', style: 'padding:5px 8px;font-size:11px;' }), 'plus', 'Add');
       addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         addTrackToPlaylist(ui.musicSearchPlaylist?.value || S.music.activePlaylistId, result, false);
       });
-      const playBtn = h('button', { class: 'btn', style: 'padding:5px 8px;font-size:11px;' }, '▶');
+      const playBtn = setLabel(h('button', { class: 'btn', style: 'padding:5px 8px;font-size:11px;', title: 'Play' }), 'play');
       playBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         addTrackToActivePlaylist(result.id, true, result);
@@ -477,14 +477,15 @@
     }
     if (ui.tabMTitle && cache.tabTitle !== titleStr) { ui.tabMTitle.textContent = titleStr; cache.tabTitle = titleStr; }
     if (ui.tabMAuthor && cache.tabAuthor !== authorStr) { ui.tabMAuthor.textContent = authorStr; cache.tabAuthor = authorStr; }
-    const playLabel = music.playing ? '⏸ Pause' : '▶ Play';
-    if (ui.tabMPlayBtn && cache.tabPlay !== playLabel) { ui.tabMPlayBtn.textContent = playLabel; cache.tabPlay = playLabel; }
+    const playLabel = music.playing ? 'Pause' : 'Play';
+    if (ui.tabMPlayBtn && cache.tabPlay !== playLabel) { setLabel(ui.tabMPlayBtn, playLabel.toLowerCase(), playLabel); cache.tabPlay = playLabel; }
     if (ui.tabMTime && cache.tabTime !== timeStr) { ui.tabMTime.textContent = timeStr; cache.tabTime = timeStr; }
     if (ui.tabMSeek && music.duration > 0 && !ui.mSeekDragging) {
       const max = Math.floor(music.duration);
       const value = Math.floor(music.currentTime);
       if (cache.seekMax !== max) { ui.tabMSeek.max = max; cache.seekMax = max; }
       if (cache.seekValue !== value) { ui.tabMSeek.value = value; cache.seekValue = value; }
+      paintRange(ui.tabMSeek);
     }
     if (ui.tabMLoopBtn) {
       const loop = !!S.music.loop;
@@ -498,8 +499,8 @@
     }
     if (ui.hudMTitle && cache.hudTitle !== titleStr) { ui.hudMTitle.textContent = titleStr; cache.hudTitle = titleStr; }
     if (ui.hudMTime && cache.hudTime !== timeStr) { ui.hudMTime.textContent = timeStr; cache.hudTime = timeStr; }
-    const hudLabel = music.playing ? '⏸' : '▶';
-    if (ui.hudMBtn && cache.hudPlay !== hudLabel) { ui.hudMBtn.textContent = hudLabel; cache.hudPlay = hudLabel; }
+    const hudLabel = music.playing ? 'pause' : 'play';
+    if (ui.hudMBtn && cache.hudPlay !== hudLabel) { setLabel(ui.hudMBtn, hudLabel); cache.hudPlay = hudLabel; }
 
     const bridge = document.getElementById('pl-yt-light-bridge');
     if (bridge) {
@@ -535,7 +536,7 @@
   const sparks = [];
   function renderAurora(ctx, w, hgt, t, dt, beat, vol, accent) {
     const mid = hgt / 2;
-    const real = !!tap.analyser;
+    const real = hearing();
     const e = real ? 1 : viz.energy;
     const swell = real ? 0.1 + tap.bass * 0.9 + beat * 0.6 : 0.1 + e * (0.5 * vol + 0.4 * beat);
     // With real sound each ribbon follows its own range: bass, voices, highs.
@@ -556,7 +557,7 @@
           0.62 +
           0.26 * Math.sin(x * (9 + k * 4) - t * (2.6 + k * 1.3) + k * 2) +
           0.16 * Math.sin(x * (23 - k * 3) + t * (4.1 + k));
-        const sample = real ? Math.abs(tap.wave[Math.floor(x * (tap.wave.length - 1))] - 128) / 128 : 0;
+        const sample = real ? tap.wave[Math.floor(x * (tap.wave.length - 1))] || 0 : 0;
         top.push([x * w, Math.max(0.6, Math.min(1, envelope * (wave * swell + sample * 0.9) * gains[k]) * (mid - 6))]);
       }
       if (!k) crest = top;
@@ -601,61 +602,38 @@
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  // Optional: listen to this tab's own sound, so the visualizer follows the real music.
-  // The browser asks first, and the audio is only measured here: never recorded or sent anywhere.
-  const tap = { stream: null, ctx: null, analyser: null, freq: null, wave: null, bass: 0, mid: 0, high: 0, floor: 0, hit: 0 };
+  // Real sound comes from the optional helper script (Danonane-Visualizer-Helper.user.js), which runs
+  // inside the YouTube player and sends loudness numbers. Without it the movement is simulated.
+  const HELPER_URL = 'https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Visualizer-Helper.user.js';
+  const tap = { bands: [], wave: [], bass: 0, mid: 0, high: 0, floor: 0, hit: 0, at: -1e9, asked: -1e9 };
+  const hearing = () => performance.now() - tap.at < 600;
+  const playerWindow = () => music.player?.getIframe?.()?.contentWindow || null;
 
-  function stopSoundTap() {
-    tap.stream?.getTracks().forEach((track) => track.stop());
-    tap.ctx?.close().catch(() => {});
-    Object.assign(tap, { stream: null, ctx: null, analyser: null, bass: 0, mid: 0, high: 0, floor: 0, hit: 0 });
-    if (menuOpen && activeTab === 'music') renderTab();
-  }
+  window.addEventListener('message', (e) => {
+    if (e.origin !== 'https://www.youtube.com' || e.data?.danonane !== 'levels' || e.source !== playerWindow()) return;
+    const level = (v) => clamp(Number(v) || 0, 0, 1);
+    const { bands, wave } = e.data;
+    if (!Array.isArray(bands) || !Array.isArray(wave)) return;
+    tap.bands = bands.slice(0, 48).map(level);
+    tap.wave = wave.slice(0, 73).map(level);
+    tap.bass = Math.pow(level(e.data.bass), 1.8);
+    tap.mid = level(e.data.mid);
+    tap.high = level(e.data.high);
+    tap.at = performance.now();
+  });
 
-  async function startSoundTap() {
-    if (!navigator.mediaDevices?.getDisplayMedia) return toast('This browser cannot share tab sound');
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include' });
-    } catch (_) {
-      return toast('Sharing was cancelled');
-    }
-    if (!stream.getAudioTracks().length) {
-      stream.getTracks().forEach((track) => track.stop());
-      return toast('No sound shared: pick this tab and turn on "Also share tab audio"');
-    }
-    stream.getVideoTracks().forEach((track) => track.stop()); // only the sound is needed
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new Ctx();
-    ctx.resume().catch(() => {});
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 2048;
-    analyser.smoothingTimeConstant = 0.55;
-    ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(analyser);
-    Object.assign(tap, { stream, ctx, analyser, freq: new Uint8Array(analyser.frequencyBinCount), wave: new Uint8Array(analyser.fftSize) });
-    stream.getAudioTracks()[0].addEventListener('ended', stopSoundTap);
-    if (menuOpen && activeTab === 'music') renderTab();
-  }
-
-  // Average loudness (0..1) between two frequencies.
-  function bandLevel(from, to) {
-    const perBin = tap.ctx.sampleRate / tap.analyser.fftSize;
-    const a = Math.max(1, Math.floor(from / perBin));
-    const b = Math.min(tap.freq.length - 1, Math.max(a + 1, Math.ceil(to / perBin)));
-    let sum = 0;
-    for (let i = a; i < b; i++) sum += tap.freq[i];
-    return sum / (b - a) / 255;
-  }
-
+  // Called every frame the visualizer is drawn: keeps the helper awake and picks out beats.
   function readSoundTap(dt) {
-    tap.analyser.getByteFrequencyData(tap.freq);
-    tap.analyser.getByteTimeDomainData(tap.wave);
-    const bass = Math.pow(bandLevel(30, 160), 1.8);
-    tap.hit = Math.max(tap.hit * Math.exp(-dt * 9), clamp((bass - tap.floor) * 5, 0, 1)); // a jump in bass is a beat
-    tap.floor += (bass - tap.floor) * (1 - Math.exp(-dt * 6));
-    tap.bass = bass;
-    tap.mid = bandLevel(300, 2000);
-    tap.high = bandLevel(2500, 9000);
+    const now = performance.now();
+    if (now - tap.asked > 1000) {
+      tap.asked = now;
+      playerWindow()?.postMessage({ danonane: 'listen' }, 'https://www.youtube.com');
+      ui.vizStatus?.();
+    }
+    if (!hearing()) return false;
+    tap.hit = Math.max(tap.hit * Math.exp(-dt * 9), clamp((tap.bass - tap.floor) * 5, 0, 1)); // a jump in bass is a beat
+    tap.floor += (tap.bass - tap.floor) * (1 - Math.exp(-dt * 6));
+    return true;
   }
 
   function renderVisualizer(canvas) {
@@ -681,8 +659,7 @@
     const vol = 0.45 + 0.55 * (S.music.volume / 100);
 
     const accent = S.accent;
-    const real = !!tap.analyser;
-    if (real) readSoundTap(dt);
+    const real = readSoundTap(dt);
     if (S.ui.variant !== 'modern') {
       renderAurora(ctx, w, hgt, t, dt, real ? tap.hit : beat * vol, vol, accent);
       return;
@@ -705,7 +682,7 @@
       const idle = 0.045 + 0.035 * Math.sin(t * 1.6 - d * 5);
       // Real sound: low notes in the middle, high notes towards the edges.
       const target = real
-        ? Math.min(1, 0.04 + Math.pow(bandLevel(40 * Math.pow(200, d * 0.96), 40 * Math.pow(200, d * 0.96 + 0.05)), 1.6) * 1.15)
+        ? Math.min(1, 0.04 + Math.pow(tap.bands[Math.floor(d * 47)] || 0, 1.6) * 1.15)
         : Math.min(1, idle + (live - idle) * viz.energy);
       const speed = target > viz.level[i] ? 18 : 7; // fast attack, soft release
       viz.level[i] += (target - viz.level[i]) * (1 - Math.exp(-dt * speed));

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.8
+// @version      2.9.9
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.8';
+  const VERSION = '2.9.9';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1687,6 +1687,36 @@
       el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     }
     return el;
+  }
+
+  // Line icons for buttons, drawn in the text colour (emoji look different on every computer).
+  const ICONS = {
+    play: 'M7 5l12 7-12 7z', pause: 'M8 5v14M16 5v14', prev: 'M18 6l-9 6 9 6zM6 6v12', next: 'M6 6l9 6-9 6zM18 6v12',
+    loop: 'M17 3l3 3-3 3M4 12V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 12v3a3 3 0 0 1-3 3H4', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3z',
+    plus: 'M12 5v14M5 12h14', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', edit: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
+    trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', paste: 'M12 4v11M8 11l4 4 4-4M5 17v3h14v-3',
+    save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', folder: 'M3 6h6l2 2h10v11H3z', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6', list: 'M4 6h11M4 12h11M4 18h7M18 14v7M14.5 17.5h7',
+  };
+
+  function setLabel(el, name, text) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'ico ico-' + name + (text ? ' lead' : ''));
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', ICONS[name]);
+    svg.append(path);
+    el.replaceChildren(svg);
+    if (text) el.append(document.createTextNode(text));
+    return el;
+  }
+
+  // Fills a slider's track up to its thumb (the Midnight look).
+  function paintRange(input) {
+    const min = Number(input.min) || 0;
+    const max = input.max === '' ? 100 : Number(input.max);
+    const fill = max > min ? ((Number(input.value) - min) / (max - min)) * 100 : 0;
+    input.style.setProperty('--fill', fill + '%');
   }
 
   function isVisibleEl(el) {
@@ -5426,12 +5456,12 @@
         h('div', { style: 'font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, result.title),
         h('div', { style: 'font-size:10px;color:rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, `${result.author || 'YouTube'}${duration}`)
       );
-      const addBtn = h('button', { class: 'btn', style: 'padding:5px 8px;font-size:11px;' }, '＋ Add');
+      const addBtn = setLabel(h('button', { class: 'btn', style: 'padding:5px 8px;font-size:11px;' }), 'plus', 'Add');
       addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         addTrackToPlaylist(ui.musicSearchPlaylist?.value || S.music.activePlaylistId, result, false);
       });
-      const playBtn = h('button', { class: 'btn', style: 'padding:5px 8px;font-size:11px;' }, '▶');
+      const playBtn = setLabel(h('button', { class: 'btn', style: 'padding:5px 8px;font-size:11px;', title: 'Play' }), 'play');
       playBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         addTrackToActivePlaylist(result.id, true, result);
@@ -5515,14 +5545,15 @@
     }
     if (ui.tabMTitle && cache.tabTitle !== titleStr) { ui.tabMTitle.textContent = titleStr; cache.tabTitle = titleStr; }
     if (ui.tabMAuthor && cache.tabAuthor !== authorStr) { ui.tabMAuthor.textContent = authorStr; cache.tabAuthor = authorStr; }
-    const playLabel = music.playing ? '⏸ Pause' : '▶ Play';
-    if (ui.tabMPlayBtn && cache.tabPlay !== playLabel) { ui.tabMPlayBtn.textContent = playLabel; cache.tabPlay = playLabel; }
+    const playLabel = music.playing ? 'Pause' : 'Play';
+    if (ui.tabMPlayBtn && cache.tabPlay !== playLabel) { setLabel(ui.tabMPlayBtn, playLabel.toLowerCase(), playLabel); cache.tabPlay = playLabel; }
     if (ui.tabMTime && cache.tabTime !== timeStr) { ui.tabMTime.textContent = timeStr; cache.tabTime = timeStr; }
     if (ui.tabMSeek && music.duration > 0 && !ui.mSeekDragging) {
       const max = Math.floor(music.duration);
       const value = Math.floor(music.currentTime);
       if (cache.seekMax !== max) { ui.tabMSeek.max = max; cache.seekMax = max; }
       if (cache.seekValue !== value) { ui.tabMSeek.value = value; cache.seekValue = value; }
+      paintRange(ui.tabMSeek);
     }
     if (ui.tabMLoopBtn) {
       const loop = !!S.music.loop;
@@ -5536,8 +5567,8 @@
     }
     if (ui.hudMTitle && cache.hudTitle !== titleStr) { ui.hudMTitle.textContent = titleStr; cache.hudTitle = titleStr; }
     if (ui.hudMTime && cache.hudTime !== timeStr) { ui.hudMTime.textContent = timeStr; cache.hudTime = timeStr; }
-    const hudLabel = music.playing ? '⏸' : '▶';
-    if (ui.hudMBtn && cache.hudPlay !== hudLabel) { ui.hudMBtn.textContent = hudLabel; cache.hudPlay = hudLabel; }
+    const hudLabel = music.playing ? 'pause' : 'play';
+    if (ui.hudMBtn && cache.hudPlay !== hudLabel) { setLabel(ui.hudMBtn, hudLabel); cache.hudPlay = hudLabel; }
 
     const bridge = document.getElementById('pl-yt-light-bridge');
     if (bridge) {
@@ -5573,7 +5604,7 @@
   const sparks = [];
   function renderAurora(ctx, w, hgt, t, dt, beat, vol, accent) {
     const mid = hgt / 2;
-    const real = !!tap.analyser;
+    const real = hearing();
     const e = real ? 1 : viz.energy;
     const swell = real ? 0.1 + tap.bass * 0.9 + beat * 0.6 : 0.1 + e * (0.5 * vol + 0.4 * beat);
     // With real sound each ribbon follows its own range: bass, voices, highs.
@@ -5594,7 +5625,7 @@
           0.62 +
           0.26 * Math.sin(x * (9 + k * 4) - t * (2.6 + k * 1.3) + k * 2) +
           0.16 * Math.sin(x * (23 - k * 3) + t * (4.1 + k));
-        const sample = real ? Math.abs(tap.wave[Math.floor(x * (tap.wave.length - 1))] - 128) / 128 : 0;
+        const sample = real ? tap.wave[Math.floor(x * (tap.wave.length - 1))] || 0 : 0;
         top.push([x * w, Math.max(0.6, Math.min(1, envelope * (wave * swell + sample * 0.9) * gains[k]) * (mid - 6))]);
       }
       if (!k) crest = top;
@@ -5639,61 +5670,38 @@
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  // Optional: listen to this tab's own sound, so the visualizer follows the real music.
-  // The browser asks first, and the audio is only measured here: never recorded or sent anywhere.
-  const tap = { stream: null, ctx: null, analyser: null, freq: null, wave: null, bass: 0, mid: 0, high: 0, floor: 0, hit: 0 };
+  // Real sound comes from the optional helper script (Danonane-Visualizer-Helper.user.js), which runs
+  // inside the YouTube player and sends loudness numbers. Without it the movement is simulated.
+  const HELPER_URL = 'https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Visualizer-Helper.user.js';
+  const tap = { bands: [], wave: [], bass: 0, mid: 0, high: 0, floor: 0, hit: 0, at: -1e9, asked: -1e9 };
+  const hearing = () => performance.now() - tap.at < 600;
+  const playerWindow = () => music.player?.getIframe?.()?.contentWindow || null;
 
-  function stopSoundTap() {
-    tap.stream?.getTracks().forEach((track) => track.stop());
-    tap.ctx?.close().catch(() => {});
-    Object.assign(tap, { stream: null, ctx: null, analyser: null, bass: 0, mid: 0, high: 0, floor: 0, hit: 0 });
-    if (menuOpen && activeTab === 'music') renderTab();
-  }
+  window.addEventListener('message', (e) => {
+    if (e.origin !== 'https://www.youtube.com' || e.data?.danonane !== 'levels' || e.source !== playerWindow()) return;
+    const level = (v) => clamp(Number(v) || 0, 0, 1);
+    const { bands, wave } = e.data;
+    if (!Array.isArray(bands) || !Array.isArray(wave)) return;
+    tap.bands = bands.slice(0, 48).map(level);
+    tap.wave = wave.slice(0, 73).map(level);
+    tap.bass = Math.pow(level(e.data.bass), 1.8);
+    tap.mid = level(e.data.mid);
+    tap.high = level(e.data.high);
+    tap.at = performance.now();
+  });
 
-  async function startSoundTap() {
-    if (!navigator.mediaDevices?.getDisplayMedia) return toast('This browser cannot share tab sound');
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include' });
-    } catch (_) {
-      return toast('Sharing was cancelled');
-    }
-    if (!stream.getAudioTracks().length) {
-      stream.getTracks().forEach((track) => track.stop());
-      return toast('No sound shared: pick this tab and turn on "Also share tab audio"');
-    }
-    stream.getVideoTracks().forEach((track) => track.stop()); // only the sound is needed
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new Ctx();
-    ctx.resume().catch(() => {});
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 2048;
-    analyser.smoothingTimeConstant = 0.55;
-    ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(analyser);
-    Object.assign(tap, { stream, ctx, analyser, freq: new Uint8Array(analyser.frequencyBinCount), wave: new Uint8Array(analyser.fftSize) });
-    stream.getAudioTracks()[0].addEventListener('ended', stopSoundTap);
-    if (menuOpen && activeTab === 'music') renderTab();
-  }
-
-  // Average loudness (0..1) between two frequencies.
-  function bandLevel(from, to) {
-    const perBin = tap.ctx.sampleRate / tap.analyser.fftSize;
-    const a = Math.max(1, Math.floor(from / perBin));
-    const b = Math.min(tap.freq.length - 1, Math.max(a + 1, Math.ceil(to / perBin)));
-    let sum = 0;
-    for (let i = a; i < b; i++) sum += tap.freq[i];
-    return sum / (b - a) / 255;
-  }
-
+  // Called every frame the visualizer is drawn: keeps the helper awake and picks out beats.
   function readSoundTap(dt) {
-    tap.analyser.getByteFrequencyData(tap.freq);
-    tap.analyser.getByteTimeDomainData(tap.wave);
-    const bass = Math.pow(bandLevel(30, 160), 1.8);
-    tap.hit = Math.max(tap.hit * Math.exp(-dt * 9), clamp((bass - tap.floor) * 5, 0, 1)); // a jump in bass is a beat
-    tap.floor += (bass - tap.floor) * (1 - Math.exp(-dt * 6));
-    tap.bass = bass;
-    tap.mid = bandLevel(300, 2000);
-    tap.high = bandLevel(2500, 9000);
+    const now = performance.now();
+    if (now - tap.asked > 1000) {
+      tap.asked = now;
+      playerWindow()?.postMessage({ danonane: 'listen' }, 'https://www.youtube.com');
+      ui.vizStatus?.();
+    }
+    if (!hearing()) return false;
+    tap.hit = Math.max(tap.hit * Math.exp(-dt * 9), clamp((tap.bass - tap.floor) * 5, 0, 1)); // a jump in bass is a beat
+    tap.floor += (tap.bass - tap.floor) * (1 - Math.exp(-dt * 6));
+    return true;
   }
 
   function renderVisualizer(canvas) {
@@ -5719,8 +5727,7 @@
     const vol = 0.45 + 0.55 * (S.music.volume / 100);
 
     const accent = S.accent;
-    const real = !!tap.analyser;
-    if (real) readSoundTap(dt);
+    const real = readSoundTap(dt);
     if (S.ui.variant !== 'modern') {
       renderAurora(ctx, w, hgt, t, dt, real ? tap.hit : beat * vol, vol, accent);
       return;
@@ -5743,7 +5750,7 @@
       const idle = 0.045 + 0.035 * Math.sin(t * 1.6 - d * 5);
       // Real sound: low notes in the middle, high notes towards the edges.
       const target = real
-        ? Math.min(1, 0.04 + Math.pow(bandLevel(40 * Math.pow(200, d * 0.96), 40 * Math.pow(200, d * 0.96 + 0.05)), 1.6) * 1.15)
+        ? Math.min(1, 0.04 + Math.pow(tap.bands[Math.floor(d * 47)] || 0, 1.6) * 1.15)
         : Math.min(1, idle + (live - idle) * viz.energy);
       const speed = target > viz.level[i] ? 18 : 7; // fast attack, soft release
       viz.level[i] += (target - viz.level[i]) * (1 - Math.exp(-dt * speed));
@@ -9793,6 +9800,37 @@ input[type=color] { border: 0; border-radius: 7px; }
 @keyframes mn-title { from { opacity: 0; letter-spacing: 0.35em; filter: blur(6px); } }
 .switch input:checked + i::after { box-shadow: 0 0 10px var(--accent); }
 .pl-visualizer { box-sizing: border-box !important; width: 100%; height: 96px; padding: 0; border-radius: 12px; background: linear-gradient(180deg, #090b11, #0d1120); border-color: #1c2234; }
+/* buttons: flat, even height, quiet until pointed at */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; white-space: nowrap; letter-spacing: 0.01em; border-color: rgba(255,255,255,0.07); background: rgba(255,255,255,0.045); color: #c9cfdd; }
+.btn[hidden] { display: none; }
+.btn:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: #fff; }
+.btn.active { color: #fff; }
+.btn:disabled { opacity: 0.3; pointer-events: none; }
+.btn.danger:hover { background: rgba(255,88,110,0.16); border-color: rgba(255,88,110,0.6); box-shadow: 0 6px 16px -8px #ff586e; }
+.pl-icon { width: 30px; padding: 0 !important; }
+.pl-icon .ico { margin: 0; }
+.pl-play { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pl-tools { padding-bottom: 10px; border-bottom: 1px solid #1b2030; }
+.pl-tools .btn { min-height: 26px; background: transparent; border-color: transparent; color: #8b93a8; }
+.pl-tools .btn:hover { background: rgba(255,255,255,0.06); border-color: transparent; color: #fff; }
+.pl-tools .btn.danger { margin-left: auto; }
+.pl-tools .btn.danger:hover { color: #ff8595; background: rgba(255,88,110,0.12); }
+/* playlist window */
+input[type=text], input[type=search] { border-radius: 8px; }
+.pl-search-row input { padding: 7px 10px; }
+.pl-head h3 { color: #fff; text-transform: none; font-size: 14px; letter-spacing: 0.01em; }
+.pl-head { border-bottom-color: #1b2030; }
+.pl-item { background: transparent; border-color: transparent; }
+.pl-item:hover { background: rgba(255,255,255,0.04); }
+.pl-btn { display: grid; place-items: center; width: 26px; height: 26px; min-width: 0; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #7d869c; }
+.pl-btn:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); color: #fff; filter: none; }
+.pl-btn .ico { margin: 0; }
+/* sliders: thin track filled up to a small glowing thumb */
+input[type=range] { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--accent) var(--fill, 0%), rgba(255,255,255,0.1) var(--fill, 0%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); transition: box-shadow 0.18s, scale 0.18s; }
+input[type=range]:hover::-webkit-slider-thumb { scale: 1.2; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 12px var(--accent); }
+select { -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 28px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b93a8' stroke-width='1.6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 10px center !important; }
 `;
 
   /* UI 2 (Modern): overrides layered on top of the Classic styles */
@@ -10437,6 +10475,12 @@ body.pl-wp-active #background::after {
 }
 .panel.away { display: none; }
 .panel.stats.row:not(.away), :host(.open) .panel.stats.row { display: flex; gap: 14px; }
+.ico { width: 13px; height: 13px; flex: none; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ico-play, .ico-prev, .ico-next { fill: currentColor; }
+.ico.lead { margin-right: 6px; }
+.pl-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.pl-tools .btn { padding: 4px 9px; font-size: 11px; }
+.pl-top-bar .btn { padding: 6px 10px; font-size: 12px; }
 .grip { display: none; position: absolute; right: 2px; bottom: 2px; width: 11px; height: 11px; cursor: nwse-resize; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); border-radius: 0 0 6px 0; }
 :host(.open) .grip { display: block; }
 .panel.stats.nobars .stat.ping::after { display: none !important; }
@@ -11273,7 +11317,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         {
           type: 'buttons', label: 'Playlist Manager',
           buttons: [
-            { text: '📑 Open Playlist Manager GUI', run: () => setPlaylistModal(true) },
+            { text: 'Open playlist manager', run: () => setPlaylistModal(true) },
           ],
         },
         { type: 'note', text: 'Search YouTube music below, then add or play results directly from the client.' },
@@ -11291,8 +11335,17 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.8',
+              version: '2.9.9',
               date: 'Current',
+              title: 'Cleaner controls, no tab sharing',
+              items: [
+                'Midnight has new buttons, sliders and a tidier playlist manager.',
+                'The visualizer follows the real song with the optional helper script, without sharing your tab.',
+              ],
+            },
+            {
+              version: '2.9.8',
+              date: 'Previous',
               title: 'Real sound, resizing and Valorant codes',
               items: [
                 'The visualizer can follow the real sound (Music tab, "Turn on").',
@@ -11450,7 +11503,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
               items: [
                 'Faster page load: the fake 2-second loading screen is gone. With "Ask which UI to load" off there is no loading screen at all, and with it on the UI picker appears immediately.',
                 'Saved replays, the custom kill sound and the server ping checks now load after the page is idle instead of competing with the game while it loads.',
-                'Playlists can be saved to a file (💾 File) and loaded from one (📂 File) in the playlist window, next to the share code buttons.',
+                'Playlists can be saved to a file (Save file) and loaded from one (Open file) in the playlist window, next to the share code buttons.',
                 'Copy Share Code no longer says it copied when the browser blocked the clipboard. All copy buttons now try the clipboard, then a fallback, then show a prompt so you can copy by hand.',
                 'Importing a share code or file skips broken tracks, rejects bad codes before saving anything and trims overly long names.',
                 'Copy diagnostics now hides private info (wallpaper link, playlists, chess name, emote room code, game ids) so it is safe to paste in a bug report.',
@@ -12329,23 +12382,23 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       ui.tabMTime = h('div', { style: 'font-size:11px; min-width:70px; text-align:right;' }, '00:00 / 00:00');
       const seekRow = h('div', { style: 'display:flex; align-items:center; gap:8px; margin-bottom:8px;' }, ui.tabMSeek, ui.tabMTime);
 
-      const prevBtn = h('button', { class: 'btn' }, '⏮');
+      const prevBtn = setLabel(h('button', { class: 'btn', title: 'Previous' }), 'prev');
       prevBtn.addEventListener('click', () => prevTrack());
 
-      ui.tabMPlayBtn = h('button', { class: 'btn', style: 'padding: 6px 16px;' }, music.playing ? '⏸ Pause' : '▶ Play');
+      ui.tabMPlayBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 16px;' }), music.playing ? 'pause' : 'play', music.playing ? 'Pause' : 'Play');
       ui.tabMPlayBtn.addEventListener('click', () => togglePlayPause());
 
-      const nextBtn = h('button', { class: 'btn' }, '⏭');
+      const nextBtn = setLabel(h('button', { class: 'btn', title: 'Next' }), 'next');
       nextBtn.addEventListener('click', () => nextTrack());
 
-      ui.tabMLoopBtn = h('button', { class: 'btn' + (S.music.loop ? ' active' : '') }, '🔁 Loop');
+      ui.tabMLoopBtn = setLabel(h('button', { class: 'btn' + (S.music.loop ? ' active' : '') }), 'loop', 'Loop');
       ui.tabMLoopBtn.addEventListener('click', () => {
         S.music.loop = !S.music.loop;
         ui.tabMLoopBtn.classList.toggle('active', S.music.loop);
         save();
       });
 
-      const videoBtn = h('button', { class: 'btn' }, '📺 Video');
+      const videoBtn = setLabel(h('button', { class: 'btn' }), 'video', 'Video');
       videoBtn.addEventListener('click', () => {
         S.music.showVideo = !S.music.showVideo;
         updateMusicUI();
@@ -12355,14 +12408,14 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       const ctrls = h('div', { style: 'display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:12px;' }, prevBtn, ui.tabMPlayBtn, nextBtn, ui.tabMLoopBtn, videoBtn);
 
       const clientInput = h('input', { type: 'text', placeholder: 'Paste YouTube link or Video ID…', style: 'flex:1;' });
-      const addBtn = h('button', { class: 'btn', style: 'padding: 6px 12px;' }, '➕ Add');
+      const addBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 12px;' }), 'plus', 'Add');
       addBtn.addEventListener('click', () => {
         if (clientInput.value) {
           addTrackToActivePlaylist(clientInput.value, false);
           clientInput.value = '';
         }
       });
-      const playNowBtn = h('button', { class: 'btn', style: 'padding: 6px 12px;' }, '▶ Play Now');
+      const playNowBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 12px;' }), 'play', 'Play now');
       playNowBtn.addEventListener('click', () => {
         if (clientInput.value) {
           addTrackToActivePlaylist(clientInput.value, true);
@@ -12376,19 +12429,23 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       refreshMusicSearchPlaylists();
       ui.musicSearchStatus = h('div', { class: 'hint', style: 'margin:6px 0;' }, 'Search results stay inside the client. Choose a playlist before pressing Add.');
       ui.musicSearchResults = h('div', { style: 'max-height:260px; overflow-y:auto;' });
-      const searchBtn = h('button', { class: 'btn', style: 'padding:6px 10px;' }, '🔎 Search');
+      const searchBtn = setLabel(h('button', { class: 'btn', style: 'padding:6px 10px;' }), 'search', 'Search');
       searchBtn.addEventListener('click', () => searchMusic(ui.musicSearchInput.value));
       ui.musicSearchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') searchBtn.click();
       });
       const searchRow = h('div', { style: 'display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;' }, ui.musicSearchInput, ui.musicSearchPlaylist, searchBtn);
-      const searchBox = h('div', { style: 'padding:9px 10px; margin-top:8px; border-radius:8px; background:rgba(0,0,0,.22);' }, h('div', { style: 'font-size:12px;font-weight:700;margin-bottom:2px;' }, '🎵 Search music'), searchRow, ui.musicSearchStatus, ui.musicSearchResults);
+      const searchBox = h('div', { style: 'padding:9px 10px; margin-top:8px; border-radius:8px; background:rgba(0,0,0,.22);' }, h('div', { style: 'font-size:12px;font-weight:700;margin-bottom:2px;' }, 'Search music'), searchRow, ui.musicSearchStatus, ui.musicSearchResults);
 
-      const tapRow = h('div', { class: 'row viz-tap' },
-        h('div', { class: 'lbl' },
-          h('div', { class: 't' }, 'React to the real sound'),
-          h('div', { class: 'hint' }, tap.stream ? 'Listening to this tab (game sounds too).' : 'Your browser asks to share this tab: keep "Also share tab audio" on. Nothing is recorded or sent.')),
-        h('button', { class: 'btn' + (tap.stream ? ' active' : ''), onclick: () => (tap.stream ? stopSoundTap() : startSoundTap()) }, tap.stream ? 'Stop' : 'Turn on'));
+      const tapHint = h('div', { class: 'hint' });
+      const tapBtn = h('button', { class: 'btn', onclick: () => window.open(HELPER_URL, '_blank', 'noopener') }, 'Get helper');
+      const tapRow = h('div', { class: 'row viz-tap' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'React to the real song'), tapHint), tapBtn);
+      ui.vizStatus = () => {
+        const on = hearing();
+        tapHint.textContent = on ? 'The visualizer is following the song.' : 'Install the small helper script, reload, then play a song. No tab sharing.';
+        tapBtn.hidden = on;
+      };
+      ui.vizStatus();
       return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);
     }
 
@@ -12499,6 +12556,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         input.value = getPath(S, r.path);
         const show = () => (val.textContent = input.value + (r.unit || ''));
         show();
+        paintRange(input);
         input.addEventListener('input', () => {
           show();
           commit(r.path, Number(input.value));
@@ -12820,6 +12878,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     ui.debugOverview = null;
     ui.debugActivity = null;
     for (const r of tab.rows) ui.content.append(buildRow(r));
+    ui.content.querySelectorAll('input[type=range]').forEach(paintRange);
     for (const [id, btn] of Object.entries(ui.tabBtns)) btn.classList.toggle('active', id === activeTab);
     ui.content.scrollTop = scroll;
     ui.content.classList.remove('enter');
@@ -13830,19 +13889,19 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         const meta = h('div', { class: 'pl-item-meta' }, titleEl, authorEl);
         meta.addEventListener('click', () => playTrackByIndex(idx));
 
-        const playBtn = h('button', { class: 'pl-btn', title: 'Play this track' }, '▶');
+        const playBtn = setLabel(h('button', { class: 'pl-btn', title: 'Play this track' }), 'play');
         playBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           playTrackByIndex(idx);
         });
-        const upBtn = h('button', { class: 'pl-btn move-btn', title: 'Move up' }, '↑');
+        const upBtn = setLabel(h('button', { class: 'pl-btn move-btn', title: 'Move up' }), 'up');
         upBtn.disabled = idx === 0;
         upBtn.addEventListener('click', (e) => { e.stopPropagation(); moveTrack(idx, idx - 1); });
-        const downBtn = h('button', { class: 'pl-btn move-btn', title: 'Move down' }, '↓');
+        const downBtn = setLabel(h('button', { class: 'pl-btn move-btn', title: 'Move down' }), 'down');
         downBtn.disabled = idx === pl.tracks.length - 1;
         downBtn.addEventListener('click', (e) => { e.stopPropagation(); moveTrack(idx, idx + 1); });
 
-        const delBtn = h('button', { class: 'pl-btn', title: 'Remove Track' }, '🗑');
+        const delBtn = setLabel(h('button', { class: 'pl-btn', title: 'Remove Track' }), 'trash');
         delBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           const oldCurrent = S.music.currentTrackIndex;
@@ -16772,11 +16831,11 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     ui.hudMThumb = h('img', { class: 'hud-mthumb', src: '', style: 'display:none;' });
     ui.hudMTitle = h('div', { class: 'hud-mtitle' }, 'No Track');
     ui.hudMTime = h('div', { class: 'hud-mtime' }, '00:00 / 00:00');
-    ui.hudMPrev = h('button', { class: 'hud-mbtn', title: 'Previous' }, '⏮');
+    ui.hudMPrev = setLabel(h('button', { class: 'hud-mbtn', title: 'Previous' }), 'prev');
     ui.hudMPrev.addEventListener('click', (e) => { e.stopPropagation(); prevTrack(); });
-    ui.hudMBtn = h('button', { class: 'hud-mbtn', title: 'Play / Pause' }, '▶');
+    ui.hudMBtn = setLabel(h('button', { class: 'hud-mbtn', title: 'Play / Pause' }), 'play');
     ui.hudMBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePlayPause(); });
-    ui.hudMNext = h('button', { class: 'hud-mbtn', title: 'Next' }, '⏭');
+    ui.hudMNext = setLabel(h('button', { class: 'hud-mbtn', title: 'Next' }), 'next');
     ui.hudMNext.addEventListener('click', (e) => { e.stopPropagation(); nextTrack(); });
 
     ui.hudMusic = h(
@@ -16805,7 +16864,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     makeDraggable(ui.liveFeed, 'liveFeed');
 
     /* Dedicated Playlist Manager GUI Modal */
-    const plHeadTitle = h('h3', {}, '📑 PLAYLIST MANAGER');
+    const plHeadTitle = h('h3', {}, 'Playlist manager');
     ui.plCloseBtn = h('button', { class: 'x' }, '✕');
     ui.plCloseBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -16822,7 +16881,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       playTrackByIndex(0);
     });
 
-    const newPlBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '➕');
+    const newPlBtn = setLabel(h('button', { class: 'btn pl-icon' }), 'plus');
     newPlBtn.title = 'Create New Playlist';
     newPlBtn.addEventListener('click', () => {
       const name = window.prompt('Enter new playlist name:');
@@ -16835,7 +16894,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       renderPlaylistModal();
     });
 
-    const renamePlBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '✏️');
+    const renamePlBtn = setLabel(h('button', { class: 'btn pl-icon' }), 'edit');
     renamePlBtn.title = 'Rename Current Playlist';
     renamePlBtn.addEventListener('click', () => {
       const pl = getActivePlaylist();
@@ -16846,15 +16905,15 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       renderPlaylistModal();
     });
 
-    const sharePlBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '☁️ Share');
+    const sharePlBtn = setLabel(h('button', { class: 'btn pl-tool' }), 'share', 'Share code');
     sharePlBtn.title = 'Share Playlist Code';
     sharePlBtn.addEventListener('click', () => exportPlaylistShareCode());
 
-    const importPlBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '📥 Import');
+    const importPlBtn = setLabel(h('button', { class: 'btn pl-tool' }), 'paste', 'Paste code');
     importPlBtn.title = 'Import Playlist Code';
     importPlBtn.addEventListener('click', () => importPlaylistShareCode());
 
-    const exportFileBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '💾 File');
+    const exportFileBtn = setLabel(h('button', { class: 'btn pl-tool' }), 'save', 'Save file');
     exportFileBtn.title = 'Download this playlist as a file';
     exportFileBtn.addEventListener('click', () => exportPlaylistFile());
 
@@ -16864,11 +16923,11 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       if (f) importPlaylistFile(f);
       ui.playlistFileInput.value = '';
     });
-    const importFileBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '📂 File');
+    const importFileBtn = setLabel(h('button', { class: 'btn pl-tool' }), 'folder', 'Open file');
     importFileBtn.title = 'Import a playlist from a file';
     importFileBtn.addEventListener('click', () => ui.playlistFileInput.click());
 
-    const delPlBtn = h('button', { class: 'btn danger', style: 'padding: 4px 8px; font-size: 11px;' }, '🗑');
+    const delPlBtn = setLabel(h('button', { class: 'btn danger pl-icon' }), 'trash');
     delPlBtn.title = 'Delete Playlist';
     delPlBtn.addEventListener('click', () => {
       if (S.music.playlists.length <= 1) {
@@ -16888,7 +16947,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       }
     });
 
-    const clearTracksBtn = h('button', { class: 'btn danger', style: 'padding: 4px 8px; font-size: 11px;' }, 'Clear Tracks');
+    const clearTracksBtn = setLabel(h('button', { class: 'btn danger pl-tool' }), 'trash', 'Clear');
     clearTracksBtn.title = 'Remove every track from the current playlist';
     clearTracksBtn.addEventListener('click', () => {
       const pl = getActivePlaylist();
@@ -16902,11 +16961,12 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       updateMusicUI();
     });
 
-    const playFirstBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '▶ Play');
+    const playFirstBtn = setLabel(h('button', { class: 'btn pl-play' }), 'play', 'Play');
     playFirstBtn.title = 'Play the first track in the current playlist';
     playFirstBtn.addEventListener('click', () => playTrackByIndex(0));
 
-    const plTopBar = h('div', { class: 'pl-top-bar' }, ui.plSelect, playFirstBtn, newPlBtn, renamePlBtn, sharePlBtn, importPlBtn, exportFileBtn, importFileBtn, ui.playlistFileInput, clearTracksBtn, delPlBtn);
+    const plTopBar = h('div', { class: 'pl-top-bar' }, ui.plSelect, playFirstBtn, newPlBtn, renamePlBtn, delPlBtn);
+    const plTools = h('div', { class: 'pl-tools' }, sharePlBtn, importPlBtn, exportFileBtn, importFileBtn, ui.playlistFileInput, clearTracksBtn);
 
     ui.plSearch = h('input', { type: 'search', placeholder: 'Search this playlist…', autocomplete: 'off' });
     ui.plSummary = h('span', { class: 'pl-summary' }, '0 tracks');
@@ -16917,14 +16977,14 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     const plSearchRow = h('div', { class: 'pl-search-row' }, ui.plSearch, ui.plSummary);
 
     const trackInput = h('input', { type: 'text', placeholder: 'Paste YouTube link or Video ID…', style: 'flex: 1;' });
-    const addTrackBtn = h('button', { class: 'btn', style: 'padding: 6px 12px;' }, '➕ Add');
+    const addTrackBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 12px;' }), 'plus', 'Add');
     addTrackBtn.addEventListener('click', () => {
       if (trackInput.value) {
         addTrackToActivePlaylist(trackInput.value, false);
         trackInput.value = '';
       }
     });
-    const playNowBtn = h('button', { class: 'btn', style: 'padding: 6px 12px;' }, '▶ Add & Play');
+    const playNowBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 12px;' }), 'play', 'Add & play');
     playNowBtn.addEventListener('click', () => {
       if (trackInput.value) {
         addTrackToActivePlaylist(trackInput.value, true);
@@ -16937,11 +16997,14 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     const addTrackBar = h('div', { style: 'display: flex; gap: 6px; margin-bottom: 12px;' }, trackInput, addTrackBtn, playNowBtn);
 
     ui.plList = h('div', { class: 'pl-list' });
-    const plBody = h('div', { class: 'pl-body' }, plTopBar, plSearchRow, addTrackBar, ui.plList);
+    const plBody = h('div', { class: 'pl-body' }, plTopBar, plTools, plSearchRow, addTrackBar, ui.plList);
     ui.playlistModal = h('div', { class: 'pl-modal' }, plHead, plBody);
     makeDraggable(ui.playlistModal, 'playlistModal', plHead);
 
     /* Main Settings Menu */
+    root.addEventListener('input', (e) => {
+      if (e.target?.type === 'range') paintRange(e.target);
+    });
     const backdrop = h('div', { class: 'backdrop' });
     ui.tabBtns = {};
     const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION));

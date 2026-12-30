@@ -2,6 +2,11 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.9 (beta)
+- Midnight has new buttons, sliders, drop-downs and a tidier playlist manager.
+- Emoji on the music and playlist buttons are now matching line icons.
+- The visualizer no longer asks you to share your tab. To follow the real song, install the optional `Danonane-Visualizer-Helper.user.js`.
+
 ## 2.9.8 (beta)
 - The music visualizer can follow the real sound: press "Turn on" in the Music tab and share this tab's audio.
 - Resize the FPS and ping box by dragging its corner while the menu is open, or with the new size slider. The ping bars can be switched off.

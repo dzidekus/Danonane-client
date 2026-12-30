@@ -49,6 +49,36 @@
     return el;
   }
 
+  // Line icons for buttons, drawn in the text colour (emoji look different on every computer).
+  const ICONS = {
+    play: 'M7 5l12 7-12 7z', pause: 'M8 5v14M16 5v14', prev: 'M18 6l-9 6 9 6zM6 6v12', next: 'M6 6l9 6-9 6zM18 6v12',
+    loop: 'M17 3l3 3-3 3M4 12V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 12v3a3 3 0 0 1-3 3H4', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3z',
+    plus: 'M12 5v14M5 12h14', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', edit: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
+    trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', paste: 'M12 4v11M8 11l4 4 4-4M5 17v3h14v-3',
+    save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', folder: 'M3 6h6l2 2h10v11H3z', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6', list: 'M4 6h11M4 12h11M4 18h7M18 14v7M14.5 17.5h7',
+  };
+
+  function setLabel(el, name, text) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'ico ico-' + name + (text ? ' lead' : ''));
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', ICONS[name]);
+    svg.append(path);
+    el.replaceChildren(svg);
+    if (text) el.append(document.createTextNode(text));
+    return el;
+  }
+
+  // Fills a slider's track up to its thumb (the Midnight look).
+  function paintRange(input) {
+    const min = Number(input.min) || 0;
+    const max = input.max === '' ? 100 : Number(input.max);
+    const fill = max > min ? ((Number(input.value) - min) / (max - min)) * 100 : 0;
+    input.style.setProperty('--fill', fill + '%');
+  }
+
   function isVisibleEl(el) {
     if (!el || !el.isConnected) return false;
     const cs = getComputedStyle(el);
