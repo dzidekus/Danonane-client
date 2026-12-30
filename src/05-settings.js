@@ -66,6 +66,7 @@
       barTextSize: 18,
       lowHpAlert: true,
       scale: 100,
+      statsVertical: true,
       opacity: 100,
       keystrokes: false,
       cps: true,
@@ -172,6 +173,7 @@
     },
     ui: {
       variant: 'classic',
+      scale: 100,
       askVariant: true,
       weaponBorders: true,
       serverDropdownPing: true,

@@ -1,5 +1,13 @@
 window.NEWS = [
   {
+    "version": "2.9.7 (beta)",
+    "items": [
+      "The FPS and ping box is now vertical by default. Turn off \"Vertical counter box\" in HUD to get the side-by-side bar.",
+      "New UI scale setting from 50% to 200% in Settings.",
+      "Midnight has a new music visualizer, a light that follows your mouse and more animations."
+    ]
+  },
+  {
     "version": "2.9.6 (beta)",
     "items": [
       "Midnight is smaller and tighter, with much more motion and a slim FPS and ping bar.",
@@ -14,13 +22,6 @@ window.NEWS = [
       "Fixed the emote list being unstyled in UI 1.",
       "Fixed a white scrollbar in the Midnight sidebar.",
       "Green parts in pop-ups, replay controls and playlists now follow your theme colour in both styles."
-    ]
-  },
-  {
-    "version": "2.9.0 (beta)",
-    "items": [
-      "Stats summary above Match History: wins, average kills, damage and survival, and your best match.",
-      "A \"What's new\" card appears once after each update."
     ]
   }
 ];
