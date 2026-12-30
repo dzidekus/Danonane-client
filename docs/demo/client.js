@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.11
+// @version      2.9.12
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.11';
+  const VERSION = '2.9.12';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -5660,14 +5660,20 @@
 
   // Real sound comes from the loader script, which also runs inside the YouTube player and sends
   // loudness numbers back. Without them the movement is simulated.
-  const tap = { levels: [], floor: [], low: [], bass: 0, peak: 0.2, flux: 0, hit: 0, at: -1e9, asked: -1e9 };
+  const tap = { levels: [], floor: [], low: [], bass: 0, peak: 0.2, flux: 0, hit: 0, at: -1e9, asked: -1e9, checked: -1e9, oldAt: -1e9 };
   // A short gap (buffering, the next song) must not flip back to the simulated movement and back.
   const hearing = () => performance.now() - tap.at < 3000;
+  const oldLoader = () => performance.now() - tap.oldAt < 3000;
   const playerWindow = () => music.player?.getIframe?.()?.contentWindow || null;
 
   window.addEventListener('message', (e) => {
     if (e.origin !== 'https://www.youtube.com' || e.data?.danonane !== 'levels' || e.source !== playerWindow()) return;
-    const { bands } = e.data;
+    const { bands, live } = e.data;
+    // Loaders before 3.2.0 can be slowed to one update a second, which makes the bars flash on and off.
+    if (!live) {
+      tap.oldAt = performance.now();
+      return;
+    }
     if (Array.isArray(bands)) takeLevels(bands.slice(0, 48).map((v) => clamp(Number(v) || 0, 0, 1)));
   });
 
@@ -5692,12 +5698,16 @@
     tap.at = performance.now();
   }
 
-  // Called every frame the visualizer is drawn: keeps the helper awake and picks out beats.
+  // Called every frame the visualizer is drawn: asks for new levels and picks out beats.
   function readSoundTap(dt) {
     const now = performance.now();
-    if (now - tap.asked > 1000) {
+    // One request gets one answer, so ask about 30 times a second.
+    if (now - tap.asked >= 30) {
       tap.asked = now;
       playerWindow()?.postMessage({ danonane: 'listen' }, 'https://www.youtube.com');
+    }
+    if (now - tap.checked > 1000) {
+      tap.checked = now;
       ui.vizStatus?.();
     }
     if (!hearing()) return false;
@@ -11345,8 +11355,17 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.11',
+              version: '2.9.12',
               date: 'Current',
+              title: 'No more flashing visualizer',
+              items: [
+                'Fixed the bars flashing on and off once a second.',
+                'Update your loader to 3.2.0 to follow the real song.',
+              ],
+            },
+            {
+              version: '2.9.11',
+              date: 'Previous',
               title: 'A visualizer that moves',
               items: [
                 'New bar visualizer that jumps with the beat.',
@@ -11355,7 +11374,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
             },
             {
               version: '2.9.10',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Built-in real sound',
               items: [
                 'The visualizer follows the real song with loader 3.1.0; no extra script.',
@@ -12469,7 +12488,11 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       const tapHint = h('div', { class: 'hint' });
       const tapRow = h('div', { class: 'row viz-tap' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'React to the real song'), tapHint));
       ui.vizStatus = () => {
-        tapHint.textContent = hearing() ? 'The visualizer is following the song.' : 'Play a song and it follows along. Needs loader 3.1.0 or newer.';
+        tapHint.textContent = hearing()
+          ? 'The visualizer is following the song.'
+          : oldLoader()
+            ? 'Update your loader to 3.2.0 to follow the real song.'
+            : 'Play a song and it follows along. Needs loader 3.2.0 or newer.';
       };
       ui.vizStatus();
       return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);

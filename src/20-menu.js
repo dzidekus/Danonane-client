@@ -185,8 +185,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.11',
+              version: '2.9.12',
               date: 'Current',
+              title: 'No more flashing visualizer',
+              items: [
+                'Fixed the bars flashing on and off once a second.',
+                'Update your loader to 3.2.0 to follow the real song.',
+              ],
+            },
+            {
+              version: '2.9.11',
+              date: 'Previous',
               title: 'A visualizer that moves',
               items: [
                 'New bar visualizer that jumps with the beat.',
@@ -195,7 +204,7 @@
             },
             {
               version: '2.9.10',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Built-in real sound',
               items: [
                 'The visualizer follows the real song with loader 3.1.0; no extra script.',
@@ -1309,7 +1318,11 @@
       const tapHint = h('div', { class: 'hint' });
       const tapRow = h('div', { class: 'row viz-tap' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'React to the real song'), tapHint));
       ui.vizStatus = () => {
-        tapHint.textContent = hearing() ? 'The visualizer is following the song.' : 'Play a song and it follows along. Needs loader 3.1.0 or newer.';
+        tapHint.textContent = hearing()
+          ? 'The visualizer is following the song.'
+          : oldLoader()
+            ? 'Update your loader to 3.2.0 to follow the real song.'
+            : 'Play a song and it follows along. Needs loader 3.2.0 or newer.';
       };
       ui.vizStatus();
       return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);

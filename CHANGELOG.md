@@ -2,6 +2,10 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.12 (beta)
+- Fixed the visualizer flashing on and off once a second: the browser was slowing down the loader inside the hidden music player.
+- **Update your loader to 3.2.0** so the visualizer follows the real song. With an older loader it uses the simulated movement.
+
 ## 2.9.11 (beta)
 - New music visualizer: sharp bars that jump with the beat, low notes in the middle.
 - Quiet songs and low volume now move as much as loud ones.

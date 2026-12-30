@@ -592,14 +592,20 @@
 
   // Real sound comes from the loader script, which also runs inside the YouTube player and sends
   // loudness numbers back. Without them the movement is simulated.
-  const tap = { levels: [], floor: [], low: [], bass: 0, peak: 0.2, flux: 0, hit: 0, at: -1e9, asked: -1e9 };
+  const tap = { levels: [], floor: [], low: [], bass: 0, peak: 0.2, flux: 0, hit: 0, at: -1e9, asked: -1e9, checked: -1e9, oldAt: -1e9 };
   // A short gap (buffering, the next song) must not flip back to the simulated movement and back.
   const hearing = () => performance.now() - tap.at < 3000;
+  const oldLoader = () => performance.now() - tap.oldAt < 3000;
   const playerWindow = () => music.player?.getIframe?.()?.contentWindow || null;
 
   window.addEventListener('message', (e) => {
     if (e.origin !== 'https://www.youtube.com' || e.data?.danonane !== 'levels' || e.source !== playerWindow()) return;
-    const { bands } = e.data;
+    const { bands, live } = e.data;
+    // Loaders before 3.2.0 can be slowed to one update a second, which makes the bars flash on and off.
+    if (!live) {
+      tap.oldAt = performance.now();
+      return;
+    }
     if (Array.isArray(bands)) takeLevels(bands.slice(0, 48).map((v) => clamp(Number(v) || 0, 0, 1)));
   });
 
@@ -624,12 +630,16 @@
     tap.at = performance.now();
   }
 
-  // Called every frame the visualizer is drawn: keeps the helper awake and picks out beats.
+  // Called every frame the visualizer is drawn: asks for new levels and picks out beats.
   function readSoundTap(dt) {
     const now = performance.now();
-    if (now - tap.asked > 1000) {
+    // One request gets one answer, so ask about 30 times a second.
+    if (now - tap.asked >= 30) {
       tap.asked = now;
       playerWindow()?.postMessage({ danonane: 'listen' }, 'https://www.youtube.com');
+    }
+    if (now - tap.checked > 1000) {
+      tap.checked = now;
       ui.vizStatus?.();
     }
     if (!hearing()) return false;

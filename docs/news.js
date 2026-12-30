@@ -1,5 +1,12 @@
 window.NEWS = [
   {
+    "version": "2.9.12 (beta)",
+    "items": [
+      "Fixed the visualizer flashing on and off once a second: the browser was slowing down the loader inside the hidden music player.",
+      "Update your loader to 3.2.0 so the visualizer follows the real song. With an older loader it uses the simulated movement."
+    ]
+  },
+  {
     "version": "2.9.11 (beta)",
     "items": [
       "New music visualizer: sharp bars that jump with the beat, low notes in the middle.",
@@ -14,14 +21,6 @@ window.NEWS = [
       "Fixed Midnight sliders where the blue fill did not follow the knob.",
       "The visualizer moves more calmly.",
       "Fixed the pink outline around the music video window in Midnight."
-    ]
-  },
-  {
-    "version": "2.9.9 (beta)",
-    "items": [
-      "Midnight has new buttons, sliders, drop-downs and a tidier playlist manager.",
-      "Emoji on the music and playlist buttons are now matching line icons.",
-      "The visualizer no longer asks you to share your tab. To follow the real song, install the optional Danonane-Visualizer-Helper.user.js."
     ]
   }
 ];
