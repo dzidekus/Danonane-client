@@ -86,3 +86,23 @@ test('the website news matches CHANGELOG.md (run "node build.js" after editing)'
   const { news, NEWS } = require('../build.js');
   assert.equal(fs.readFileSync(NEWS, 'utf8').replace(/\r/g, ''), news());
 });
+
+test('Valorant crosshair codes fill in the game defaults', () => {
+  const sandbox = { S: {}, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), atob, btoa };
+  vm.runInNewContext(read('src/14-crosshairs.js') + ';this.parse = parseCrosshairCode; this.box = crosshairBox; this.svg = crosshairSVG;', sandbox);
+  const { parse, box, svg } = sandbox;
+
+  const defaults = parse('0');
+  assert.deepEqual([defaults.innerLength, defaults.innerOffset, defaults.outerEnabled, defaults.outerOffset], [6, 3, true, 10]);
+
+  const dot = parse('0;P;c;5;o;1;d;1;z;3;f;0;0b;0;1b;0');
+  assert.deepEqual([dot.color, dot.dot, dot.dotSize, dot.innerEnabled, dot.outerEnabled], ['#00ffff', true, 3, false, false]);
+  assert.equal((svg(dot).match(/fill="#00ffff"/g) || []).length, 1);
+
+  const custom = parse('0;s;1;P;c;8;u;FF69B4FF;h;0;0l;0;0v;3;0g;1;0o;1;1b;0;A;c;1');
+  assert.deepEqual([custom.color, custom.outline, custom.innerLength, custom.innerVerticalLength], ['#FF69B4', false, 0, 3]);
+
+  assert.equal(box(custom) % 2, 0);
+  assert.equal(parse('hello'), null);
+  assert.equal(parse('0;P;c'), null);
+});

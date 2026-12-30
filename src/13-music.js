@@ -535,8 +535,11 @@
   const sparks = [];
   function renderAurora(ctx, w, hgt, t, dt, beat, vol, accent) {
     const mid = hgt / 2;
-    const e = viz.energy;
-    const swell = 0.1 + e * (0.5 * vol + 0.4 * beat);
+    const real = !!tap.analyser;
+    const e = real ? 1 : viz.energy;
+    const swell = real ? 0.1 + tap.bass * 0.9 + beat * 0.6 : 0.1 + e * (0.5 * vol + 0.4 * beat);
+    // With real sound each ribbon follows its own range: bass, voices, highs.
+    const gains = real ? [0.55 + tap.bass * 1.1, 0.35 + tap.mid * 1.4, 0.25 + tap.high * 2] : [1, 0.78, 0.56];
     const N = 72;
     const hue = ctx.createLinearGradient(0, 0, w, 0);
     hue.addColorStop(0, '#7b5cff');
@@ -553,7 +556,8 @@
           0.62 +
           0.26 * Math.sin(x * (9 + k * 4) - t * (2.6 + k * 1.3) + k * 2) +
           0.16 * Math.sin(x * (23 - k * 3) + t * (4.1 + k));
-        top.push([x * w, Math.max(0.6, envelope * wave * swell * (1 - k * 0.22) * (mid - 6))]);
+        const sample = real ? Math.abs(tap.wave[Math.floor(x * (tap.wave.length - 1))] - 128) / 128 : 0;
+        top.push([x * w, Math.max(0.6, Math.min(1, envelope * (wave * swell + sample * 0.9) * gains[k]) * (mid - 6))]);
       }
       if (!k) crest = top;
       ctx.beginPath();
@@ -597,6 +601,63 @@
     ctx.globalCompositeOperation = 'source-over';
   }
 
+  // Optional: listen to this tab's own sound, so the visualizer follows the real music.
+  // The browser asks first, and the audio is only measured here: never recorded or sent anywhere.
+  const tap = { stream: null, ctx: null, analyser: null, freq: null, wave: null, bass: 0, mid: 0, high: 0, floor: 0, hit: 0 };
+
+  function stopSoundTap() {
+    tap.stream?.getTracks().forEach((track) => track.stop());
+    tap.ctx?.close().catch(() => {});
+    Object.assign(tap, { stream: null, ctx: null, analyser: null, bass: 0, mid: 0, high: 0, floor: 0, hit: 0 });
+    if (menuOpen && activeTab === 'music') renderTab();
+  }
+
+  async function startSoundTap() {
+    if (!navigator.mediaDevices?.getDisplayMedia) return toast('This browser cannot share tab sound');
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include' });
+    } catch (_) {
+      return toast('Sharing was cancelled');
+    }
+    if (!stream.getAudioTracks().length) {
+      stream.getTracks().forEach((track) => track.stop());
+      return toast('No sound shared: pick this tab and turn on "Also share tab audio"');
+    }
+    stream.getVideoTracks().forEach((track) => track.stop()); // only the sound is needed
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    ctx.resume().catch(() => {});
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.55;
+    ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(analyser);
+    Object.assign(tap, { stream, ctx, analyser, freq: new Uint8Array(analyser.frequencyBinCount), wave: new Uint8Array(analyser.fftSize) });
+    stream.getAudioTracks()[0].addEventListener('ended', stopSoundTap);
+    if (menuOpen && activeTab === 'music') renderTab();
+  }
+
+  // Average loudness (0..1) between two frequencies.
+  function bandLevel(from, to) {
+    const perBin = tap.ctx.sampleRate / tap.analyser.fftSize;
+    const a = Math.max(1, Math.floor(from / perBin));
+    const b = Math.min(tap.freq.length - 1, Math.max(a + 1, Math.ceil(to / perBin)));
+    let sum = 0;
+    for (let i = a; i < b; i++) sum += tap.freq[i];
+    return sum / (b - a) / 255;
+  }
+
+  function readSoundTap(dt) {
+    tap.analyser.getByteFrequencyData(tap.freq);
+    tap.analyser.getByteTimeDomainData(tap.wave);
+    const bass = Math.pow(bandLevel(30, 160), 1.8);
+    tap.hit = Math.max(tap.hit * Math.exp(-dt * 9), clamp((bass - tap.floor) * 5, 0, 1)); // a jump in bass is a beat
+    tap.floor += (bass - tap.floor) * (1 - Math.exp(-dt * 6));
+    tap.bass = bass;
+    tap.mid = bandLevel(300, 2000);
+    tap.high = bandLevel(2500, 9000);
+  }
+
   function renderVisualizer(canvas) {
     const ctx = canvas && canvas.getContext('2d');
     if (!ctx) return;
@@ -620,8 +681,10 @@
     const vol = 0.45 + 0.55 * (S.music.volume / 100);
 
     const accent = S.accent;
+    const real = !!tap.analyser;
+    if (real) readSoundTap(dt);
     if (S.ui.variant !== 'modern') {
-      renderAurora(ctx, w, hgt, t, dt, beat * vol, vol, accent);
+      renderAurora(ctx, w, hgt, t, dt, real ? tap.hit : beat * vol, vol, accent);
       return;
     }
     const gap = 3;
@@ -640,7 +703,10 @@
         0.5 + 0.24 * Math.sin(t * 5.1 + d * 9) + 0.17 * Math.sin(t * 8.3 - d * 17 + i * 0.35) + 0.09 * Math.sin(t * 13.7 + i * 1.9);
       const live = Math.max(0, wave * (1 - d * 0.62) + beat * 0.3 * (1 - d)) * vol;
       const idle = 0.045 + 0.035 * Math.sin(t * 1.6 - d * 5);
-      const target = Math.min(1, idle + (live - idle) * viz.energy);
+      // Real sound: low notes in the middle, high notes towards the edges.
+      const target = real
+        ? Math.min(1, 0.04 + Math.pow(bandLevel(40 * Math.pow(200, d * 0.96), 40 * Math.pow(200, d * 0.96 + 0.05)), 1.6) * 1.15)
+        : Math.min(1, idle + (live - idle) * viz.energy);
       const speed = target > viz.level[i] ? 18 : 7; // fast attack, soft release
       viz.level[i] += (target - viz.level[i]) * (1 - Math.exp(-dt * speed));
       viz.peak[i] = Math.max(viz.level[i], viz.peak[i] - dt * 0.5);

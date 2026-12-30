@@ -1,6 +1,6 @@
 # Privacy Policy for Danonane Client
 
-Last updated: 2026-12-21
+Last updated: 2026-12-30
 
 This Privacy Policy explains what data Danonane Client stores locally in your browser and when optional network requests or online features may send data outside your device.
 
@@ -39,6 +39,8 @@ Game console output can occasionally include details you would not want to share
 - **Optional daily update check:** When enabled in Settings, the client requests version metadata from GitHub at most once per day. This check can be disabled in Settings.
 
 - **Local map capture and PNG export:** Capturing match map snapshots and exporting Match Review map images run entirely locally in your browser and make no external network requests.
+
+- **Tab audio (optional):** If you press "Turn on" for "React to the real sound" in the Music tab, your browser asks you to share the tab. The sound is only measured to draw the visualizer. It is not recorded, saved or sent anywhere, and it stops when you press Stop or close the page.
 
 - **Third-party media embeds:** Using the optional YouTube music player loads content from YouTube subject to YouTube's own privacy policy.
 

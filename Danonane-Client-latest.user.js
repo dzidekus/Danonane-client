@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.7
+// @version      2.9.8
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.7';
+  const VERSION = '2.9.8';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1447,6 +1447,8 @@
       lowHpAlert: true,
       scale: 100,
       statsVertical: true,
+      statsSize: 100,
+      pingBars: true,
       opacity: 100,
       keystrokes: false,
       cps: true,
@@ -5571,8 +5573,11 @@
   const sparks = [];
   function renderAurora(ctx, w, hgt, t, dt, beat, vol, accent) {
     const mid = hgt / 2;
-    const e = viz.energy;
-    const swell = 0.1 + e * (0.5 * vol + 0.4 * beat);
+    const real = !!tap.analyser;
+    const e = real ? 1 : viz.energy;
+    const swell = real ? 0.1 + tap.bass * 0.9 + beat * 0.6 : 0.1 + e * (0.5 * vol + 0.4 * beat);
+    // With real sound each ribbon follows its own range: bass, voices, highs.
+    const gains = real ? [0.55 + tap.bass * 1.1, 0.35 + tap.mid * 1.4, 0.25 + tap.high * 2] : [1, 0.78, 0.56];
     const N = 72;
     const hue = ctx.createLinearGradient(0, 0, w, 0);
     hue.addColorStop(0, '#7b5cff');
@@ -5589,7 +5594,8 @@
           0.62 +
           0.26 * Math.sin(x * (9 + k * 4) - t * (2.6 + k * 1.3) + k * 2) +
           0.16 * Math.sin(x * (23 - k * 3) + t * (4.1 + k));
-        top.push([x * w, Math.max(0.6, envelope * wave * swell * (1 - k * 0.22) * (mid - 6))]);
+        const sample = real ? Math.abs(tap.wave[Math.floor(x * (tap.wave.length - 1))] - 128) / 128 : 0;
+        top.push([x * w, Math.max(0.6, Math.min(1, envelope * (wave * swell + sample * 0.9) * gains[k]) * (mid - 6))]);
       }
       if (!k) crest = top;
       ctx.beginPath();
@@ -5633,6 +5639,63 @@
     ctx.globalCompositeOperation = 'source-over';
   }
 
+  // Optional: listen to this tab's own sound, so the visualizer follows the real music.
+  // The browser asks first, and the audio is only measured here: never recorded or sent anywhere.
+  const tap = { stream: null, ctx: null, analyser: null, freq: null, wave: null, bass: 0, mid: 0, high: 0, floor: 0, hit: 0 };
+
+  function stopSoundTap() {
+    tap.stream?.getTracks().forEach((track) => track.stop());
+    tap.ctx?.close().catch(() => {});
+    Object.assign(tap, { stream: null, ctx: null, analyser: null, bass: 0, mid: 0, high: 0, floor: 0, hit: 0 });
+    if (menuOpen && activeTab === 'music') renderTab();
+  }
+
+  async function startSoundTap() {
+    if (!navigator.mediaDevices?.getDisplayMedia) return toast('This browser cannot share tab sound');
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include' });
+    } catch (_) {
+      return toast('Sharing was cancelled');
+    }
+    if (!stream.getAudioTracks().length) {
+      stream.getTracks().forEach((track) => track.stop());
+      return toast('No sound shared: pick this tab and turn on "Also share tab audio"');
+    }
+    stream.getVideoTracks().forEach((track) => track.stop()); // only the sound is needed
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    ctx.resume().catch(() => {});
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.55;
+    ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(analyser);
+    Object.assign(tap, { stream, ctx, analyser, freq: new Uint8Array(analyser.frequencyBinCount), wave: new Uint8Array(analyser.fftSize) });
+    stream.getAudioTracks()[0].addEventListener('ended', stopSoundTap);
+    if (menuOpen && activeTab === 'music') renderTab();
+  }
+
+  // Average loudness (0..1) between two frequencies.
+  function bandLevel(from, to) {
+    const perBin = tap.ctx.sampleRate / tap.analyser.fftSize;
+    const a = Math.max(1, Math.floor(from / perBin));
+    const b = Math.min(tap.freq.length - 1, Math.max(a + 1, Math.ceil(to / perBin)));
+    let sum = 0;
+    for (let i = a; i < b; i++) sum += tap.freq[i];
+    return sum / (b - a) / 255;
+  }
+
+  function readSoundTap(dt) {
+    tap.analyser.getByteFrequencyData(tap.freq);
+    tap.analyser.getByteTimeDomainData(tap.wave);
+    const bass = Math.pow(bandLevel(30, 160), 1.8);
+    tap.hit = Math.max(tap.hit * Math.exp(-dt * 9), clamp((bass - tap.floor) * 5, 0, 1)); // a jump in bass is a beat
+    tap.floor += (bass - tap.floor) * (1 - Math.exp(-dt * 6));
+    tap.bass = bass;
+    tap.mid = bandLevel(300, 2000);
+    tap.high = bandLevel(2500, 9000);
+  }
+
   function renderVisualizer(canvas) {
     const ctx = canvas && canvas.getContext('2d');
     if (!ctx) return;
@@ -5656,8 +5719,10 @@
     const vol = 0.45 + 0.55 * (S.music.volume / 100);
 
     const accent = S.accent;
+    const real = !!tap.analyser;
+    if (real) readSoundTap(dt);
     if (S.ui.variant !== 'modern') {
-      renderAurora(ctx, w, hgt, t, dt, beat * vol, vol, accent);
+      renderAurora(ctx, w, hgt, t, dt, real ? tap.hit : beat * vol, vol, accent);
       return;
     }
     const gap = 3;
@@ -5676,7 +5741,10 @@
         0.5 + 0.24 * Math.sin(t * 5.1 + d * 9) + 0.17 * Math.sin(t * 8.3 - d * 17 + i * 0.35) + 0.09 * Math.sin(t * 13.7 + i * 1.9);
       const live = Math.max(0, wave * (1 - d * 0.62) + beat * 0.3 * (1 - d)) * vol;
       const idle = 0.045 + 0.035 * Math.sin(t * 1.6 - d * 5);
-      const target = Math.min(1, idle + (live - idle) * viz.energy);
+      // Real sound: low notes in the middle, high notes towards the edges.
+      const target = real
+        ? Math.min(1, 0.04 + Math.pow(bandLevel(40 * Math.pow(200, d * 0.96), 40 * Math.pow(200, d * 0.96 + 0.05)), 1.6) * 1.15)
+        : Math.min(1, idle + (live - idle) * viz.energy);
       const speed = target > viz.level[i] ? 18 : 7; // fast attack, soft release
       viz.level[i] += (target - viz.level[i]) * (1 - Math.exp(-dt * speed));
       viz.peak[i] = Math.max(viz.level[i], viz.peak[i] - dt * 0.5);
@@ -5693,7 +5761,66 @@
   }
 
   /* Custom Crosshairs (10 Styles) */
+  // Valorant's own geometry: square-ended lines measured from the centre, each with its own outline.
+  function valorantRects(c) {
+    const rects = [];
+    const lines = (enabled, offset, length, vertical, thickness, opacity) => {
+      if (!enabled || !(thickness > 0)) return;
+      const t = Math.round(thickness);
+      const o = Math.round(offset);
+      const odd = t % 2;
+      const side = -Math.floor(t / 2);
+      const len = Math.round(length);
+      const vlen = Math.round(vertical);
+      if (len > 0) rects.push([-o - len, side, len, t, opacity], [o + odd, side, len, t, opacity]);
+      if (vlen > 0) rects.push([side, -o - vlen, t, vlen, opacity], [side, o + odd, t, vlen, opacity]);
+    };
+    lines(c.innerEnabled !== false, c.innerOffset, c.innerLength, c.innerVerticalLength, c.innerThickness, c.innerOpacity);
+    lines(c.outerEnabled === true, c.outerOffset, c.outerLength, c.outerVerticalLength, c.outerThickness, c.outerOpacity);
+    if (c.dot) {
+      const z = Math.round(c.dotSize) || 2;
+      rects.push([-Math.floor(z / 2), -Math.floor(z / 2), z, z, c.dotOpacity]);
+    }
+    return rects;
+  }
+
+  // Side length of the cursor image. The cursor hotspot is exactly half of it.
+  function crosshairBox(c) {
+    if (c.style === 'valorant') {
+      const reach = Math.max(1, ...valorantRects(c).map(([x, y, w, ht]) => Math.max(-x, -y, x + w, y + ht)));
+      return (Math.ceil(reach + (c.outline ? Number(c.outlineWidth) || 0 : 0)) + 2) * 2;
+    }
+    const num = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+    const half = (Number(c.size) || 24) / 2;
+    const gap = Number(c.gap) || 0;
+    const inner = Math.max(0, num(c.innerOffset, gap));
+    const length = Math.max(0, num(c.innerLength, half - gap));
+    const vertical = Math.max(0, num(c.innerVerticalLength, length));
+    const outer = Math.max(0, num(c.outerOffset, inner + length));
+    const outerLength = c.outerEnabled ? Math.max(num(c.outerLength, length), num(c.outerVerticalLength, length)) : 0;
+    const reach = Math.max(half, inner + Math.max(length, vertical), c.outerEnabled ? outer + outerLength : 0);
+    return Math.ceil((reach * 2 + (Number(c.thickness) || 2) + 16) / 2) * 2;
+  }
+
+  function valorantSVG(c) {
+    const box = crosshairBox(c);
+    const m = box / 2;
+    const rects = valorantRects(c);
+    const ow = Number(c.outlineWidth) || 0;
+    let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}" viewBox="0 0 ${box} ${box}" shape-rendering="crispEdges">`;
+    if (c.outline && ow > 0) {
+      for (const [x, y, w, ht] of rects) {
+        out += `<rect x="${m + x - ow / 2}" y="${m + y - ow / 2}" width="${w + ow}" height="${ht + ow}" fill="none" stroke="${c.outlineColor || '#000000'}" stroke-width="${ow}" opacity="${c.outlineOpacity ?? 1}"/>`;
+      }
+    }
+    for (const [x, y, w, ht, opacity] of rects) {
+      out += `<rect x="${m + x}" y="${m + y}" width="${w}" height="${ht}" fill="${c.color}" opacity="${opacity ?? 1}"/>`;
+    }
+    return out + '</svg>';
+  }
+
   function crosshairSVG(c) {
+    if (c.style === 'valorant') return valorantSVG(c);
     const t = Number(c.thickness) || 2;
     const g = Number(c.gap) || 0;
     const half = (Number(c.size) || 24) / 2;
@@ -5708,8 +5835,7 @@
     const outerVerticalLength = Math.max(0, finiteOr(c.outerVerticalLength, outerLength));
     const outerThickness = Math.max(1, finiteOr(c.outerThickness, t));
     const outerOffset = Math.max(0, Number.isFinite(Number(c.outerOffset)) ? Number(c.outerOffset) : innerOffset + innerLength);
-    const maxReach = Math.max(half, innerOffset + innerLength, innerOffset + innerVerticalLength, outerOffset + outerLength, outerOffset + outerVerticalLength);
-    const box = Math.ceil((maxReach * 2 + t + 16) / 2) * 2;
+    const box = crosshairBox(c);
     const m = box / 2;
     const dotR = Math.max(1, (c.dotSize || t) * 0.75);
     const outlineW = Math.max(0, Math.min(8, finiteOr(c.outlineWidth, 2.5)));
@@ -5785,20 +5911,12 @@
 
   const crosshairURI = (c) => 'data:image/svg+xml,' + encodeURIComponent(crosshairSVG(c));
   function cursorCss(c) {
-    const reach = Math.max(
-      (Number(c.size) || 24) / 2,
-      (Number(c.innerOffset) || 0) + (Number(c.innerLength) || 0),
-      (Number(c.innerOffset) || 0) + (Number(c.innerVerticalLength) || 0),
-      c.outerEnabled ? (Number(c.outerOffset) || 0) + (Number(c.outerLength) || 0) : 0,
-      c.outerEnabled ? (Number(c.outerOffset) || 0) + (Number(c.outerVerticalLength) || 0) : 0
-    );
-    const box = Math.ceil((reach * 2 + (Number(c.thickness) || 2) + 16) / 2) * 2;
-    const center = box / 2;
+    const center = crosshairBox(c) / 2;
     return `url("${crosshairURI(c)}") ${center} ${center}, crosshair`;
   }
 
   function sanitizeCrosshair(raw) {
-    const allowedStyles = new Set(['cross', 't-cross', 'circle', 'circle-dot', 'dot', 'cross-dot', 'box', 'box-dot', 'chevron', 'plus']);
+    const allowedStyles = new Set(['cross', 't-cross', 'circle', 'circle-dot', 'dot', 'cross-dot', 'box', 'box-dot', 'chevron', 'plus', 'valorant']);
     const hex = (value, fallback) => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : fallback;
     const n = (value, fallback, min, max) => {
       const parsed = Number(value);
@@ -5849,68 +5967,68 @@
       }
     }
 
-    const tokens = code.split(';').map((part) => part.trim()).filter(Boolean);
-    const primary = {};
-    let insidePrimary = false;
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i];
-      if (token === 'P') {
-        insidePrimary = true;
-        continue;
-      }
-      if (insidePrimary && /^[A-Z]$/.test(token)) break;
-      if (insidePrimary && i + 1 < tokens.length) {
-        primary[token] = tokens[++i];
-      }
-    }
-    if (!Object.keys(primary).length) return null;
+    return parseValorantCode(code);
+  }
 
-    const number = (key, fallback = 0) => {
-      const value = Number(primary[key]);
+  // A Valorant profile code only lists what differs from the game's defaults, so every setting needs one.
+  function parseValorantCode(code) {
+    const tokens = code.split(';').map((part) => part.trim()).filter(Boolean);
+    if (tokens[0] !== '0') return null;
+    const sections = { general: {}, P: {}, A: {}, S: {} };
+    let section = 'general';
+    for (let i = 1; i < tokens.length; i++) {
+      if (tokens[i] === 'P' || tokens[i] === 'A' || tokens[i] === 'S') section = tokens[i];
+      else if (i + 1 < tokens.length) sections[section][tokens[i]] = tokens[++i];
+      else return null; // a key with no value: the code was cut off
+    }
+    const primary = sections.P;
+    const number = (key, fallback) => {
+      const value = Number(primary[key] ?? fallback);
       return Number.isFinite(value) ? value : fallback;
     };
-    const colorMap = ['#ffffff', '#00ff00', '#7fff00', '#ffff00', '#ffff00', '#00ffff', '#ff00ff', '#ff0000'];
-    let color = colorMap[Math.round(number('c', 0))] || '#ffffff';
-    if (String(primary.c) === '8' && /^[0-9a-f]{6,8}$/i.test(String(primary.u || ''))) {
-      color = '#' + String(primary.u).slice(0, 6);
+    const flag = (key, fallback) => number(key, fallback ? 1 : 0) === 1;
+    const colorMap = ['#ffffff', '#00ff00', '#7fff00', '#dfff00', '#ffff00', '#00ffff', '#ff00ff', '#ff0000'];
+    let color = colorMap[number('c', 0)] || '#ffffff';
+    if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(primary.u || '') && (number('c', 0) === 8 || flag('b', false))) {
+      color = '#' + primary.u.slice(0, 6);
     }
-
-    const innerVisible = primary['0b'] == null || primary['0b'] !== '0';
-    const hasOuterSettings = ['1t', '1l', '1v', '1g', '1o', '1a'].some((key) => primary[key] != null);
-    const outerVisible = primary['1b'] != null ? primary['1b'] === '1' : hasOuterSettings;
-    const hasLines = innerVisible || outerVisible;
-    const innerLength = Math.max(number('0l', 0), 0);
-    const innerOffset = Math.max(number('0o', 0), 0);
-    const outerLength = Math.max(number('1l', 0), 0);
-    const outerOffset = Math.max(number('1o', 0), 0);
-    const gap = innerOffset;
-    const style = hasLines ? (number('d', 0) ? 'cross-dot' : 'cross') : (number('d', 0) ? 'dot' : 'cross');
+    const line = (i, length, offset, opacity) => {
+      const horizontal = number(i + 'l', length);
+      const thickness = number(i + 't', 2);
+      return {
+        enabled: flag(i + 'b', true) && thickness > 0 && number(i + 'a', opacity) > 0,
+        length: horizontal,
+        vertical: flag(i + 'g', false) ? number(i + 'v', length) : horizontal,
+        thickness,
+        offset: number(i + 'o', offset),
+        opacity: number(i + 'a', opacity),
+      };
+    };
+    const inner = line('0', 6, 3, 0.8);
+    const outer = line('1', 2, 10, 0.35);
 
     return sanitizeCrosshair({
-      style,
+      style: 'valorant',
       color,
       outlineColor: '#000000',
-      size: Math.max(8, (Math.max(innerOffset + innerLength, outerOffset + outerLength) + 4) * 2),
-      thickness: Math.max(number('0t', 2), number('1t', 0), 1),
-      gap,
-      innerEnabled: innerVisible,
-      innerLength,
-      innerVerticalLength: Math.max(number('0v', innerLength), 0),
-      innerThickness: number('0t', number('t', 2)),
-      innerOffset,
-      innerOpacity: number('0a', 1),
-      outerEnabled: outerVisible,
-      outerLength,
-      outerVerticalLength: Math.max(number('1v', outerLength), 0),
-      outerThickness: number('1t', number('0t', number('t', 2))),
-      outerOffset,
-      outerOpacity: number('1a', 1),
-      outlineWidth: number('t', 2.5),
-      outlineOpacity: number('o', 1),
-      dot: number('d', 0) === 1,
-      dotSize: number('z', 3),
+      innerEnabled: inner.enabled,
+      innerLength: inner.length,
+      innerVerticalLength: inner.vertical,
+      innerThickness: inner.thickness,
+      innerOffset: inner.offset,
+      innerOpacity: inner.opacity,
+      outerEnabled: outer.enabled,
+      outerLength: outer.length,
+      outerVerticalLength: outer.vertical,
+      outerThickness: outer.thickness,
+      outerOffset: outer.offset,
+      outerOpacity: outer.opacity,
+      outline: flag('h', true),
+      outlineWidth: number('t', 1),
+      outlineOpacity: number('o', 0.5),
+      dot: flag('d', false),
+      dotSize: number('z', 2),
       dotOpacity: number('a', 1),
-      outline: primary.h == null ? number('o', 1) > 0 : number('h', 0) === 1,
     });
   }
 
@@ -9643,13 +9761,13 @@ input[type=color] { border: 0; border-radius: 7px; }
 .panel.stats:not(.row) { min-width: 128px; padding: 7px 12px 7px 15px; border-radius: 12px; }
 .panel.stats:not(.row) .v { min-width: 76px; white-space: nowrap; font-size: 17px; line-height: 1.35; text-align: left; }
 .panel.stats:not(.row) .stat + .stat { border-top: 1px solid rgba(255,255,255,0.05); }
-.panel.stats:not(.row)::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: linear-gradient(180deg, transparent, var(--accent), #fff, var(--accent), transparent) 0 0 / 100% 200%; animation: mn-rail 2.2s linear infinite; }
-.panel.stats:not(.row)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: linear-gradient(115deg, transparent 38%, var(--accent) 47%, #dfe9ff 50%, var(--accent) 53%, transparent 62%) 0 0 / 300% 100%; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: mn-sheen 3.6s linear infinite; }
+.panel.stats:not(.row)::before { content: ''; position: absolute; left: 0; top: 0; height: 100%; width: 2px; background: linear-gradient(180deg, transparent, var(--accent), #fff, var(--accent), transparent); will-change: transform; animation: mn-rail 2.2s linear infinite; }
+:host(.open) .panel.stats:not(.row)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: linear-gradient(115deg, transparent 38%, var(--accent) 47%, #dfe9ff 50%, var(--accent) 53%, transparent 62%) 0 0 / 300% 100%; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: mn-sheen 3.6s linear infinite; }
 .panel.stats:not(.row) .stat.ping::after { content: ''; order: -1; width: 13px; height: 10px; margin-left: auto; align-self: center; color: #5b6275; background: linear-gradient(currentColor 0 0) 0 100% / 3px 40%, linear-gradient(currentColor 0 0) 50% 100% / 3px 70%, linear-gradient(currentColor 0 0) 100% 100% / 3px 100%; background-repeat: no-repeat; }
 .panel.stats .stat.ping:has(.good)::after { color: #7dffb0; }
 .panel.stats .stat.ping:has(.ok)::after { color: #ffd166; }
 .panel.stats .stat.ping:has(.bad)::after { color: #ff6b6b; }
-@keyframes mn-rail { to { background-position: 0 200%; } }
+@keyframes mn-rail { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
 @keyframes mn-sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .panel.stats.row:not(.away), :host(.open) .panel.stats.row { display: flex; align-items: center; gap: 12px; padding: 5px 14px 5px 11px; border-radius: 999px; }
 .panel.stats.row::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: mn-beat 1.6s ease-in-out infinite; }
@@ -9679,7 +9797,7 @@ input[type=color] { border: 0; border-radius: 7px; }
 
   /* UI 2 (Modern): overrides layered on top of the Classic styles */
   const MODERN_CSS = `
-.panel, .panel.replay-hud { background: rgba(12,10,18,0.78); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-left: 3px solid var(--accent); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+.panel, .panel.replay-hud { background: rgba(12,10,18,0.84); border: 1px solid rgba(255,255,255,0.08); border-left: 3px solid var(--accent); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
 :host(.glow) .panel { box-shadow: 0 8px 24px rgba(0,0,0,0.45), 0 0 18px color-mix(in srgb, var(--accent) 42%, transparent); }
 .backdrop { background: radial-gradient(ellipse at center, rgba(24,10,34,0.55), rgba(5,3,10,0.8)); backdrop-filter: blur(4px); }
 .win { grid-template-columns: 200px 1fr; color: #ecebf1; background: rgba(14,12,20,0.98); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; box-shadow: 0 30px 90px rgba(0,0,0,0.7), 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
@@ -10302,7 +10420,7 @@ body.pl-wp-active #background::after {
   z-index: 2;
   pointer-events: none;
   transform-origin: top left;
-  transform: scale(calc(var(--scale, 1) * var(--ui-scale, 1)));
+  transform: scale(calc(var(--scale, 1) * var(--ui-scale, 1) * var(--size, 1)));
   opacity: var(--opacity, 1);
   background: rgba(0, 0, 0, 0.5);
   border: 2px solid rgba(0, 0, 0, 0.45);
@@ -10319,6 +10437,9 @@ body.pl-wp-active #background::after {
 }
 .panel.away { display: none; }
 .panel.stats.row:not(.away), :host(.open) .panel.stats.row { display: flex; gap: 14px; }
+.grip { display: none; position: absolute; right: 2px; bottom: 2px; width: 11px; height: 11px; cursor: nwse-resize; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); border-radius: 0 0 6px 0; }
+:host(.open) .grip { display: block; }
+.panel.stats.nobars .stat.ping::after { display: none !important; }
 .ui-scales { display: flex; flex-wrap: wrap; gap: 4px; }
 .content .hint { font-size: 11.5px; }
 .ui-scale-row { flex-wrap: wrap; }
@@ -11017,6 +11138,8 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         { type: 'toggle', path: 'hud.lowHpAlert', label: 'Low HP warning vignette', hint: 'Red pulsing screen vignette below 25% HP' },
         { section: 'Overlay Customization' },
         { type: 'toggle', path: 'hud.statsVertical', label: 'Vertical counter box', hint: 'Turn off to put FPS, ping and timers side by side' },
+        { type: 'slider', path: 'hud.statsSize', label: 'Counter box size', min: 60, max: 250, step: 5, unit: '%' },
+        { type: 'toggle', path: 'hud.pingBars', label: 'Ping signal bars', hint: 'The three little lines next to the ping (Midnight, vertical box)' },
         { type: 'slider', path: 'hud.scale', label: 'HUD scale', min: 60, max: 160, step: 5, unit: '%' },
         { type: 'slider', path: 'hud.opacity', label: 'HUD opacity', min: 30, max: 100, step: 5, unit: '%' },
       ],
@@ -11168,8 +11291,19 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.7',
+              version: '2.9.8',
               date: 'Current',
+              title: 'Real sound, resizing and Valorant codes',
+              items: [
+                'The visualizer can follow the real sound (Music tab, "Turn on").',
+                'Resize the FPS and ping box, and switch off the ping bars.',
+                'Valorant crosshair codes import properly.',
+                'Less work while you play.',
+              ],
+            },
+            {
+              version: '2.9.7',
+              date: 'Previous',
               title: 'UI scale and a new visualizer',
               items: [
                 'The FPS and ping box is vertical by default; side by side is still an option in HUD.',
@@ -11610,6 +11744,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
             ['box-dot', 'Box + Center Dot'],
             ['chevron', 'Chevron (Arrow)'],
             ['plus', 'Tight Plus (0 Gap)'],
+            ['valorant', 'Valorant (lines and dot sliders)'],
           ],
         },
         { type: 'color', path: 'crosshair.color', label: 'Crosshair color' },
@@ -12149,7 +12284,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         placeholder: 'Paste a Valorant or Danonane crosshair code…',
         style: 'width:100%; min-width:0; margin-bottom:7px;',
       });
-      const status = h('div', { class: 'hint', style: 'margin-bottom:7px;' }, 'Valorant movement/error settings are approximated to the supported reticle controls.');
+      const status = h('div', { class: 'hint', style: 'margin-bottom:7px;' }, 'Valorant codes keep their lines, dot, outline and colour. Movement and firing spread are not animated.');
       const applyBtn = h('button', { class: 'btn', style: 'padding:6px 10px;' }, '📥 Apply Code');
       applyBtn.addEventListener('click', () => {
         const next = parseCrosshairCode(input.value);
@@ -12249,7 +12384,12 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       const searchRow = h('div', { style: 'display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;' }, ui.musicSearchInput, ui.musicSearchPlaylist, searchBtn);
       const searchBox = h('div', { style: 'padding:9px 10px; margin-top:8px; border-radius:8px; background:rgba(0,0,0,.22);' }, h('div', { style: 'font-size:12px;font-weight:700;margin-bottom:2px;' }, '🎵 Search music'), searchRow, ui.musicSearchStatus, ui.musicSearchResults);
 
-      return h('div', {}, topCard, ui.visualizerCanvas, seekRow, ctrls, inputRow, searchBox);
+      const tapRow = h('div', { class: 'row viz-tap' },
+        h('div', { class: 'lbl' },
+          h('div', { class: 't' }, 'React to the real sound'),
+          h('div', { class: 'hint' }, tap.stream ? 'Listening to this tab (game sounds too).' : 'Your browser asks to share this tab: keep "Also share tab audio" on. Nothing is recorded or sent.')),
+        h('button', { class: 'btn' + (tap.stream ? ' active' : ''), onclick: () => (tap.stream ? stopSoundTap() : startSoundTap()) }, tap.stream ? 'Stop' : 'Turn on'));
+      return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);
     }
 
     if (r.type === 'advancedTelemetry') {
@@ -12713,8 +12853,8 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         const curText = opt.textContent || '';
         const stripIdx = curText.lastIndexOf(' · ');
         if (stripIdx !== -1 && /\d+\s*ms$/.test(curText.slice(stripIdx + 3))) {
-          opt.dataset.plOrig = curText.slice(0, stripIdx);
-        } else {
+          if (opt.dataset.plOrig !== curText.slice(0, stripIdx)) opt.dataset.plOrig = curText.slice(0, stripIdx);
+        } else if (opt.dataset.plOrig !== curText) {
           opt.dataset.plOrig = curText;
         }
 
@@ -13963,6 +14103,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
   }
 
   // Midnight: a changed counter drops into place.
+  const clockFormat = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' });
   function setStat(el, text) {
     if (el.textContent === text) return;
     el.textContent = text;
@@ -14009,6 +14150,43 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     });
   }
 
+  // The grip in the counter box's corner (shown while the menu is open) drags it bigger or smaller.
+  function makeResizable(grip, panel) {
+    grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation(); // not a drag of the whole box
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startSize = S.hud.statsSize;
+      const rect = panel.getBoundingClientRect();
+      try {
+        grip.setPointerCapture(e.pointerId);
+      } catch (_) {}
+      const move = (ev) => {
+        const grow = Math.max((rect.width + ev.clientX - startX) / rect.width, (rect.height + ev.clientY - startY) / rect.height);
+        S.hud.statsSize = Math.round(clamp(startSize * grow, 60, 250));
+        panel.style.setProperty('--size', String(S.hud.statsSize / 100));
+      };
+      const up = () => {
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', up);
+        grip.removeEventListener('pointercancel', up);
+        save();
+        if (menuOpen && activeTab === 'hud') renderTab();
+      };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up);
+      grip.addEventListener('pointercancel', up);
+    });
+    grip.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      S.hud.statsSize = 100;
+      panel.style.setProperty('--size', '1');
+      save();
+      if (menuOpen && activeTab === 'hud') renderTab();
+    });
+  }
+
   /* Apply All Settings */
   function applyAll() {
     applyCss();
@@ -14020,6 +14198,8 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     root.style.setProperty('--scale', String(S.hud.scale / 100));
     root.style.setProperty('--ui-scale', String(clamp(S.ui.scale || 100, 50, 200) / 100));
     ui.stats.classList.toggle('row', !S.hud.statsVertical);
+    ui.stats.classList.toggle('nobars', !S.hud.pingBars);
+    ui.stats.style.setProperty('--size', String(clamp(S.hud.statsSize || 100, 60, 250) / 100));
     root.style.setProperty('--opacity', String(S.hud.opacity / 100));
 
     ui.fps.row.hidden = !S.hud.fps;
@@ -14083,7 +14263,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     }
 
     setStat(ui.match.v, net.matchStart ? fmtTime((performance.now() - net.matchStart) / 1000) : '--:--');
-    setStat(ui.clock.v, new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    if (S.hud.clock) setStat(ui.clock.v, clockFormat.format(new Date()));
 
     refreshCpsInstant();
     if (music.playing || (menuOpen && activeTab === 'music') || S.hud.musicHud || S.music.showVideo) updateMusicUI();
@@ -14170,8 +14350,9 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
 
   function updateSpectatorCard(hp, avgBoost) {
     if (!ui.specCard) return;
-    const isSpectating = isCurrentlySpectating();
-    const showCard = S.hud.spectatorCard && !!net.gameWs && (isSpectating || menuOpen);
+    const wanted = S.hud.spectatorCard && !!net.gameWs;
+    const isSpectating = wanted && isCurrentlySpectating();
+    const showCard = wanted && (isSpectating || menuOpen);
     ui.specCard.hidden = !showCard;
     if (!showCard) return;
 
@@ -16194,25 +16375,28 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
 
     const onTrack = (e) => {
       emoteNet.mx = e.clientX; emoteNet.my = e.clientY;
+      const listening = S.emoteSfx.enabled && S.emoteSfx.linkWheel && !!net.gameWs && !replay.active && !menuOpen && !vanillaModalOpen;
       if (e.type === 'pointerdown' || e.type === 'mousedown') { emoteNet.lastDownBtn = e.button; emoteNet.lastDownAt = Date.now(); try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {} }
-      else if (e.type === 'pointermove' || e.type === 'mousemove') {
-        const now = performance.now();
-        if (now - emoteNet.lastSnapMoveAt >= 32) {
-          emoteNet.lastSnapMoveAt = now;
-          try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {}
-        }
-      }
       if (e.button === 2 && (e.type === 'pointerdown' || e.type === 'mousedown')) {
         emoteNet.rmbDownX = e.clientX; emoteNet.rmbDownY = e.clientY; emoteNet.rmbDownAt = Date.now();
       }
-      if (!S.emoteSfx.enabled || !S.emoteSfx.linkWheel || !net.gameWs || replay.active || menuOpen || vanillaModalOpen) return;
+      if (!listening) return;
+      const moving = e.type === 'pointermove';
+      if (moving) {
+        const now = performance.now();
+        if (now - emoteNet.lastSnapMoveAt < 32) return;
+        emoteNet.lastSnapMoveAt = now;
+      }
       const w = findActiveGameEmoteWheel();
-      if (w) updateWheelHoverState(w);
+      if (!w) return;
+      if (moving) {
+        try { snapEmoteAtPoint(e.clientX, e.clientY); } catch (_) {}
+      }
+      updateWheelHoverState(w);
     };
     window.addEventListener('pointerdown', onTrack, { capture: true, passive: true });
     window.addEventListener('mousedown', onTrack, { capture: true, passive: true });
     window.addEventListener('pointermove', onTrack, { capture: true, passive: true });
-    window.addEventListener('mousemove', onTrack, { capture: true, passive: true });
 
     const onRelease = (e) => {
       emoteNet.mx = e.clientX; emoteNet.my = e.clientY;
@@ -16477,7 +16661,9 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     ui.ping.row.classList.add('ping');
     ui.match = statRow('MATCH');
     ui.clock = statRow('TIME');
-    ui.stats = h('div', { class: 'panel stats' }, ui.fps.row, ui.ping.row, ui.match.row, ui.clock.row);
+    const statsGrip = h('div', { class: 'grip', title: 'Drag to resize, double-click to reset' });
+    ui.stats = h('div', { class: 'panel stats' }, ui.fps.row, ui.ping.row, ui.match.row, ui.clock.row, statsGrip);
+    makeResizable(statsGrip, ui.stats);
 
     ui.kW = h('div', { class: 'key w' }, 'W');
     ui.kA = h('div', { class: 'key a' }, 'A');
@@ -16833,10 +17019,18 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
 
     win.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
     // Midnight: the soft light in the window follows the pointer.
+    let light = null;
     win.addEventListener('pointermove', (e) => {
-      const r = win.getBoundingClientRect();
-      win.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
-      win.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
+      if (S.ui.variant === 'modern') return;
+      const queued = light;
+      light = e;
+      if (queued) return; // one update per frame is enough
+      requestAnimationFrame(() => {
+        const r = win.getBoundingClientRect();
+        win.style.setProperty('--mx', ((light.clientX - r.left) / r.width) * 100 + '%');
+        win.style.setProperty('--my', ((light.clientY - r.top) / r.height) * 100 + '%');
+        light = null;
+      });
     }, { passive: true });
     ui.playlistModal.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
 
