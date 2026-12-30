@@ -185,8 +185,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.10',
+              version: '2.9.11',
               date: 'Current',
+              title: 'A visualizer that moves',
+              items: [
+                'New bar visualizer that jumps with the beat.',
+                'Quiet songs move as much as loud ones.',
+              ],
+            },
+            {
+              version: '2.9.10',
+              date: 'Previous',
               title: 'Built-in real sound',
               items: [
                 'The visualizer follows the real song with loader 3.1.0; no extra script.',
