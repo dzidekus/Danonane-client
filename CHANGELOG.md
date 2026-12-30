@@ -2,6 +2,11 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.6 (beta)
+- Midnight is smaller and tighter, with much more motion and a slim FPS and ping bar.
+- Modern is now UI 1 and Midnight is UI 2 (keys 1 and 2 on the startup screen follow).
+- An info button on the startup screen describes each style.
+
 ## 2.9.5 (beta)
 - UI 1 is redesigned and renamed to Midnight: icon sidebar, grouped settings and a new blue theme. If you were on its old green, it switches to blue once; you can pick green again in Settings.
 - Fixed the emote list being unstyled in UI 1.

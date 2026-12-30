@@ -53,7 +53,8 @@ try {
 } catch (_) {}
 
 // The client treats the site root as the game's main menu.
-const source = new URL('client.js', location.href).href;
+// the hour in the address stops a browser running an old copy for long
+const source = new URL('client.js?' + Math.floor(Date.now() / 3600000), location.href).href;
 if (window !== parent) {
   try { history.replaceState(null, '', '/'); } catch (_) {}
 }
@@ -75,6 +76,13 @@ setInterval(() => {
   const active = menuShadow()?.querySelector('.tab.active');
   if (active && isOpen()) parent.postMessage({ showing: active.textContent.trim() }, location.origin);
 }, 400);
+// The page follows the style and colour chosen in the menu.
+setInterval(() => {
+  const host = document.getElementById('Danonane-root');
+  if (!host) return;
+  const theme = { modern: host.classList.contains('ui-modern'), accent: getComputedStyle(host).getPropertyValue('--accent').trim() };
+  parent.postMessage({ theme }, location.origin);
+}, 300);
 document.getElementById('reopen').addEventListener('click', () => { if (!isOpen()) toggleMenu(); });
 
 addEventListener('message', (e) => {

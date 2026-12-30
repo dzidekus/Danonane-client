@@ -182,8 +182,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.5',
+              version: '2.9.6',
               date: 'Current',
+              title: 'Compact, animated Midnight',
+              items: [
+                'Midnight is smaller and tighter, with much more motion and a slim counter bar.',
+                'Modern is now UI 1 and Midnight is UI 2, with an info button for each on the startup screen.',
+              ],
+            },
+            {
+              version: '2.9.5',
+              date: 'Previous',
               title: 'Midnight UI',
               items: [
                 'UI 1 is redesigned and renamed to Midnight: icon sidebar, grouped settings and a blue theme.',
@@ -852,7 +861,7 @@
 
     if (r.type === 'uiVariant') {
       const wrap = h('div', { class: 'ctl' });
-      for (const [id, name] of [['classic', 'UI 1 · Midnight'], ['modern', 'UI 2 · Modern']]) {
+      for (const [id, name] of [['modern', 'UI 1 · Modern'], ['classic', 'UI 2 · Midnight']]) {
         wrap.append(h('button', {
           class: 'btn' + (S.ui.variant === id ? ' active' : ''),
           onclick: () => {

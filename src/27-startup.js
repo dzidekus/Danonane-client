@@ -39,6 +39,12 @@
 .modern .mock i { border-radius: 6px; background: #231f2c; }
 .modern .mock > div:first-child i:nth-child(2) { background: #ff4fa3; }
 .modern .mock > div:last-child i { background: #1a1722; }
+.boot-option { position: relative; display: flex; }
+.boot-option > .boot-choice { flex: 1; }
+.boot-info { all: unset; box-sizing: border-box; position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; font: italic 700 13px Georgia, serif; color: #fff; background: #151a26; border: 1px solid rgba(255,255,255,0.35); transition: scale 0.18s cubic-bezier(0.3,1.8,0.5,1), background 0.15s; }
+.boot-info:hover, .boot-info:focus-visible { scale: 1.2; background: #4f7cff; }
+.boot-about { margin-top: 12px; padding: 10px 14px; text-align: left; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.75); background: #11141d; border: 1px solid #232838; border-radius: 8px; animation: boot-pop 0.3s ease; }
+.boot-about b { display: block; color: #fff; }
 .boot-name { font-size: 16px; font-weight: 800; }
 .boot-desc { font-size: 12px; color: rgba(255,255,255,0.5); }
 .boot-remember { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 16px; font-size: 12px; color: rgba(255,255,255,0.6); cursor: pointer; }
@@ -53,7 +59,7 @@
     // No fake loading screen: with the picker off, go straight to the saved UI without blocking the page.
     if (!S.ui.askVariant) {
       setVariant(S.ui.variant);
-      toast(`${S.ui.variant === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
+      toast(`${S.ui.variant === 'modern' ? 'UI 1' : 'UI 2'} loaded · Press ${keyName(S.menuKey)} for settings`);
       showWhatsNew(shadow);
       return;
     }
@@ -77,7 +83,7 @@
       overlay.classList.add('out');
       setTimeout(() => overlay.remove(), 400);
       showWhatsNew(shadow);
-      toast(`${id === 'modern' ? 'UI 2' : 'UI 1'} loaded · Press ${keyName(S.menuKey)} for settings`);
+      toast(`${id === 'modern' ? 'UI 1' : 'UI 2'} loaded · Press ${keyName(S.menuKey)} for settings`);
     };
 
     const showPicker = () => {
@@ -93,22 +99,36 @@
           },
         }, h('div', { class: 'mock' }, side, body), h('div', { class: 'boot-name' }, name), h('div', { class: 'boot-desc' }, desc));
       };
-      const one = choice('classic', 'Load UI 1', 'Midnight');
-      const two = choice('modern', 'Load UI 2', 'Modern dark glass');
+      const about = h('div', { class: 'boot-about', hidden: true });
+      const withInfo = (card, name, text) => h('div', { class: 'boot-option' }, card,
+        h('button', {
+          class: 'boot-info', title: 'About ' + name, 'aria-label': 'About ' + name,
+          onclick: () => {
+            const open = about.hidden || about.dataset.name !== name;
+            about.hidden = !open;
+            about.dataset.name = name;
+            about.replaceChildren(h('b', {}, name), h('span', {}, text));
+          },
+        }, 'i'));
+      const one = choice('modern', 'Load UI 1', 'Modern');
+      const two = choice('classic', 'Load UI 2', 'Midnight');
       stage.replaceWith(
         h('div', { class: 'boot-stage' },
-          h('div', { class: 'boot-choices' }, one, two),
+          h('div', { class: 'boot-choices' },
+            withInfo(one, 'Modern', 'The intended Danonane look: dark glass, soft glow and roomy settings that are easy to read.'),
+            withInfo(two, 'Midnight', 'Minimalistic and compact: a smaller window, tighter settings, a slim counter bar and lots of motion.')),
+          about,
           h('label', { class: 'boot-remember' }, remember, "Remember my choice (change it later in Settings)"))
       );
       onKey = (e) => {
         let id = null;
-        if (e.code === 'Digit1' || e.code === 'Numpad1') id = 'classic';
-        else if (e.code === 'Digit2' || e.code === 'Numpad2') id = 'modern';
+        if (e.code === 'Digit1' || e.code === 'Numpad1') id = 'modern';
+        else if (e.code === 'Digit2' || e.code === 'Numpad2') id = 'classic';
         else if (e.code === 'Escape') id = S.ui.variant;
         if (!id) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        (id === 'modern' ? two : one).click();
+        (id === 'modern' ? one : two).click();
       };
       window.addEventListener('keydown', onKey, true);
     };
