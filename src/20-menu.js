@@ -167,7 +167,7 @@
         {
           type: 'buttons', label: 'Playlist Manager',
           buttons: [
-            { text: '📑 Open Playlist Manager GUI', run: () => setPlaylistModal(true) },
+            { text: 'Open playlist manager', run: () => setPlaylistModal(true) },
           ],
         },
         { type: 'note', text: 'Search YouTube music below, then add or play results directly from the client.' },
@@ -185,8 +185,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.8',
+              version: '2.9.9',
               date: 'Current',
+              title: 'Cleaner controls, no tab sharing',
+              items: [
+                'Midnight has new buttons, sliders and a tidier playlist manager.',
+                'The visualizer follows the real song with the optional helper script, without sharing your tab.',
+              ],
+            },
+            {
+              version: '2.9.8',
+              date: 'Previous',
               title: 'Real sound, resizing and Valorant codes',
               items: [
                 'The visualizer can follow the real sound (Music tab, "Turn on").',
@@ -344,7 +353,7 @@
               items: [
                 'Faster page load: the fake 2-second loading screen is gone. With "Ask which UI to load" off there is no loading screen at all, and with it on the UI picker appears immediately.',
                 'Saved replays, the custom kill sound and the server ping checks now load after the page is idle instead of competing with the game while it loads.',
-                'Playlists can be saved to a file (💾 File) and loaded from one (📂 File) in the playlist window, next to the share code buttons.',
+                'Playlists can be saved to a file (Save file) and loaded from one (Open file) in the playlist window, next to the share code buttons.',
                 'Copy Share Code no longer says it copied when the browser blocked the clipboard. All copy buttons now try the clipboard, then a fallback, then show a prompt so you can copy by hand.',
                 'Importing a share code or file skips broken tracks, rejects bad codes before saving anything and trims overly long names.',
                 'Copy diagnostics now hides private info (wallpaper link, playlists, chess name, emote room code, game ids) so it is safe to paste in a bug report.',
@@ -1223,23 +1232,23 @@
       ui.tabMTime = h('div', { style: 'font-size:11px; min-width:70px; text-align:right;' }, '00:00 / 00:00');
       const seekRow = h('div', { style: 'display:flex; align-items:center; gap:8px; margin-bottom:8px;' }, ui.tabMSeek, ui.tabMTime);
 
-      const prevBtn = h('button', { class: 'btn' }, '⏮');
+      const prevBtn = setLabel(h('button', { class: 'btn', title: 'Previous' }), 'prev');
       prevBtn.addEventListener('click', () => prevTrack());
 
-      ui.tabMPlayBtn = h('button', { class: 'btn', style: 'padding: 6px 16px;' }, music.playing ? '⏸ Pause' : '▶ Play');
+      ui.tabMPlayBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 16px;' }), music.playing ? 'pause' : 'play', music.playing ? 'Pause' : 'Play');
       ui.tabMPlayBtn.addEventListener('click', () => togglePlayPause());
 
-      const nextBtn = h('button', { class: 'btn' }, '⏭');
+      const nextBtn = setLabel(h('button', { class: 'btn', title: 'Next' }), 'next');
       nextBtn.addEventListener('click', () => nextTrack());
 
-      ui.tabMLoopBtn = h('button', { class: 'btn' + (S.music.loop ? ' active' : '') }, '🔁 Loop');
+      ui.tabMLoopBtn = setLabel(h('button', { class: 'btn' + (S.music.loop ? ' active' : '') }), 'loop', 'Loop');
       ui.tabMLoopBtn.addEventListener('click', () => {
         S.music.loop = !S.music.loop;
         ui.tabMLoopBtn.classList.toggle('active', S.music.loop);
         save();
       });
 
-      const videoBtn = h('button', { class: 'btn' }, '📺 Video');
+      const videoBtn = setLabel(h('button', { class: 'btn' }), 'video', 'Video');
       videoBtn.addEventListener('click', () => {
         S.music.showVideo = !S.music.showVideo;
         updateMusicUI();
@@ -1249,14 +1258,14 @@
       const ctrls = h('div', { style: 'display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:12px;' }, prevBtn, ui.tabMPlayBtn, nextBtn, ui.tabMLoopBtn, videoBtn);
 
       const clientInput = h('input', { type: 'text', placeholder: 'Paste YouTube link or Video ID…', style: 'flex:1;' });
-      const addBtn = h('button', { class: 'btn', style: 'padding: 6px 12px;' }, '➕ Add');
+      const addBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 12px;' }), 'plus', 'Add');
       addBtn.addEventListener('click', () => {
         if (clientInput.value) {
           addTrackToActivePlaylist(clientInput.value, false);
           clientInput.value = '';
         }
       });
-      const playNowBtn = h('button', { class: 'btn', style: 'padding: 6px 12px;' }, '▶ Play Now');
+      const playNowBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 12px;' }), 'play', 'Play now');
       playNowBtn.addEventListener('click', () => {
         if (clientInput.value) {
           addTrackToActivePlaylist(clientInput.value, true);
@@ -1270,19 +1279,23 @@
       refreshMusicSearchPlaylists();
       ui.musicSearchStatus = h('div', { class: 'hint', style: 'margin:6px 0;' }, 'Search results stay inside the client. Choose a playlist before pressing Add.');
       ui.musicSearchResults = h('div', { style: 'max-height:260px; overflow-y:auto;' });
-      const searchBtn = h('button', { class: 'btn', style: 'padding:6px 10px;' }, '🔎 Search');
+      const searchBtn = setLabel(h('button', { class: 'btn', style: 'padding:6px 10px;' }), 'search', 'Search');
       searchBtn.addEventListener('click', () => searchMusic(ui.musicSearchInput.value));
       ui.musicSearchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') searchBtn.click();
       });
       const searchRow = h('div', { style: 'display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;' }, ui.musicSearchInput, ui.musicSearchPlaylist, searchBtn);
-      const searchBox = h('div', { style: 'padding:9px 10px; margin-top:8px; border-radius:8px; background:rgba(0,0,0,.22);' }, h('div', { style: 'font-size:12px;font-weight:700;margin-bottom:2px;' }, '🎵 Search music'), searchRow, ui.musicSearchStatus, ui.musicSearchResults);
+      const searchBox = h('div', { style: 'padding:9px 10px; margin-top:8px; border-radius:8px; background:rgba(0,0,0,.22);' }, h('div', { style: 'font-size:12px;font-weight:700;margin-bottom:2px;' }, 'Search music'), searchRow, ui.musicSearchStatus, ui.musicSearchResults);
 
-      const tapRow = h('div', { class: 'row viz-tap' },
-        h('div', { class: 'lbl' },
-          h('div', { class: 't' }, 'React to the real sound'),
-          h('div', { class: 'hint' }, tap.stream ? 'Listening to this tab (game sounds too).' : 'Your browser asks to share this tab: keep "Also share tab audio" on. Nothing is recorded or sent.')),
-        h('button', { class: 'btn' + (tap.stream ? ' active' : ''), onclick: () => (tap.stream ? stopSoundTap() : startSoundTap()) }, tap.stream ? 'Stop' : 'Turn on'));
+      const tapHint = h('div', { class: 'hint' });
+      const tapBtn = h('button', { class: 'btn', onclick: () => window.open(HELPER_URL, '_blank', 'noopener') }, 'Get helper');
+      const tapRow = h('div', { class: 'row viz-tap' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'React to the real song'), tapHint), tapBtn);
+      ui.vizStatus = () => {
+        const on = hearing();
+        tapHint.textContent = on ? 'The visualizer is following the song.' : 'Install the small helper script, reload, then play a song. No tab sharing.';
+        tapBtn.hidden = on;
+      };
+      ui.vizStatus();
       return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);
     }
 
@@ -1393,6 +1406,7 @@
         input.value = getPath(S, r.path);
         const show = () => (val.textContent = input.value + (r.unit || ''));
         show();
+        paintRange(input);
         input.addEventListener('input', () => {
           show();
           commit(r.path, Number(input.value));
@@ -1714,6 +1728,7 @@
     ui.debugOverview = null;
     ui.debugActivity = null;
     for (const r of tab.rows) ui.content.append(buildRow(r));
+    ui.content.querySelectorAll('input[type=range]').forEach(paintRange);
     for (const [id, btn] of Object.entries(ui.tabBtns)) btn.classList.toggle('active', id === activeTab);
     ui.content.scrollTop = scroll;
     ui.content.classList.remove('enter');

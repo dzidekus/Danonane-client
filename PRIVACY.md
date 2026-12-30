@@ -40,7 +40,7 @@ Game console output can occasionally include details you would not want to share
 
 - **Local map capture and PNG export:** Capturing match map snapshots and exporting Match Review map images run entirely locally in your browser and make no external network requests.
 
-- **Tab audio (optional):** If you press "Turn on" for "React to the real sound" in the Music tab, your browser asks you to share the tab. The sound is only measured to draw the visualizer. It is not recorded, saved or sent anywhere, and it stops when you press Stop or close the page.
+- **Visualizer helper (optional):** If you install `Danonane-Visualizer-Helper.user.js`, it runs inside the embedded YouTube player and passes loudness numbers to the client on survev.io while the visualizer is on screen. No audio is recorded, saved or sent anywhere.
 
 - **Third-party media embeds:** Using the optional YouTube music player loads content from YouTube subject to YouTube's own privacy policy.
 

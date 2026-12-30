@@ -262,11 +262,11 @@
     ui.hudMThumb = h('img', { class: 'hud-mthumb', src: '', style: 'display:none;' });
     ui.hudMTitle = h('div', { class: 'hud-mtitle' }, 'No Track');
     ui.hudMTime = h('div', { class: 'hud-mtime' }, '00:00 / 00:00');
-    ui.hudMPrev = h('button', { class: 'hud-mbtn', title: 'Previous' }, '⏮');
+    ui.hudMPrev = setLabel(h('button', { class: 'hud-mbtn', title: 'Previous' }), 'prev');
     ui.hudMPrev.addEventListener('click', (e) => { e.stopPropagation(); prevTrack(); });
-    ui.hudMBtn = h('button', { class: 'hud-mbtn', title: 'Play / Pause' }, '▶');
+    ui.hudMBtn = setLabel(h('button', { class: 'hud-mbtn', title: 'Play / Pause' }), 'play');
     ui.hudMBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePlayPause(); });
-    ui.hudMNext = h('button', { class: 'hud-mbtn', title: 'Next' }, '⏭');
+    ui.hudMNext = setLabel(h('button', { class: 'hud-mbtn', title: 'Next' }), 'next');
     ui.hudMNext.addEventListener('click', (e) => { e.stopPropagation(); nextTrack(); });
 
     ui.hudMusic = h(
@@ -295,7 +295,7 @@
     makeDraggable(ui.liveFeed, 'liveFeed');
 
     /* Dedicated Playlist Manager GUI Modal */
-    const plHeadTitle = h('h3', {}, '📑 PLAYLIST MANAGER');
+    const plHeadTitle = h('h3', {}, 'Playlist manager');
     ui.plCloseBtn = h('button', { class: 'x' }, '✕');
     ui.plCloseBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -312,7 +312,7 @@
       playTrackByIndex(0);
     });
 
-    const newPlBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '➕');
+    const newPlBtn = setLabel(h('button', { class: 'btn pl-icon' }), 'plus');
     newPlBtn.title = 'Create New Playlist';
     newPlBtn.addEventListener('click', () => {
       const name = window.prompt('Enter new playlist name:');
@@ -325,7 +325,7 @@
       renderPlaylistModal();
     });
 
-    const renamePlBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '✏️');
+    const renamePlBtn = setLabel(h('button', { class: 'btn pl-icon' }), 'edit');
     renamePlBtn.title = 'Rename Current Playlist';
     renamePlBtn.addEventListener('click', () => {
       const pl = getActivePlaylist();
@@ -336,15 +336,15 @@
       renderPlaylistModal();
     });
 
-    const sharePlBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '☁️ Share');
+    const sharePlBtn = setLabel(h('button', { class: 'btn pl-tool' }), 'share', 'Share code');
     sharePlBtn.title = 'Share Playlist Code';
     sharePlBtn.addEventListener('click', () => exportPlaylistShareCode());
 
-    const importPlBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '📥 Import');
+    const importPlBtn = setLabel(h('button', { class: 'btn pl-tool' }), 'paste', 'Paste code');
     importPlBtn.title = 'Import Playlist Code';
     importPlBtn.addEventListener('click', () => importPlaylistShareCode());
 
-    const exportFileBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '💾 File');
+    const exportFileBtn = setLabel(h('button', { class: 'btn pl-tool' }), 'save', 'Save file');
     exportFileBtn.title = 'Download this playlist as a file';
     exportFileBtn.addEventListener('click', () => exportPlaylistFile());
 
@@ -354,11 +354,11 @@
       if (f) importPlaylistFile(f);
       ui.playlistFileInput.value = '';
     });
-    const importFileBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '📂 File');
+    const importFileBtn = setLabel(h('button', { class: 'btn pl-tool' }), 'folder', 'Open file');
     importFileBtn.title = 'Import a playlist from a file';
     importFileBtn.addEventListener('click', () => ui.playlistFileInput.click());
 
-    const delPlBtn = h('button', { class: 'btn danger', style: 'padding: 4px 8px; font-size: 11px;' }, '🗑');
+    const delPlBtn = setLabel(h('button', { class: 'btn danger pl-icon' }), 'trash');
     delPlBtn.title = 'Delete Playlist';
     delPlBtn.addEventListener('click', () => {
       if (S.music.playlists.length <= 1) {
@@ -378,7 +378,7 @@
       }
     });
 
-    const clearTracksBtn = h('button', { class: 'btn danger', style: 'padding: 4px 8px; font-size: 11px;' }, 'Clear Tracks');
+    const clearTracksBtn = setLabel(h('button', { class: 'btn danger pl-tool' }), 'trash', 'Clear');
     clearTracksBtn.title = 'Remove every track from the current playlist';
     clearTracksBtn.addEventListener('click', () => {
       const pl = getActivePlaylist();
@@ -392,11 +392,12 @@
       updateMusicUI();
     });
 
-    const playFirstBtn = h('button', { class: 'btn', style: 'padding: 4px 8px; font-size: 11px;' }, '▶ Play');
+    const playFirstBtn = setLabel(h('button', { class: 'btn pl-play' }), 'play', 'Play');
     playFirstBtn.title = 'Play the first track in the current playlist';
     playFirstBtn.addEventListener('click', () => playTrackByIndex(0));
 
-    const plTopBar = h('div', { class: 'pl-top-bar' }, ui.plSelect, playFirstBtn, newPlBtn, renamePlBtn, sharePlBtn, importPlBtn, exportFileBtn, importFileBtn, ui.playlistFileInput, clearTracksBtn, delPlBtn);
+    const plTopBar = h('div', { class: 'pl-top-bar' }, ui.plSelect, playFirstBtn, newPlBtn, renamePlBtn, delPlBtn);
+    const plTools = h('div', { class: 'pl-tools' }, sharePlBtn, importPlBtn, exportFileBtn, importFileBtn, ui.playlistFileInput, clearTracksBtn);
 
     ui.plSearch = h('input', { type: 'search', placeholder: 'Search this playlist…', autocomplete: 'off' });
     ui.plSummary = h('span', { class: 'pl-summary' }, '0 tracks');
@@ -407,14 +408,14 @@
     const plSearchRow = h('div', { class: 'pl-search-row' }, ui.plSearch, ui.plSummary);
 
     const trackInput = h('input', { type: 'text', placeholder: 'Paste YouTube link or Video ID…', style: 'flex: 1;' });
-    const addTrackBtn = h('button', { class: 'btn', style: 'padding: 6px 12px;' }, '➕ Add');
+    const addTrackBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 12px;' }), 'plus', 'Add');
     addTrackBtn.addEventListener('click', () => {
       if (trackInput.value) {
         addTrackToActivePlaylist(trackInput.value, false);
         trackInput.value = '';
       }
     });
-    const playNowBtn = h('button', { class: 'btn', style: 'padding: 6px 12px;' }, '▶ Add & Play');
+    const playNowBtn = setLabel(h('button', { class: 'btn', style: 'padding: 6px 12px;' }), 'play', 'Add & play');
     playNowBtn.addEventListener('click', () => {
       if (trackInput.value) {
         addTrackToActivePlaylist(trackInput.value, true);
@@ -427,11 +428,14 @@
     const addTrackBar = h('div', { style: 'display: flex; gap: 6px; margin-bottom: 12px;' }, trackInput, addTrackBtn, playNowBtn);
 
     ui.plList = h('div', { class: 'pl-list' });
-    const plBody = h('div', { class: 'pl-body' }, plTopBar, plSearchRow, addTrackBar, ui.plList);
+    const plBody = h('div', { class: 'pl-body' }, plTopBar, plTools, plSearchRow, addTrackBar, ui.plList);
     ui.playlistModal = h('div', { class: 'pl-modal' }, plHead, plBody);
     makeDraggable(ui.playlistModal, 'playlistModal', plHead);
 
     /* Main Settings Menu */
+    root.addEventListener('input', (e) => {
+      if (e.target?.type === 'range') paintRange(e.target);
+    });
     const backdrop = h('div', { class: 'backdrop' });
     ui.tabBtns = {};
     const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION));

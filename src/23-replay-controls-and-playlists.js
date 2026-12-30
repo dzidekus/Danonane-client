@@ -111,19 +111,19 @@
         const meta = h('div', { class: 'pl-item-meta' }, titleEl, authorEl);
         meta.addEventListener('click', () => playTrackByIndex(idx));
 
-        const playBtn = h('button', { class: 'pl-btn', title: 'Play this track' }, '▶');
+        const playBtn = setLabel(h('button', { class: 'pl-btn', title: 'Play this track' }), 'play');
         playBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           playTrackByIndex(idx);
         });
-        const upBtn = h('button', { class: 'pl-btn move-btn', title: 'Move up' }, '↑');
+        const upBtn = setLabel(h('button', { class: 'pl-btn move-btn', title: 'Move up' }), 'up');
         upBtn.disabled = idx === 0;
         upBtn.addEventListener('click', (e) => { e.stopPropagation(); moveTrack(idx, idx - 1); });
-        const downBtn = h('button', { class: 'pl-btn move-btn', title: 'Move down' }, '↓');
+        const downBtn = setLabel(h('button', { class: 'pl-btn move-btn', title: 'Move down' }), 'down');
         downBtn.disabled = idx === pl.tracks.length - 1;
         downBtn.addEventListener('click', (e) => { e.stopPropagation(); moveTrack(idx, idx + 1); });
 
-        const delBtn = h('button', { class: 'pl-btn', title: 'Remove Track' }, '🗑');
+        const delBtn = setLabel(h('button', { class: 'pl-btn', title: 'Remove Track' }), 'trash');
         delBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           const oldCurrent = S.music.currentTrackIndex;
