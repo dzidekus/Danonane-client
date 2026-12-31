@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.15
+// @version      2.9.16
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.15';
+  const VERSION = '2.9.16';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -5566,7 +5566,23 @@
       ui.hudMThumb.style.display = thumbUrl ? 'block' : 'none';
       cache.hudThumb = thumbUrl;
     }
-    if (ui.hudMTitle && cache.hudTitle !== titleStr) { ui.hudMTitle.textContent = titleStr; cache.hudTitle = titleStr; }
+    if (ui.hudMTitle && cache.hudTitle !== titleStr) {
+      ui.hudMTitle.replaceChildren(h('span', {}, titleStr));
+      cache.hudTitle = titleStr;
+      cache.hudScroll = null;
+    }
+    // A title too long for the box slides back and forth. It can only be measured while the box is shown.
+    if (ui.hudMTitle && cache.hudScroll !== titleStr && ui.hudMTitle.clientWidth) {
+      const extra = ui.hudMTitle.firstChild.scrollWidth - ui.hudMTitle.clientWidth;
+      ui.hudMTitle.classList.toggle('scroll', extra > 2);
+      ui.hudMTitle.style.setProperty('--shift', `${-extra}px`);
+      ui.hudMTitle.style.setProperty('--time', `${6 + extra / 18}s`);
+      cache.hudScroll = titleStr;
+    }
+    if (ui.hudMFill) {
+      const done = music.duration > 0 ? Math.round(clamp(music.currentTime / music.duration, 0, 1) * 1000) / 1000 : 0;
+      if (cache.hudDone !== done) { ui.hudMFill.style.transform = `scaleX(${done})`; cache.hudDone = done; }
+    }
     if (ui.hudMTime && cache.hudTime !== timeStr) { ui.hudMTime.textContent = timeStr; cache.hudTime = timeStr; }
     const hudLabel = music.playing ? 'pause' : 'play';
     if (ui.hudMBtn && cache.hudPlay !== hudLabel) { setLabel(ui.hudMBtn, hudLabel); cache.hudPlay = hudLabel; }
@@ -10679,6 +10695,15 @@ body.pl-wp-active #background::after {
 .hud-mbtns { display: flex; gap: 4px; }
 .hud-mbtn { all: unset; cursor: pointer; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.1); font-size: 11px; transition: background 0.1s; }
 .hud-mbtn:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.hud-music { overflow: hidden; }
+.hud-mtitle span { display: inline-block; }
+.hud-mtitle.scroll span { animation: hud-title var(--time) ease-in-out infinite alternate; }
+@keyframes hud-title { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift)); } }
+.hud-mbar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,0.08); }
+.hud-mfill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform 0.45s linear; }
+.hud-music.mirrored { flex-direction: row-reverse; }
+.hud-music.mirrored .hud-minfo { text-align: right; }
+.hud-music.mirrored .hud-mtitle.scroll { text-align: left; }
 
 /* Embedded Tab Music Card */
 .music-tab-card {
@@ -11379,8 +11404,17 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.15',
+              version: '2.9.16',
               date: 'Current',
+              title: 'Better mini player',
+              items: [
+                'Flips to face the middle when moved to the right side.',
+                'Thin progress bar and scrolling song title.',
+              ],
+            },
+            {
+              version: '2.9.15',
+              date: 'Previous',
               title: 'Visualizer styles',
               items: [
                 'Pick Waves, Bars or Line under the visualizer in the Music tab.',
@@ -11389,7 +11423,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
             },
             {
               version: '2.9.14',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Team codes',
               items: [
                 'Hear only your team\'s emote sounds with a team code.',
@@ -14298,6 +14332,8 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     const pad = 70;
     el.style.left = clamp(p.x, 0, Math.max(0, innerWidth - pad)) + 'px';
     el.style.top = clamp(p.y, 0, Math.max(0, innerHeight - 40)) + 'px';
+    // On the right half of the screen the mini player flips, so the cover sits by the edge.
+    if (key === 'musicHud') el.classList.toggle('mirrored', parseFloat(el.style.left) + (el.offsetWidth || 250) / 2 > innerWidth / 2);
   }
 
   function makeDraggable(el, key, handle) {
@@ -16969,12 +17005,15 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     ui.hudMNext = setLabel(h('button', { class: 'hud-mbtn', title: 'Next' }), 'next');
     ui.hudMNext.addEventListener('click', (e) => { e.stopPropagation(); nextTrack(); });
 
+    ui.hudMFill = h('div', { class: 'hud-mfill' });
+
     ui.hudMusic = h(
       'div',
       { class: 'panel hud-music', title: 'Click to open Music settings' },
       ui.hudMThumb,
       h('div', { class: 'hud-minfo' }, ui.hudMTitle, ui.hudMTime),
-      h('div', { class: 'hud-mbtns' }, ui.hudMPrev, ui.hudMBtn, ui.hudMNext)
+      h('div', { class: 'hud-mbtns' }, ui.hudMPrev, ui.hudMBtn, ui.hudMNext),
+      h('div', { class: 'hud-mbar' }, ui.hudMFill)
     );
     ui.hudMusic.addEventListener('click', () => {
       setMenu(true);

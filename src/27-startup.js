@@ -269,12 +269,15 @@
     ui.hudMNext = setLabel(h('button', { class: 'hud-mbtn', title: 'Next' }), 'next');
     ui.hudMNext.addEventListener('click', (e) => { e.stopPropagation(); nextTrack(); });
 
+    ui.hudMFill = h('div', { class: 'hud-mfill' });
+
     ui.hudMusic = h(
       'div',
       { class: 'panel hud-music', title: 'Click to open Music settings' },
       ui.hudMThumb,
       h('div', { class: 'hud-minfo' }, ui.hudMTitle, ui.hudMTime),
-      h('div', { class: 'hud-mbtns' }, ui.hudMPrev, ui.hudMBtn, ui.hudMNext)
+      h('div', { class: 'hud-mbtns' }, ui.hudMPrev, ui.hudMBtn, ui.hudMNext),
+      h('div', { class: 'hud-mbar' }, ui.hudMFill)
     );
     ui.hudMusic.addEventListener('click', () => {
       setMenu(true);
