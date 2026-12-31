@@ -165,6 +165,7 @@
       loop: false,
       autoNext: true,
       showVideo: false,
+      vizStyle: 'waves',
     },
     replay: {
       autoRecord: true,

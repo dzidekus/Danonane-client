@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.14
+// @version      2.9.15
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.14';
+  const VERSION = '2.9.15';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1545,6 +1545,7 @@
       loop: false,
       autoNext: true,
       showVideo: false,
+      vizStyle: 'waves',
     },
     replay: {
       autoRecord: true,
@@ -5602,61 +5603,9 @@
 
   /* Procedural Audio Visualizer Engine */
   // YouTube's iframe is cross-origin, so its audio can't be analysed: the motion is simulated.
-  const VIZ_BARS = 48;
-  const viz = { level: new Float32Array(VIZ_BARS), peak: new Float32Array(VIZ_BARS), energy: 0, last: 0 };
-
-  // Midnight: mirrored bars, low notes in the middle, with falling caps and a glow that hits on the beat.
-  const spectrum = { level: [], cap: [], hold: [] };
-  function renderSpectrum(ctx, w, hgt, t, dt, targets, beat, accent) {
-    const count = targets.length;
-    const step = w / count;
-    const bw = Math.max(2, step - 2.5);
-    const mid = hgt / 2;
-    const room = mid - 7;
-
-    const glow = ctx.createRadialGradient(w / 2, mid, 0, w / 2, mid, w * 0.42);
-    glow.addColorStop(0, accent);
-    glow.addColorStop(1, 'transparent');
-    ctx.globalAlpha = 0.03 + beat * 0.14;
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, w, hgt);
-
-    const hue = ctx.createLinearGradient(0, 0, w, 0);
-    hue.addColorStop(0, '#38e1ff');
-    hue.addColorStop(0.22, accent);
-    hue.addColorStop(0.5, '#8a63ff');
-    hue.addColorStop(0.78, accent);
-    hue.addColorStop(1, '#38e1ff');
-
-    for (let i = 0; i < count; i++) {
-      const from = spectrum.level[i] || 0;
-      const speed = targets[i] > from ? 30 : 9; // jump up with the sound, fall back smoothly
-      const level = from + (targets[i] - from) * (1 - Math.exp(-dt * speed));
-      spectrum.level[i] = level;
-      if (level >= (spectrum.cap[i] || 0)) {
-        spectrum.cap[i] = level;
-        spectrum.hold[i] = 0.22;
-      } else if ((spectrum.hold[i] -= dt) < 0) {
-        spectrum.cap[i] = Math.max(level, spectrum.cap[i] - dt * 0.9);
-      }
-
-      const x = i * step + (step - bw) / 2;
-      const half = Math.max(1.5, level * room);
-      ctx.globalAlpha = 0.55 + 0.45 * level;
-      ctx.fillStyle = hue;
-      ctx.beginPath();
-      ctx.roundRect(x, mid - half, bw, half * 2, bw / 2);
-      ctx.fill();
-      if (spectrum.cap[i] > 0.06) {
-        const cap = spectrum.cap[i] * room + 3;
-        ctx.globalAlpha = 0.75;
-        ctx.fillStyle = '#e4ecff';
-        ctx.fillRect(x, mid - cap - 1.5, bw, 1.5);
-        ctx.fillRect(x, mid + cap, bw, 1.5);
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
+  // The visualizer: one set of loudness steps (low notes first), drawn in the style the player picked.
+  const VIZ_STEPS = 48;
+  const viz = { level: new Float32Array(VIZ_STEPS), slow: new Float32Array(VIZ_STEPS), slower: new Float32Array(VIZ_STEPS), energy: 0, phase: 0, last: 0 };
 
   // Real sound comes from the loader script, which also runs inside the YouTube player and sends
   // loudness numbers back. Without them the movement is simulated.
@@ -5735,6 +5684,82 @@
     return true;
   }
 
+  // Average loudness around position p (0..1), over a stretch of the given width.
+  function levelAt(levels, p, width) {
+    const from = clamp(Math.floor((p - width / 2) * VIZ_STEPS), 0, VIZ_STEPS - 1);
+    const to = clamp(Math.ceil((p + width / 2) * VIZ_STEPS), from + 1, VIZ_STEPS);
+    let sum = 0;
+    for (let i = from; i < to; i++) sum += levels[i];
+    return sum / (to - from);
+  }
+
+  // Waves: three soft filled lines layered over each other.
+  function drawWaves(ctx, w, hgt, dt, accent) {
+    const points = 15;
+    const back = S.ui.variant === 'modern' ? ['#b15cff', '#ff9ad0'] : ['#8a63ff', '#38e1ff'];
+    const layers = [
+      { levels: viz.slower, size: 1, color: accent, shift: 0 },
+      { levels: viz.slow, size: 0.78, color: back[0], shift: 0.07 },
+      { levels: viz.level, size: 0.58, color: back[1], shift: -0.07 },
+    ];
+    for (const layer of layers) {
+      const at = Array.from({ length: points }, (_, i) => {
+        const p = i / (points - 1);
+        const edge = Math.sin(Math.PI * (0.08 + p * 0.84)); // taper towards both sides
+        const level = levelAt(layer.levels, clamp(p + layer.shift, 0, 1), 1 / points);
+        return [p * w, hgt - 6 - level * layer.size * (hgt - 14) * (0.35 + 0.65 * edge)];
+      });
+      ctx.beginPath();
+      ctx.moveTo(0, hgt);
+      ctx.lineTo(...at[0]);
+      for (let i = 1; i < points - 1; i++) {
+        ctx.quadraticCurveTo(...at[i], (at[i][0] + at[i + 1][0]) / 2, (at[i][1] + at[i + 1][1]) / 2);
+      }
+      ctx.lineTo(...at[points - 1]);
+      ctx.lineTo(w, hgt);
+      ctx.fillStyle = layer.color;
+      ctx.globalAlpha = 0.28;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = layer.color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  // Bars: a few wide ones in the accent colour.
+  function drawBars(ctx, w, hgt, dt, accent) {
+    const count = 24;
+    const step = (w - 24) / count;
+    ctx.fillStyle = accent;
+    for (let i = 0; i < count; i++) {
+      const tall = Math.max(3, levelAt(viz.level, (i + 0.5) / count, 1 / count) * (hgt - 16));
+      ctx.beginPath();
+      ctx.roundRect(12 + i * step + step * 0.12, hgt - 7 - tall, step * 0.76, tall, 3);
+      ctx.fill();
+    }
+  }
+
+  // Line: one glowing line that swings harder where the song is louder.
+  function drawLine(ctx, w, hgt, dt, accent, loudness) {
+    viz.phase += dt * (2 + loudness * 14);
+    ctx.beginPath();
+    for (let i = 0; i <= 200; i++) {
+      const p = i / 200;
+      const swing = levelAt(viz.level, p, 0.08) * (hgt / 2 - 8) * Math.sin(Math.PI * p) ** 0.5;
+      const y = hgt / 2 + Math.sin(p * 80 - viz.phase) * swing;
+      if (i) ctx.lineTo(p * w, y);
+      else ctx.moveTo(0, y);
+    }
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
   function renderVisualizer(canvas) {
     const ctx = canvas && canvas.getContext('2d');
     if (!ctx) return;
@@ -5759,51 +5784,31 @@
 
     const accent = S.accent;
     const real = readSoundTap(dt);
-    if (S.ui.variant !== 'modern') {
-      const targets = Array.from({ length: 56 }, (_, i) => {
-        const d = Math.abs(i - 27.5) / 27.5; // 0 in the centre, 1 at the edges
-        // The very lowest steps read nearly the same, so start a little higher; squaring-ish keeps peaks sharp.
-        // The curve gives bass less width, and the lift towards the edges lets quieter highs show.
-        if (real) return Math.min(1, (0.85 + d * 0.7) * (tap.levels[5 + Math.floor(d ** 0.7 * 42)] || 0) ** 1.5);
-        const wave = 0.5 + 0.3 * Math.sin(t * 5.1 + d * 9) + 0.2 * Math.sin(t * 8.3 - d * 17 + i * 0.35);
-        return 0.04 + viz.energy * vol * Math.max(0, wave * (1 - d * 0.6) + beat * 0.3 * (1 - d));
-      });
-      renderSpectrum(ctx, w, hgt, t, dt, targets, real ? tap.hit : beat * viz.energy, accent);
-      return;
-    }
-    const gap = 3;
-    const bw = (w - gap * (VIZ_BARS - 1)) / VIZ_BARS;
-    const mid = (VIZ_BARS - 1) / 2;
-
-    const fill = ctx.createLinearGradient(0, 0, 0, hgt);
-    fill.addColorStop(0, '#ffffff');
-    fill.addColorStop(0.38, accent);
-    fill.addColorStop(0.62, accent);
-    fill.addColorStop(1, '#ffffff');
-
-    for (let i = 0; i < VIZ_BARS; i++) {
-      const d = Math.abs(i - mid) / mid; // 0 in the centre, 1 at the edges
-      const wave =
-        0.5 + 0.24 * Math.sin(t * 5.1 + d * 9) + 0.17 * Math.sin(t * 8.3 - d * 17 + i * 0.35) + 0.09 * Math.sin(t * 13.7 + i * 1.9);
-      const live = Math.max(0, wave * (1 - d * 0.62) + beat * 0.3 * (1 - d)) * vol;
-      const idle = 0.045 + 0.035 * Math.sin(t * 1.6 - d * 5);
-      // Real sound: low notes in the middle, high notes towards the edges.
-      const target = real
-        ? Math.min(1, 0.04 + (tap.levels[Math.floor(d * 47)] || 0) * 0.92)
-        : Math.min(1, idle + (live - idle) * viz.energy);
-      const speed = target > viz.level[i] ? 18 : 7; // fast attack, soft release
+    let total = 0;
+    for (let i = 0; i < VIZ_STEPS; i++) {
+      const p = i / (VIZ_STEPS - 1); // 0 is the lowest note, 1 the highest
+      let target;
+      if (real) {
+        // The very lowest steps read nearly the same, so start a little higher. Highs are quieter, so lift them.
+        target = Math.min(1, (1 + p * 1.3) * (tap.levels[4 + Math.floor(p ** 0.9 * 34)] || 0) ** 1.1);
+      } else {
+        // Without the real song: a few humps that wander about, so it never settles into one shape.
+        let wave = 0.12 + 0.1 * Math.sin(t * 7.3 + i * 0.9) + 0.07 * Math.sin(t * 11.1 - i * 0.53);
+        for (let k = 0; k < 3; k++) {
+          const at = 0.5 + 0.42 * Math.sin(t * (0.53 + k * 0.31) + k * 2.1);
+          wave += (0.34 + 0.22 * Math.sin(t * (2.9 + k * 1.3) + k)) * Math.exp(-(((p - at) * 7) ** 2));
+        }
+        target = Math.min(1, 0.04 + viz.energy * vol * Math.max(0, wave + beat * 0.35 * (1 - p)));
+      }
+      const speed = target > viz.level[i] ? 24 : 8; // jump up with the sound, fall back smoothly
       viz.level[i] += (target - viz.level[i]) * (1 - Math.exp(-dt * speed));
-      viz.peak[i] = Math.max(viz.level[i], viz.peak[i] - dt * 0.5);
-
-      const x = i * (bw + gap);
-      ctx.globalAlpha = 0.45 + 0.55 * Math.max(viz.energy, 0.2) * (1 - d * 0.35);
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      const bh = Math.max(bw, viz.level[i] * (hgt - 4));
-      ctx.roundRect(x, (hgt - bh) / 2, bw, bh, bw / 2);
-      ctx.fill();
+      // The two back waves trail behind the front one.
+      viz.slow[i] += (viz.level[i] - viz.slow[i]) * (1 - Math.exp(-dt * 7));
+      viz.slower[i] += (viz.level[i] - viz.slower[i]) * (1 - Math.exp(-dt * 3));
+      total += viz.level[i];
     }
-    ctx.globalAlpha = 1;
+    const draw = { bars: drawBars, line: drawLine }[S.music.vizStyle] || drawWaves;
+    draw(ctx, w, hgt, dt, accent, total / VIZ_STEPS);
   }
 
   /* Custom Crosshairs (10 Styles) */
@@ -9838,7 +9843,7 @@ input[type=color] { border: 0; border-radius: 7px; }
 .head h2.enter { animation: mn-title 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes mn-title { from { opacity: 0; letter-spacing: 0.35em; filter: blur(6px); } }
 .switch input:checked + i::after { box-shadow: 0 0 10px var(--accent); }
-.pl-visualizer { box-sizing: border-box !important; width: 100%; height: 96px; padding: 0; border-radius: 12px; background: linear-gradient(180deg, #090b11, #0d1120); border-color: #1c2234; }
+.pl-visualizer { box-sizing: border-box !important; width: 100%; height: 108px; padding: 0; border-radius: 12px; background: linear-gradient(180deg, #090b11, #0d1120); border-color: #1c2234; }
 /* buttons: flat, even height, quiet until pointed at */
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; white-space: nowrap; letter-spacing: 0.01em; border-color: rgba(255,255,255,0.07); background: rgba(255,255,255,0.045); color: #c9cfdd; }
 .btn[hidden] { display: none; }
@@ -11374,8 +11379,17 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.14',
+              version: '2.9.15',
               date: 'Current',
+              title: 'Visualizer styles',
+              items: [
+                'Pick Waves, Bars or Line under the visualizer in the Music tab.',
+                'Waves is the new default.',
+              ],
+            },
+            {
+              version: '2.9.14',
+              date: 'Previous',
               title: 'Team codes',
               items: [
                 'Hear only your team\'s emote sounds with a team code.',
@@ -11384,7 +11398,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
             },
             {
               version: '2.9.13',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Quieter first start',
               items: [
                 'Sharing and hearing other players\' emote sounds is now off by default.',
@@ -12544,7 +12558,18 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         tapHint.textContent = soundStatus();
       };
       ui.vizStatus();
-      return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);
+      const styleButtons = [['waves', 'Waves'], ['bars', 'Bars'], ['line', 'Line']].map(([id, label]) => {
+        const btn = h('button', { class: 'btn' + (S.music.vizStyle === id ? ' active' : '') }, label);
+        btn.addEventListener('click', () => {
+          S.music.vizStyle = id;
+          styleButtons.forEach((other) => other.classList.toggle('active', other === btn));
+          save();
+        });
+        return btn;
+      });
+      const styleRow = h('div', { style: 'display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0;' }, h('span', { class: 'hint' }, 'Style'), ...styleButtons);
+
+      return h('div', {}, topCard, ui.visualizerCanvas, styleRow, tapRow, seekRow, ctrls, inputRow, searchBox);
     }
 
     if (r.type === 'advancedTelemetry') {
