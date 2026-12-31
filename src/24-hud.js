@@ -18,6 +18,8 @@
     const pad = 70;
     el.style.left = clamp(p.x, 0, Math.max(0, innerWidth - pad)) + 'px';
     el.style.top = clamp(p.y, 0, Math.max(0, innerHeight - 40)) + 'px';
+    // On the right half of the screen the mini player flips, so the cover sits by the edge.
+    if (key === 'musicHud') el.classList.toggle('mirrored', parseFloat(el.style.left) + (el.offsetWidth || 250) / 2 > innerWidth / 2);
   }
 
   function makeDraggable(el, key, handle) {

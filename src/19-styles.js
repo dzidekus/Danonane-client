@@ -1028,6 +1028,15 @@ body.pl-wp-active #background::after {
 .hud-mbtns { display: flex; gap: 4px; }
 .hud-mbtn { all: unset; cursor: pointer; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.1); font-size: 11px; transition: background 0.1s; }
 .hud-mbtn:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.hud-music { overflow: hidden; }
+.hud-mtitle span { display: inline-block; }
+.hud-mtitle.scroll span { animation: hud-title var(--time) ease-in-out infinite alternate; }
+@keyframes hud-title { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift)); } }
+.hud-mbar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,0.08); }
+.hud-mfill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform 0.45s linear; }
+.hud-music.mirrored { flex-direction: row-reverse; }
+.hud-music.mirrored .hud-minfo { text-align: right; }
+.hud-music.mirrored .hud-mtitle.scroll { text-align: left; }
 
 /* Embedded Tab Music Card */
 .music-tab-card {

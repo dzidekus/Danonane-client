@@ -497,7 +497,23 @@
       ui.hudMThumb.style.display = thumbUrl ? 'block' : 'none';
       cache.hudThumb = thumbUrl;
     }
-    if (ui.hudMTitle && cache.hudTitle !== titleStr) { ui.hudMTitle.textContent = titleStr; cache.hudTitle = titleStr; }
+    if (ui.hudMTitle && cache.hudTitle !== titleStr) {
+      ui.hudMTitle.replaceChildren(h('span', {}, titleStr));
+      cache.hudTitle = titleStr;
+      cache.hudScroll = null;
+    }
+    // A title too long for the box slides back and forth. It can only be measured while the box is shown.
+    if (ui.hudMTitle && cache.hudScroll !== titleStr && ui.hudMTitle.clientWidth) {
+      const extra = ui.hudMTitle.firstChild.scrollWidth - ui.hudMTitle.clientWidth;
+      ui.hudMTitle.classList.toggle('scroll', extra > 2);
+      ui.hudMTitle.style.setProperty('--shift', `${-extra}px`);
+      ui.hudMTitle.style.setProperty('--time', `${6 + extra / 18}s`);
+      cache.hudScroll = titleStr;
+    }
+    if (ui.hudMFill) {
+      const done = music.duration > 0 ? Math.round(clamp(music.currentTime / music.duration, 0, 1) * 1000) / 1000 : 0;
+      if (cache.hudDone !== done) { ui.hudMFill.style.transform = `scaleX(${done})`; cache.hudDone = done; }
+    }
     if (ui.hudMTime && cache.hudTime !== timeStr) { ui.hudMTime.textContent = timeStr; cache.hudTime = timeStr; }
     const hudLabel = music.playing ? 'pause' : 'play';
     if (ui.hudMBtn && cache.hudPlay !== hudLabel) { setLabel(ui.hudMBtn, hudLabel); cache.hudPlay = hudLabel; }

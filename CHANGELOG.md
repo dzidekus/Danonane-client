@@ -2,6 +2,9 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.16 (beta)
+- Mini player: flips when you move it to the right side of the screen, shows a thin progress bar and scrolls long song titles.
+
 ## 2.9.15 (beta)
 - Visualizer styles: Waves (new default), Bars and Line. Pick one under the visualizer in the Music tab.
 

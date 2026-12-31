@@ -185,8 +185,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.15',
+              version: '2.9.16',
               date: 'Current',
+              title: 'Better mini player',
+              items: [
+                'Flips to face the middle when moved to the right side.',
+                'Thin progress bar and scrolling song title.',
+              ],
+            },
+            {
+              version: '2.9.15',
+              date: 'Previous',
               title: 'Visualizer styles',
               items: [
                 'Pick Waves, Bars or Line under the visualizer in the Music tab.',
@@ -195,7 +204,7 @@
             },
             {
               version: '2.9.14',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Team codes',
               items: [
                 'Hear only your team\'s emote sounds with a team code.',
