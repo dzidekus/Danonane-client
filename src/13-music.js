@@ -592,14 +592,32 @@
 
   // Real sound comes from the loader script, which also runs inside the YouTube player and sends
   // loudness numbers back. Without them the movement is simulated.
-  const tap = { levels: [], floor: [], low: [], bass: 0, peak: 0.2, flux: 0, hit: 0, at: -1e9, asked: -1e9, checked: -1e9, oldAt: -1e9 };
+  const tap = { levels: [], floor: [], low: [], bass: 0, peak: 0.2, flux: 0, hit: 0, at: -1e9, asked: -1e9, checked: -1e9, oldAt: -1e9, why: '', whyAt: -1e9, playingSince: 0 };
   // A short gap (buffering, the next song) must not flip back to the simulated movement and back.
   const hearing = () => performance.now() - tap.at < 3000;
   const oldLoader = () => performance.now() - tap.oldAt < 3000;
+
+  // What to tell the player in the Music tab.
+  function soundStatus() {
+    const now = performance.now();
+    if (hearing()) return 'The visualizer is following the song.';
+    if (oldLoader()) return 'Update your loader to 3.3.0 to follow the real song.';
+    if (now - tap.whyAt < 3000) return `The loader is running, but it can't hear the song: ${tap.why}`;
+    if (tap.playingSince && now - tap.playingSince > 4000) {
+      return 'Not hearing the song. Check that the loader is version 3.3.0 and switched on, then refresh the page.';
+    }
+    return 'Play a song and it follows along. Needs loader 3.3.0 or newer.';
+  }
   const playerWindow = () => music.player?.getIframe?.()?.contentWindow || null;
 
   window.addEventListener('message', (e) => {
-    if (e.origin !== 'https://www.youtube.com' || e.data?.danonane !== 'levels' || e.source !== playerWindow()) return;
+    if (e.origin !== 'https://www.youtube.com' || e.source !== playerWindow()) return;
+    if (e.data?.danonane === 'status') {
+      tap.why = String(e.data.why || '').slice(0, 120);
+      tap.whyAt = performance.now();
+      return;
+    }
+    if (e.data?.danonane !== 'levels') return;
     const { bands, live } = e.data;
     // Loaders before 3.2.0 can be slowed to one update a second, which makes the bars flash on and off.
     if (!live) {
@@ -640,6 +658,7 @@
     }
     if (now - tap.checked > 1000) {
       tap.checked = now;
+      tap.playingSince = music.playing ? tap.playingSince || now : 0;
       ui.vizStatus?.();
     }
     if (!hearing()) return false;
