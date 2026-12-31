@@ -192,7 +192,7 @@ input[type=color] { border: 0; border-radius: 7px; }
 .head h2.enter { animation: mn-title 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes mn-title { from { opacity: 0; letter-spacing: 0.35em; filter: blur(6px); } }
 .switch input:checked + i::after { box-shadow: 0 0 10px var(--accent); }
-.pl-visualizer { box-sizing: border-box !important; width: 100%; height: 96px; padding: 0; border-radius: 12px; background: linear-gradient(180deg, #090b11, #0d1120); border-color: #1c2234; }
+.pl-visualizer { box-sizing: border-box !important; width: 100%; height: 108px; padding: 0; border-radius: 12px; background: linear-gradient(180deg, #090b11, #0d1120); border-color: #1c2234; }
 /* buttons: flat, even height, quiet until pointed at */
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; white-space: nowrap; letter-spacing: 0.01em; border-color: rgba(255,255,255,0.07); background: rgba(255,255,255,0.045); color: #c9cfdd; }
 .btn[hidden] { display: none; }

@@ -2,6 +2,9 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.15 (beta)
+- Visualizer styles: Waves (new default), Bars and Line. Pick one under the visualizer in the Music tab.
+
 ## 2.9.14 (beta)
 - Emotes: choose "Only my team" and share a team code to hear only your teammates.
 - The Music tab says why the visualizer can't hear a song. Update your loader to 3.3.0 for this.

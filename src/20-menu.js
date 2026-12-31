@@ -185,8 +185,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.14',
+              version: '2.9.15',
               date: 'Current',
+              title: 'Visualizer styles',
+              items: [
+                'Pick Waves, Bars or Line under the visualizer in the Music tab.',
+                'Waves is the new default.',
+              ],
+            },
+            {
+              version: '2.9.14',
+              date: 'Previous',
               title: 'Team codes',
               items: [
                 'Hear only your team\'s emote sounds with a team code.',
@@ -195,7 +204,7 @@
             },
             {
               version: '2.9.13',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Quieter first start',
               items: [
                 'Sharing and hearing other players\' emote sounds is now off by default.',
@@ -1355,7 +1364,18 @@
         tapHint.textContent = soundStatus();
       };
       ui.vizStatus();
-      return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);
+      const styleButtons = [['waves', 'Waves'], ['bars', 'Bars'], ['line', 'Line']].map(([id, label]) => {
+        const btn = h('button', { class: 'btn' + (S.music.vizStyle === id ? ' active' : '') }, label);
+        btn.addEventListener('click', () => {
+          S.music.vizStyle = id;
+          styleButtons.forEach((other) => other.classList.toggle('active', other === btn));
+          save();
+        });
+        return btn;
+      });
+      const styleRow = h('div', { style: 'display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0;' }, h('span', { class: 'hint' }, 'Style'), ...styleButtons);
+
+      return h('div', {}, topCard, ui.visualizerCanvas, styleRow, tapRow, seekRow, ctrls, inputRow, searchBox);
     }
 
     if (r.type === 'advancedTelemetry') {
