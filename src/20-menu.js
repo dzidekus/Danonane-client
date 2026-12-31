@@ -185,8 +185,16 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.12',
+              version: '2.9.13',
               date: 'Current',
+              title: 'Quieter first start',
+              items: [
+                'Sharing and hearing other players\' emote sounds is now off by default.',
+              ],
+            },
+            {
+              version: '2.9.12',
+              date: 'Previous',
               title: 'No more flashing visualizer',
               items: [
                 'Fixed the bars flashing on and off once a second.',
@@ -195,7 +203,7 @@
             },
             {
               version: '2.9.11',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'A visualizer that moves',
               items: [
                 'New bar visualizer that jumps with the beat.',
@@ -647,6 +655,7 @@
         { type: 'slider', path: 'emoteSfx.volume', label: 'Emote sound volume', min: 5, max: 100, step: 5, unit: '%' },
         { section: 'Multiplayer Sync (Other Danonane Users)' },
         { type: 'toggle', path: 'emoteSfx.syncOthers', label: 'Share & hear others\' custom sounds' },
+        { type: 'note', text: 'Off by default. Turn it on to hear other players and let them hear you.' },
         { type: 'toggle', path: 'emoteSfx.muteOthers', label: 'Mute incoming emote sounds' },
         { type: 'toggle', path: 'emoteSfx.showPopup', label: 'Show popup when someone plays a sound' },
         { type: 'select', path: 'emoteSfx.roomMode', label: 'Sync channel', options: [['match', 'Auto Same Match (Lobby uses Room Code)'], ['room', 'Custom Room Code Only']] },

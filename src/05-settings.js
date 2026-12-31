@@ -206,7 +206,7 @@
     emoteSfx: {
       enabled: true,
       volume: 65,
-      syncOthers: true,
+      syncOthers: false, // off until the player opts in, so new players are not hit with random sounds
       muteOthers: false,
       showPopup: true,
       linkWheel: true,

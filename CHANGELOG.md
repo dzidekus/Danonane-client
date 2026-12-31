@@ -2,6 +2,9 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.13 (beta)
+- Sharing and hearing other players' emote sounds is now off by default for new players. Turn it on in the Emotes tab. If you already use the client, your setting stays as it was.
+
 ## 2.9.12 (beta)
 - Fixed the visualizer flashing on and off once a second: the browser was slowing down the loader inside the hidden music player.
 - **Update your loader to 3.2.0** so the visualizer follows the real song. With an older loader it uses the simulated movement.
