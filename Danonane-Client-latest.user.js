@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.12
+// @version      2.9.13
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.12';
+  const VERSION = '2.9.13';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1586,7 +1586,7 @@
     emoteSfx: {
       enabled: true,
       volume: 65,
-      syncOthers: true,
+      syncOthers: false, // off until the player opts in, so new players are not hit with random sounds
       muteOthers: false,
       showPopup: true,
       linkWheel: true,
@@ -11355,8 +11355,16 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.12',
+              version: '2.9.13',
               date: 'Current',
+              title: 'Quieter first start',
+              items: [
+                'Sharing and hearing other players\' emote sounds is now off by default.',
+              ],
+            },
+            {
+              version: '2.9.12',
+              date: 'Previous',
               title: 'No more flashing visualizer',
               items: [
                 'Fixed the bars flashing on and off once a second.',
@@ -11365,7 +11373,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
             },
             {
               version: '2.9.11',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'A visualizer that moves',
               items: [
                 'New bar visualizer that jumps with the beat.',
@@ -11817,6 +11825,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         { type: 'slider', path: 'emoteSfx.volume', label: 'Emote sound volume', min: 5, max: 100, step: 5, unit: '%' },
         { section: 'Multiplayer Sync (Other Danonane Users)' },
         { type: 'toggle', path: 'emoteSfx.syncOthers', label: 'Share & hear others\' custom sounds' },
+        { type: 'note', text: 'Off by default. Turn it on to hear other players and let them hear you.' },
         { type: 'toggle', path: 'emoteSfx.muteOthers', label: 'Mute incoming emote sounds' },
         { type: 'toggle', path: 'emoteSfx.showPopup', label: 'Show popup when someone plays a sound' },
         { type: 'select', path: 'emoteSfx.roomMode', label: 'Sync channel', options: [['match', 'Auto Same Match (Lobby uses Room Code)'], ['room', 'Custom Room Code Only']] },
