@@ -494,6 +494,12 @@
     return clean(S.chess?.username) || 'Danonane';
   }
 
+  // A short random code; letters and digits that are easy to confuse are left out.
+  function newTeamCode() {
+    const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    return 'T-' + [...crypto.getRandomValues(new Uint8Array(6))].map((n) => abc[n % abc.length]).join('');
+  }
+
   function getEmoteTopicInfo() {
     if (S.emoteSfx.roomMode === 'match' && net.gameWs && net.gameUrl && !replay.active) {
       let gameId = '';
@@ -1339,7 +1345,9 @@
     roomInp.value = S.emoteSfx.roomCode || 'LOBBY'; roomInp.placeholder = 'LOBBY';
     const applyRoom = () => {
       const clean = roomInp.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'LOBBY';
-      S.emoteSfx.roomCode = clean; roomInp.value = clean; save(); syncEmoteRelay();
+      S.emoteSfx.roomCode = clean; roomInp.value = clean;
+      S.emoteSfx.roomMode = clean === 'LOBBY' ? 'match' : 'room';
+      save(); syncEmoteRelay();
       toast('Emote room set to ' + clean);
     };
     roomInp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') applyRoom(); });

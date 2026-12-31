@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 Loader
 // @namespace    https://survev.io/
-// @version      3.2.0
+// @version      3.3.0
 // @description  Downloads the latest Danonane Client 8 automatically.
 // @updateURL    https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js
 // @downloadURL  https://raw.githubusercontent.com/dzidekus/Danonane-client/main/Danonane-Client-8-Loader.user.js
@@ -115,13 +115,20 @@
       return sum / (b - a) / 255;
     }
 
+    // When there is nothing to measure, say why, so the client can show it.
+    function cannot(why, origin) {
+      page.parent.postMessage({ danonane: 'status', why }, origin);
+    }
+
     function answer(origin) {
       const video = document.querySelector('video');
-      if (!video || video.paused || typeof video.captureStream !== 'function') return;
+      if (!video) return cannot('the player has no video yet', origin);
+      if (video.paused) return cannot('the video is paused', origin);
+      if (typeof video.captureStream !== 'function') return cannot('this browser does not support it (try Chrome or Edge)', origin);
       try {
-        if (!connect(video)) return;
-      } catch (_) {
-        return;
+        if (!connect(video)) return cannot('the video has no sound track yet', origin);
+      } catch (error) {
+        return cannot(String(error?.message || error).slice(0, 100), origin);
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       analyser.getByteFrequencyData(freq);

@@ -185,8 +185,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.13',
+              version: '2.9.14',
               date: 'Current',
+              title: 'Team codes',
+              items: [
+                'Hear only your team\'s emote sounds with a team code.',
+                'The Music tab now says why it can\'t hear a song (loader 3.3.0).',
+              ],
+            },
+            {
+              version: '2.9.13',
+              date: 'Previous',
               title: 'Quieter first start',
               items: [
                 'Sharing and hearing other players\' emote sounds is now off by default.',
@@ -194,7 +203,7 @@
             },
             {
               version: '2.9.12',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'No more flashing visualizer',
               items: [
                 'Fixed the bars flashing on and off once a second.',
@@ -658,7 +667,6 @@
         { type: 'note', text: 'Off by default. Turn it on to hear other players and let them hear you.' },
         { type: 'toggle', path: 'emoteSfx.muteOthers', label: 'Mute incoming emote sounds' },
         { type: 'toggle', path: 'emoteSfx.showPopup', label: 'Show popup when someone plays a sound' },
-        { type: 'select', path: 'emoteSfx.roomMode', label: 'Sync channel', options: [['match', 'Auto Same Match (Lobby uses Room Code)'], ['room', 'Custom Room Code Only']] },
         { type: 'emoteRoomControl' },
         { section: 'Wheel & Quick Slot Fallbacks (Alt+1..6 / Numpad 1..6)' },
         { type: 'emoteSlotsEditor' },
@@ -990,37 +998,54 @@
       );
     }
     if (r.type === 'emoteRoomControl') {
+      const team = S.emoteSfx.roomMode === 'room';
       const codeInput = h('input', {
         type: 'text',
-        value: S.emoteSfx.roomCode || 'LOBBY',
-        placeholder: 'LOBBY',
+        value: team ? S.emoteSfx.roomCode : '',
+        placeholder: 'Team code',
         maxlength: 16,
-        style: 'width:120px;text-transform:uppercase;',
+        style: 'width:140px;text-transform:uppercase;',
       });
-      const applyCode = () => {
-        const clean = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'LOBBY';
-        S.emoteSfx.roomCode = clean; codeInput.value = clean; save(); syncEmoteRelay();
-        toast('Emote room set to ' + clean);
+      const useTeam = (code) => {
+        S.emoteSfx.roomMode = 'room';
+        S.emoteSfx.roomCode = code;
+        S.emoteSfx.syncOthers = true; // joining a team means you want to hear it
+        save(); syncEmoteRelay(); renderTab();
       };
-      codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyCode(); });
+      const join = () => {
+        const code = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16);
+        if (!code || code === 'LOBBY') return toast('Type the code your teammate gave you');
+        useTeam(code);
+        toast('Joined team ' + code);
+      };
+      codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+      const pick = (label, on, onclick) => h('button', { class: 'btn' + (on ? ' active' : ''), onclick }, label);
+      const line = (...kids) => h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;' }, ...kids);
       ui.emoteStatus = h('span', { class: 'chip' }, 'Offline');
       setTimeout(refreshEmoteStatusUI, 0);
       return h('div', { class: 'row', style: 'display:block;' },
-        h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;' },
-          h('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' },
-            h('span', { class: 'hint' }, 'Room code:'), codeInput,
-            h('button', { class: 'btn active', onclick: applyCode }, 'Set Room'),
-            h('button', { class: 'btn', onclick: () => { disconnectEmoteRelay(); emoteNet.brokerIdx = (emoteNet.brokerIdx + 1) % CHESS_MQTT_BROKERS.length; syncEmoteRelay(); } }, 'Switch Broker'),
-            h('button', {
-              class: 'btn',
-              onclick: () => {
-                const mid = 'p_' + emoteNet.id + '_' + Date.now().toString(36);
-                const sent = emotePublish({ t: 'ping', mid, senderId: emoteNet.id, name: getEmoteSenderName() });
-                toast(sent ? `📡 Test ping sent on ${emoteNet.topic.replace(EMOTE_TOPIC_PREFIX, '')}` : 'Queued ping — connecting to relay…');
-              },
-            }, '📡 Test Sync')
-          ),
-          ui.emoteStatus
+        h('div', { class: 'lbl' }, h('div', { class: 't' }, 'Who you hear')),
+        line(
+          pick('Everyone in my match', !team, () => { S.emoteSfx.roomMode = 'match'; save(); syncEmoteRelay(); renderTab(); }),
+          pick('Only my team', team, () => useTeam(S.emoteSfx.roomCode && S.emoteSfx.roomCode !== 'LOBBY' ? S.emoteSfx.roomCode : newTeamCode()))
+        ),
+        team
+          ? h('div', { class: 'hint', style: 'margin-top:8px;' }, `Your team code is ${S.emoteSfx.roomCode}. Send it to your teammates; they type it below and press Join.`)
+          : h('div', { class: 'hint', style: 'margin-top:8px;' }, 'Have a code from a teammate? Type it and press Join.'),
+        line(
+          codeInput,
+          pick('Join', false, join),
+          pick('New code', false, () => useTeam(newTeamCode())),
+          team ? pick('Copy code', false, () => navigator.clipboard?.writeText(S.emoteSfx.roomCode).then(() => toast('Code copied'), () => toast('Could not copy the code'))) : null
+        ),
+        line(
+          ui.emoteStatus,
+          pick('📡 Test Sync', false, () => {
+            const mid = 'p_' + emoteNet.id + '_' + Date.now().toString(36);
+            const sent = emotePublish({ t: 'ping', mid, senderId: emoteNet.id, name: getEmoteSenderName() });
+            toast(sent ? '📡 Test ping sent' : 'Not connected yet. Is sharing switched on?');
+          }),
+          pick('Switch server', false, () => { disconnectEmoteRelay(); emoteNet.brokerIdx = (emoteNet.brokerIdx + 1) % CHESS_MQTT_BROKERS.length; syncEmoteRelay(); })
         )
       );
     }
@@ -1327,11 +1352,7 @@
       const tapHint = h('div', { class: 'hint' });
       const tapRow = h('div', { class: 'row viz-tap' }, h('div', { class: 'lbl' }, h('div', { class: 't' }, 'React to the real song'), tapHint));
       ui.vizStatus = () => {
-        tapHint.textContent = hearing()
-          ? 'The visualizer is following the song.'
-          : oldLoader()
-            ? 'Update your loader to 3.2.0 to follow the real song.'
-            : 'Play a song and it follows along. Needs loader 3.2.0 or newer.';
+        tapHint.textContent = soundStatus();
       };
       ui.vizStatus();
       return h('div', {}, topCard, ui.visualizerCanvas, tapRow, seekRow, ctrls, inputRow, searchBox);
