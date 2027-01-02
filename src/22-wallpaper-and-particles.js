@@ -3,7 +3,8 @@
   const ASSETS_STORE = 'assets';
   const WP_ASSET_KEY = 'lobby_wallpaper';
   // Shown until the player uploads or links their own.
-  const DEFAULT_WALLPAPER = 'https://dzidekus.github.io/Danonane-client/assets/wallpaper.mp4';
+  // The dev loader points this at the dev branch, because the website only has released files.
+  const DEFAULT_WALLPAPER = (window.DANONANE_ASSETS || 'https://dzidekus.github.io/Danonane-client/assets/') + 'wallpaper.mp4';
   const wpState = {
     objectUrl: '',
     mime: '',

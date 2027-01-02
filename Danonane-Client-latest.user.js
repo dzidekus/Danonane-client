@@ -13543,7 +13543,8 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
   const ASSETS_STORE = 'assets';
   const WP_ASSET_KEY = 'lobby_wallpaper';
   // Shown until the player uploads or links their own.
-  const DEFAULT_WALLPAPER = 'https://dzidekus.github.io/Danonane-client/assets/wallpaper.mp4';
+  // The dev loader points this at the dev branch, because the website only has released files.
+  const DEFAULT_WALLPAPER = (window.DANONANE_ASSETS || 'https://dzidekus.github.io/Danonane-client/assets/') + 'wallpaper.mp4';
   const wpState = {
     objectUrl: '',
     mime: '',
@@ -17039,7 +17040,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     }
     booting = true;
     const stage = h('div', { class: 'boot-stage' });
-    const card = h('div', { class: 'boot-card' }, h('div', { class: 'boot-logo' }, 'DANONANE'), h('div', { class: 'boot-sub' }, 'CLIENT v' + VERSION), stage);
+    const card = h('div', { class: 'boot-card' }, h('div', { class: 'boot-logo' }, 'DANONANE'), h('div', { class: 'boot-sub' }, 'CLIENT v' + VERSION + (window.DANONANE_DEV ? ' DEV' : '')), stage);
     const overlay = h('div', { class: 'boot' }, card);
     ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'wheel'].forEach((ev) =>
       overlay.addEventListener(ev, (e) => e.stopPropagation())
@@ -17416,7 +17417,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     }, true);
     const backdrop = h('div', { class: 'backdrop' });
     ui.tabBtns = {};
-    const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION));
+    const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION + (window.DANONANE_DEV ? ' DEV' : '')));
     for (const t of TABS) {
       const b = h('button', { class: 'tab', 'data-tab': t.id }, t.name);
       if (t.secret && !S.chess.unlocked) b.hidden = true;
