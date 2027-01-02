@@ -2,6 +2,9 @@
   const ASSETS_DB_NAME = 'DanonaneAssetsDB';
   const ASSETS_STORE = 'assets';
   const WP_ASSET_KEY = 'lobby_wallpaper';
+  // Shown until the player uploads or links their own.
+  // The dev script carries its own copy of the video, because it can't download from the private repo.
+  const DEFAULT_WALLPAPER = window.DANONANE_WALLPAPER || 'https://dzidekus.github.io/Danonane-client/assets/wallpaper.mp4';
   const wpState = {
     objectUrl: '',
     mime: '',
@@ -13,6 +16,10 @@
     vid: null,
     dim: null,
     loaded: false,
+    checked: false, // true once we know whether there is an uploaded file
+    place: '', // main menu or team lobby
+    time: -1, // video position at the last check, and how many checks it has stood still
+    stuck: 0,
     reason: '',
     lastActive: null,
   };
@@ -55,7 +62,9 @@
         label: url,
       };
     }
-    return { src: '', isVideo: false, label: 'None' };
+    // Wait for the saved upload to load, so the default doesn't flash in front of it.
+    if (!wpState.checked) return { src: '', isVideo: false, label: 'None' };
+    return { src: DEFAULT_WALLPAPER, isVideo: true, label: 'Default (retrowave sunset)' };
   }
 
   async function loadLobbyWallpaper() {
@@ -81,6 +90,7 @@
     } catch (err) {
       addDebugLog('Wallpaper DB load error: ' + err.message, 'warn');
     }
+    wpState.checked = true;
     refreshWallpaperManagerUI();
     syncLobbyWallpaper();
   }
@@ -240,6 +250,10 @@
     if (!el) return;
     el.style.display = 'block';
 
+    // Going into or out of a team lobby can leave an animated wallpaper frozen, so start it afresh.
+    if (wpState.place && wpState.place !== lobby.reason) wpState.lastSrc = '';
+    wpState.place = lobby.reason;
+
     const blur = clamp(Number(S.visuals.wallpaperBlur) || 0, 0, 24);
     const dim = clamp(Number(S.visuals.wallpaperDim) || 0, 0, 85) / 100;
     const opacity = clamp(Number(S.visuals.wallpaperOpacity) || 100, 15, 100) / 100;
@@ -267,6 +281,17 @@
         wpState.img.src = src;
       }
     }
+    // The same if the video stops moving for about a second for any other reason.
+    if (isVideo && !document.hidden) {
+      const now = wpState.vid.currentTime;
+      wpState.stuck = now === wpState.time ? wpState.stuck + 1 : 0;
+      wpState.time = now;
+      if (wpState.stuck >= 3) {
+        wpState.stuck = 0;
+        addDebugLog(`Lobby wallpaper froze (paused ${wpState.vid.paused}, state ${wpState.vid.readyState}), restarting`, 'warn');
+        wpState.vid.load();
+      }
+    }
     if (isVideo && wpState.vid.paused) {
       const p = wpState.vid.play();
       if (p && typeof p.catch === 'function') p.catch((err) => addDebugLog('Wallpaper video blocked: ' + err.message, 'warn'));
@@ -281,6 +306,8 @@
     } else if (wpState.objectUrl) {
       const sz = wpState.size ? ` (${fmtBytes(wpState.size)})` : '';
       ui.wpStatus.textContent = `Active file: ${label}${sz} · ${isVideo ? 'Video' : 'Image'} · stored in IndexedDB`;
+    } else if (src === DEFAULT_WALLPAPER) {
+      ui.wpStatus.textContent = 'Default wallpaper. Upload a file or paste a link to use your own.';
     } else {
       ui.wpStatus.textContent = `Active URL: ${label.length > 64 ? label.slice(0, 61) + '…' : label}`;
     }
