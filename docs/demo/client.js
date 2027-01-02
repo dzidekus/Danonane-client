@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.16
+// @version      2.9.17
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.16';
+  const VERSION = '2.9.17';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1547,6 +1547,10 @@
       showVideo: false,
       vizStyle: 'waves',
     },
+    randomName: {
+      autoApply: true, // put a generated name straight into the game's name box
+      last: '',
+    },
     replay: {
       autoRecord: true,
       maxSaved: 10,
@@ -1763,6 +1767,33 @@
     return new Uint8Array(0);
   }
 
+  /* Random username */
+  const NAME_FIRST = ['Silent', 'Rapid', 'Lucky', 'Frozen', 'Shadow', 'Neon', 'Turbo', 'Sneaky', 'Cosmic', 'Mighty', 'Crimson', 'Electric', 'Sleepy', 'Golden', 'Rogue', 'Pixel', 'Iron', 'Wild', 'Ghost', 'Solar'];
+  const NAME_SECOND = ['Fox', 'Wolf', 'Panda', 'Falcon', 'Tiger', 'Otter', 'Raven', 'Shark', 'Viper', 'Badger', 'Lynx', 'Yeti', 'Comet', 'Ninja', 'Pilot', 'Wizard', 'Rhino', 'Gecko', 'Moose', 'Penguin'];
+  const NAME_MAX = 16; // survev.io's limit
+
+  function randomUsername(previous) {
+    const below = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+    const name = NAME_FIRST[below(NAME_FIRST.length)] + NAME_SECOND[below(NAME_SECOND.length)];
+    const full = (name + (10 + below(90))).slice(0, NAME_MAX);
+    return full === previous ? randomUsername(previous) : full;
+  }
+
+  // Puts the name in the game's own name boxes, and fires the events the game saves it on.
+  // Returns false when there is no name box on the page.
+  function applyUsername(name) {
+    const boxes = document.querySelectorAll('#player-name-input-solo, #player-name-input-team');
+    for (const box of boxes) {
+      box.value = name;
+      for (const type of ['input', 'change', 'keyup', 'blur']) box.dispatchEvent(new Event(type, { bubbles: true }));
+    }
+    try {
+      const config = JSON.parse(localStorage.getItem('surviv_config') || '{}');
+      config.playerName = name;
+      localStorage.setItem('surviv_config', JSON.stringify(config));
+    } catch (_) {}
+    return boxes.length > 0;
+  }
   /* Post-Game Map Timelapse & Weapon Breakdown Engine */
   const MATCH_HISTORY_KEY = 'pinkline.matches.v1';
   const MAX_MATCH_HISTORY = 15;
@@ -11404,8 +11435,16 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.16',
+              version: '2.9.17',
               date: 'Current',
+              title: 'Random username',
+              items: [
+                'Generate a random username in the Extras tab and put it straight into the game.',
+              ],
+            },
+            {
+              version: '2.9.16',
+              date: 'Previous',
               title: 'Better mini player',
               items: [
                 'Flips to face the middle when moved to the right side.',
@@ -11414,7 +11453,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
             },
             {
               version: '2.9.15',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Visualizer styles',
               items: [
                 'Pick Waves, Bars or Line under the visualizer in the Music tab.',
@@ -11977,6 +12016,9 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       id: 'extras',
       name: 'Extras',
       rows: [
+        { section: 'Random Username' },
+        { type: 'randomName' },
+        { type: 'toggle', path: 'randomName.autoApply', label: 'Apply new names automatically', hint: 'A name change counts from your next match' },
         { section: 'Keystrokes Display' },
         { type: 'toggle', path: 'hud.keystrokes', label: 'Show keystrokes (WASD & Mouse buttons)' },
         { type: 'toggle', path: 'hud.cps', label: 'Clicks per second (CPS) counter' },
@@ -12112,6 +12154,33 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         ),
         statsWrap,
         listWrap
+      );
+    }
+    if (r.type === 'randomName') {
+      const shown = h('div', { class: 't', style: 'font-size:18px;' }, S.randomName.last || 'Press Generate');
+      const use = () => {
+        const done = applyUsername(S.randomName.last);
+        toast(done ? `Your name is now ${S.randomName.last}` : 'Saved. Reload the page to see it in the name box.');
+      };
+      const useBtn = h('button', { class: 'btn', onclick: use }, 'Use this name');
+      const copyBtn = h('button', {
+        class: 'btn',
+        onclick: () => navigator.clipboard?.writeText(S.randomName.last).then(() => toast('Name copied'), () => toast('Could not copy the name')),
+      }, 'Copy');
+      useBtn.disabled = copyBtn.disabled = !S.randomName.last;
+      const generate = h('button', {
+        class: 'btn active',
+        onclick: () => {
+          S.randomName.last = randomUsername(S.randomName.last);
+          save();
+          shown.textContent = S.randomName.last;
+          useBtn.disabled = copyBtn.disabled = false;
+          if (S.randomName.autoApply) use();
+        },
+      }, 'Generate');
+      return h('div', { class: 'row', style: 'display:block;' },
+        shown,
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;' }, generate, useBtn, copyBtn)
       );
     }
     if (r.type === 'extrasSecret') {

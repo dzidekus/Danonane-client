@@ -167,6 +167,10 @@
       showVideo: false,
       vizStyle: 'waves',
     },
+    randomName: {
+      autoApply: true, // put a generated name straight into the game's name box
+      last: '',
+    },
     replay: {
       autoRecord: true,
       maxSaved: 10,

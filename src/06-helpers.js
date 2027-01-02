@@ -122,3 +122,30 @@
     return new Uint8Array(0);
   }
 
+  /* Random username */
+  const NAME_FIRST = ['Silent', 'Rapid', 'Lucky', 'Frozen', 'Shadow', 'Neon', 'Turbo', 'Sneaky', 'Cosmic', 'Mighty', 'Crimson', 'Electric', 'Sleepy', 'Golden', 'Rogue', 'Pixel', 'Iron', 'Wild', 'Ghost', 'Solar'];
+  const NAME_SECOND = ['Fox', 'Wolf', 'Panda', 'Falcon', 'Tiger', 'Otter', 'Raven', 'Shark', 'Viper', 'Badger', 'Lynx', 'Yeti', 'Comet', 'Ninja', 'Pilot', 'Wizard', 'Rhino', 'Gecko', 'Moose', 'Penguin'];
+  const NAME_MAX = 16; // survev.io's limit
+
+  function randomUsername(previous) {
+    const below = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+    const name = NAME_FIRST[below(NAME_FIRST.length)] + NAME_SECOND[below(NAME_SECOND.length)];
+    const full = (name + (10 + below(90))).slice(0, NAME_MAX);
+    return full === previous ? randomUsername(previous) : full;
+  }
+
+  // Puts the name in the game's own name boxes, and fires the events the game saves it on.
+  // Returns false when there is no name box on the page.
+  function applyUsername(name) {
+    const boxes = document.querySelectorAll('#player-name-input-solo, #player-name-input-team');
+    for (const box of boxes) {
+      box.value = name;
+      for (const type of ['input', 'change', 'keyup', 'blur']) box.dispatchEvent(new Event(type, { bubbles: true }));
+    }
+    try {
+      const config = JSON.parse(localStorage.getItem('surviv_config') || '{}');
+      config.playerName = name;
+      localStorage.setItem('surviv_config', JSON.stringify(config));
+    } catch (_) {}
+    return boxes.length > 0;
+  }

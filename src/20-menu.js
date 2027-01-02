@@ -185,8 +185,16 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.16',
+              version: '2.9.17',
               date: 'Current',
+              title: 'Random username',
+              items: [
+                'Generate a random username in the Extras tab and put it straight into the game.',
+              ],
+            },
+            {
+              version: '2.9.16',
+              date: 'Previous',
               title: 'Better mini player',
               items: [
                 'Flips to face the middle when moved to the right side.',
@@ -195,7 +203,7 @@
             },
             {
               version: '2.9.15',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Visualizer styles',
               items: [
                 'Pick Waves, Bars or Line under the visualizer in the Music tab.',
@@ -758,6 +766,9 @@
       id: 'extras',
       name: 'Extras',
       rows: [
+        { section: 'Random Username' },
+        { type: 'randomName' },
+        { type: 'toggle', path: 'randomName.autoApply', label: 'Apply new names automatically', hint: 'A name change counts from your next match' },
         { section: 'Keystrokes Display' },
         { type: 'toggle', path: 'hud.keystrokes', label: 'Show keystrokes (WASD & Mouse buttons)' },
         { type: 'toggle', path: 'hud.cps', label: 'Clicks per second (CPS) counter' },
@@ -893,6 +904,33 @@
         ),
         statsWrap,
         listWrap
+      );
+    }
+    if (r.type === 'randomName') {
+      const shown = h('div', { class: 't', style: 'font-size:18px;' }, S.randomName.last || 'Press Generate');
+      const use = () => {
+        const done = applyUsername(S.randomName.last);
+        toast(done ? `Your name is now ${S.randomName.last}` : 'Saved. Reload the page to see it in the name box.');
+      };
+      const useBtn = h('button', { class: 'btn', onclick: use }, 'Use this name');
+      const copyBtn = h('button', {
+        class: 'btn',
+        onclick: () => navigator.clipboard?.writeText(S.randomName.last).then(() => toast('Name copied'), () => toast('Could not copy the name')),
+      }, 'Copy');
+      useBtn.disabled = copyBtn.disabled = !S.randomName.last;
+      const generate = h('button', {
+        class: 'btn active',
+        onclick: () => {
+          S.randomName.last = randomUsername(S.randomName.last);
+          save();
+          shown.textContent = S.randomName.last;
+          useBtn.disabled = copyBtn.disabled = false;
+          if (S.randomName.autoApply) use();
+        },
+      }, 'Generate');
+      return h('div', { class: 'row', style: 'display:block;' },
+        shown,
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;' }, generate, useBtn, copyBtn)
       );
     }
     if (r.type === 'extrasSecret') {
