@@ -185,8 +185,16 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.18',
+              version: '2.9.19',
               date: 'Current',
+              title: 'Random names in squads',
+              items: [
+                'Generating a name now renames you in a duo or squad lobby too.',
+              ],
+            },
+            {
+              version: '2.9.18',
+              date: 'Previous',
               title: 'Your own name list',
               items: [
                 'Random username settings: let Generate pick from names you add yourself.',
@@ -194,7 +202,7 @@
             },
             {
               version: '2.9.17',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Random username',
               items: [
                 'Generate a random username in the Extras tab and put it straight into the game.',

@@ -2,6 +2,9 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.19 (beta)
+- Random username now works in a duo or squad lobby.
+
 ## 2.9.18 (beta)
 - Random username: in its Settings you can add your own names and let Generate pick from them.
 

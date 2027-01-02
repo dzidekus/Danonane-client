@@ -151,6 +151,19 @@
     return next;
   }
 
+  // In a team, survev.io keeps its own copy of your name. Do what a player does: click your own
+  // name, type the new one and press the tick.
+  function renameInTeam(name) {
+    const list = document.querySelector('#team-menu-member-list');
+    if (!list) return false;
+    list.querySelector('.name-self')?.click(); // swaps your name for a text box
+    const box = list.querySelector('.name-self-input');
+    if (!box) return false;
+    box.value = name;
+    list.querySelector('.icon-submit-name-change')?.click();
+    return true;
+  }
+
   // Puts the name in the game's own name boxes, and fires the events the game saves it on.
   // Returns false when there is no name box on the page.
   function applyUsername(name) {
@@ -164,5 +177,6 @@
       config.playerName = name;
       localStorage.setItem('surviv_config', JSON.stringify(config));
     } catch (_) {}
-    return boxes.length > 0;
+    const inTeam = renameInTeam(name); // last, so the team gets it after the start-screen box has saved
+    return inTeam || boxes.length > 0;
   }
