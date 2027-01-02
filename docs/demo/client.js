@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.18
+// @version      2.9.19
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.18';
+  const VERSION = '2.9.19';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1798,6 +1798,19 @@
     return next;
   }
 
+  // In a team, survev.io keeps its own copy of your name. Do what a player does: click your own
+  // name, type the new one and press the tick.
+  function renameInTeam(name) {
+    const list = document.querySelector('#team-menu-member-list');
+    if (!list) return false;
+    list.querySelector('.name-self')?.click(); // swaps your name for a text box
+    const box = list.querySelector('.name-self-input');
+    if (!box) return false;
+    box.value = name;
+    list.querySelector('.icon-submit-name-change')?.click();
+    return true;
+  }
+
   // Puts the name in the game's own name boxes, and fires the events the game saves it on.
   // Returns false when there is no name box on the page.
   function applyUsername(name) {
@@ -1811,7 +1824,8 @@
       config.playerName = name;
       localStorage.setItem('surviv_config', JSON.stringify(config));
     } catch (_) {}
-    return boxes.length > 0;
+    const inTeam = renameInTeam(name); // last, so the team gets it after the start-screen box has saved
+    return inTeam || boxes.length > 0;
   }
   /* Post-Game Map Timelapse & Weapon Breakdown Engine */
   const MATCH_HISTORY_KEY = 'pinkline.matches.v1';
@@ -11454,8 +11468,16 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.18',
+              version: '2.9.19',
               date: 'Current',
+              title: 'Random names in squads',
+              items: [
+                'Generating a name now renames you in a duo or squad lobby too.',
+              ],
+            },
+            {
+              version: '2.9.18',
+              date: 'Previous',
               title: 'Your own name list',
               items: [
                 'Random username settings: let Generate pick from names you add yourself.',
@@ -11463,7 +11485,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
             },
             {
               version: '2.9.17',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Random username',
               items: [
                 'Generate a random username in the Extras tab and put it straight into the game.',
