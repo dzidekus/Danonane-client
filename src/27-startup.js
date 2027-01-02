@@ -65,7 +65,7 @@
     }
     booting = true;
     const stage = h('div', { class: 'boot-stage' });
-    const card = h('div', { class: 'boot-card' }, h('div', { class: 'boot-logo' }, 'DANONANE'), h('div', { class: 'boot-sub' }, 'CLIENT v' + VERSION), stage);
+    const card = h('div', { class: 'boot-card' }, h('div', { class: 'boot-logo' }, 'DANONANE'), h('div', { class: 'boot-sub' }, 'CLIENT v' + VERSION + (window.DANONANE_DEV ? ' DEV' : '')), stage);
     const overlay = h('div', { class: 'boot' }, card);
     ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'wheel'].forEach((ev) =>
       overlay.addEventListener(ev, (e) => e.stopPropagation())
@@ -442,7 +442,7 @@
     }, true);
     const backdrop = h('div', { class: 'backdrop' });
     ui.tabBtns = {};
-    const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION));
+    const side = h('div', { class: 'side' }, h('div', { class: 'logo' }, 'DANONANE'), h('div', { class: 'ver' }, 'CLIENT v' + VERSION + (window.DANONANE_DEV ? ' DEV' : '')));
     for (const t of TABS) {
       const b = h('button', { class: 'tab', 'data-tab': t.id }, t.name);
       if (t.secret && !S.chess.unlocked) b.hidden = true;
