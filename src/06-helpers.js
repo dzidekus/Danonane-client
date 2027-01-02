@@ -134,6 +134,23 @@
     return full === previous ? randomUsername(previous) : full;
   }
 
+  // One of the player's own names, not the same one twice in a row. Empty list gives ''.
+  function pickUsername(list, previous) {
+    const others = list.filter((name) => name !== previous);
+    const from = others.length ? others : list;
+    return from.length ? from[crypto.getRandomValues(new Uint32Array(1))[0] % from.length] : '';
+  }
+
+  // Adds the typed names (commas separate several) to the list, without repeats.
+  function addUsernames(list, typed) {
+    const next = [...list];
+    for (const part of typed.split(',')) {
+      const name = part.trim().slice(0, NAME_MAX);
+      if (name && !next.includes(name) && next.length < 50) next.push(name);
+    }
+    return next;
+  }
+
   // Puts the name in the game's own name boxes, and fires the events the game saves it on.
   // Returns false when there is no name box on the page.
   function applyUsername(name) {

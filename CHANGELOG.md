@@ -2,6 +2,9 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.18 (beta)
+- Random username: in its Settings you can add your own names and let Generate pick from them.
+
 ## 2.9.17 (beta)
 - Random username: press Generate in the Extras tab and it goes straight into the game's name box.
 

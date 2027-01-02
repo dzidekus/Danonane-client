@@ -185,8 +185,16 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.17',
+              version: '2.9.18',
               date: 'Current',
+              title: 'Your own name list',
+              items: [
+                'Random username settings: let Generate pick from names you add yourself.',
+              ],
+            },
+            {
+              version: '2.9.17',
+              date: 'Previous',
               title: 'Random username',
               items: [
                 'Generate a random username in the Extras tab and put it straight into the game.',
@@ -194,7 +202,7 @@
             },
             {
               version: '2.9.16',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Better mini player',
               items: [
                 'Flips to face the middle when moved to the right side.',
@@ -921,16 +929,61 @@
       const generate = h('button', {
         class: 'btn active',
         onclick: () => {
-          S.randomName.last = randomUsername(S.randomName.last);
+          const { fromList, list, last } = S.randomName;
+          const name = fromList ? pickUsername(list, last) : randomUsername(last);
+          if (!name) {
+            panel.hidden = false;
+            return toast('Add a name to your list first');
+          }
+          S.randomName.last = name;
           save();
           shown.textContent = S.randomName.last;
           useBtn.disabled = copyBtn.disabled = false;
           if (S.randomName.autoApply) use();
         },
       }, 'Generate');
+
+      const line = (...kids) => h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;' }, ...kids);
+      const panel = h('div', {});
+      panel.hidden = !ui.nameSettingsOpen;
+      const settings = h('button', {
+        class: 'btn',
+        onclick: () => { panel.hidden = !panel.hidden; ui.nameSettingsOpen = !panel.hidden; },
+      }, '⚙ Settings');
+
+      const names = h('div', {});
+      const input = h('input', { type: 'text', placeholder: 'Type a name', style: 'width:180px;' });
+      const drawList = () => {
+        const { fromList, list } = S.randomName;
+        randomBtn.classList.toggle('active', !fromList);
+        listBtn.classList.toggle('active', fromList);
+        names.hidden = !fromList;
+        names.replaceChildren(
+          line(input, h('button', { class: 'btn', onclick: add }, 'Add')),
+          h('div', { class: 'hint', style: 'margin-top:8px;' }, list.length ? 'Click a name to remove it.' : 'Your list is empty. Add a few names; commas add several at once.'),
+          line(...list.map((name) => h('button', {
+            class: 'btn',
+            title: 'Remove',
+            onclick: () => { S.randomName.list = list.filter((other) => other !== name); save(); drawList(); },
+          }, name + ' ✕')))
+        );
+      };
+      const add = () => {
+        S.randomName.list = addUsernames(S.randomName.list, input.value);
+        input.value = '';
+        save(); drawList(); input.focus();
+      };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+      const choose = (fromList) => { S.randomName.fromList = fromList; save(); drawList(); };
+      const randomBtn = h('button', { class: 'btn', onclick: () => choose(false) }, 'Random names');
+      const listBtn = h('button', { class: 'btn', onclick: () => choose(true) }, 'My list');
+      drawList();
+      panel.append(line(h('span', { class: 'hint' }, 'Generate picks from'), randomBtn, listBtn), names);
+
       return h('div', { class: 'row', style: 'display:block;' },
         shown,
-        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;' }, generate, useBtn, copyBtn)
+        line(generate, useBtn, copyBtn, settings),
+        panel
       );
     }
     if (r.type === 'extrasSecret') {

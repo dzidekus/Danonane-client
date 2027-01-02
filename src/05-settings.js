@@ -170,6 +170,8 @@
     randomName: {
       autoApply: true, // put a generated name straight into the game's name box
       last: '',
+      fromList: false, // pick from the player's own names instead of making one up
+      list: [],
     },
     replay: {
       autoRecord: true,
