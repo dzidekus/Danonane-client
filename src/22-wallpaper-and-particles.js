@@ -2,6 +2,8 @@
   const ASSETS_DB_NAME = 'DanonaneAssetsDB';
   const ASSETS_STORE = 'assets';
   const WP_ASSET_KEY = 'lobby_wallpaper';
+  // Shown until the player uploads or links their own.
+  const DEFAULT_WALLPAPER = 'https://dzidekus.github.io/Danonane-client/assets/wallpaper.mp4';
   const wpState = {
     objectUrl: '',
     mime: '',
@@ -13,6 +15,7 @@
     vid: null,
     dim: null,
     loaded: false,
+    checked: false, // true once we know whether there is an uploaded file
     reason: '',
     lastActive: null,
   };
@@ -55,7 +58,9 @@
         label: url,
       };
     }
-    return { src: '', isVideo: false, label: 'None' };
+    // Wait for the saved upload to load, so the default doesn't flash in front of it.
+    if (!wpState.checked) return { src: '', isVideo: false, label: 'None' };
+    return { src: DEFAULT_WALLPAPER, isVideo: true, label: 'Default (retrowave sunset)' };
   }
 
   async function loadLobbyWallpaper() {
@@ -81,6 +86,7 @@
     } catch (err) {
       addDebugLog('Wallpaper DB load error: ' + err.message, 'warn');
     }
+    wpState.checked = true;
     refreshWallpaperManagerUI();
     syncLobbyWallpaper();
   }
@@ -281,6 +287,8 @@
     } else if (wpState.objectUrl) {
       const sz = wpState.size ? ` (${fmtBytes(wpState.size)})` : '';
       ui.wpStatus.textContent = `Active file: ${label}${sz} · ${isVideo ? 'Video' : 'Image'} · stored in IndexedDB`;
+    } else if (src === DEFAULT_WALLPAPER) {
+      ui.wpStatus.textContent = 'Default wallpaper. Upload a file or paste a link to use your own.';
     } else {
       ui.wpStatus.textContent = `Active URL: ${label.length > 64 ? label.slice(0, 61) + '…' : label}`;
     }

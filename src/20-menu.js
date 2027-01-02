@@ -46,6 +46,9 @@
         { type: 'themePresets' },
         { type: 'toggle', path: 'visuals.hudGlow', label: 'HUD & Minimap Neon Glow', hint: 'Adds an accent glow around panels and minimap' },
         { type: 'toggle', path: 'visuals.themeLobbyButtons', label: 'Theme lobby buttons with accent', hint: 'Applies translucent dark glass + accent tint to lobby cards' },
+        { section: 'Main Menu Title' },
+        { type: 'toggle', path: 'visuals.customTitle', label: 'Replace the SURVEV.IO logo with my title' },
+        { type: 'menuTitle' },
         { section: 'Custom Lobby Wallpaper' },
         { type: 'toggle', path: 'visuals.wallpaperEnabled', label: 'Enable custom lobby wallpaper', hint: 'Shows only in the main lobby — pauses automatically in matches' },
         { type: 'wallpaperManager' },
@@ -185,8 +188,17 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.19',
+              version: '2.9.20',
               date: 'Current',
+              title: 'New look for the main menu',
+              items: [
+                'Your own title instead of the SURVEV.IO logo (Visuals tab).',
+                'A retrowave sunset is now the default wallpaper.',
+              ],
+            },
+            {
+              version: '2.9.19',
+              date: 'Previous',
               title: 'Random names in squads',
               items: [
                 'Generating a name now renames you in a duo or squad lobby too.',
@@ -194,7 +206,7 @@
             },
             {
               version: '2.9.18',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Your own name list',
               items: [
                 'Random username settings: let Generate pick from names you add yourself.',
@@ -1210,6 +1222,15 @@
       const box = h('div', { class: 'row', style: 'display:block;' }, ksFile, btns, ui.ksStatus);
       setTimeout(refreshKillSoundUI, 0);
       return box;
+    }
+    if (r.type === 'menuTitle') {
+      const input = h('input', { type: 'text', value: S.visuals.titleText, maxlength: 24, placeholder: 'Your title', style: 'width:100%;' });
+      input.addEventListener('input', () => {
+        S.visuals.titleText = input.value;
+        save();
+        applyCss();
+      });
+      return h('div', { class: 'row', style: 'display:block;' }, input);
     }
     if (r.type === 'wallpaperManager') {
       const fileInput = h('input', {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.19
+// @version      2.9.20
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.19';
+  const VERSION = '2.9.20';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -1473,7 +1473,7 @@
       killSound: false,
       killSoundType: 'ding',
       killSoundVolume: 60,
-      wallpaperEnabled: false,
+      wallpaperEnabled: true,
       wallpaperBlur: 0,
       wallpaperDim: 25,
       wallpaperOpacity: 100,
@@ -1481,6 +1481,8 @@
       wallpaperUrl: '',
       wallpaperName: '',
       wallpaperMime: '',
+      customTitle: true, // replace the SURVEV.IO logo on the main menu with the player's own text
+      titleText: 'DANONANE CLIENT',
       particlesEnabled: false,
       particlesStyle: 'sakura',
       particlesUseAccent: false,
@@ -10476,6 +10478,24 @@ html.pl-cinema-mode .ui-stats-container {
     if (S.ui.hideKillfeed) css += '#ui-killfeed-wrapper { display: none !important; }\n';
     if (S.ui.hideKillLeader) css += '#ui-kill-leader-container { display: none !important; }\n';
 
+    const title = String(S.visuals.titleText || '').replace(/[\r\n\\"<>]/g, '').trim();
+    if (S.visuals.customTitle && title) {
+      css += `
+#start-row-header { background-image: none !important; position: relative; }
+#start-row-header::after {
+  content: "${title}";
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  white-space: nowrap; pointer-events: none;
+  font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
+  font-size: clamp(26px, ${Math.min(5, 75 / title.length).toFixed(2)}vw, 64px); font-weight: 900; font-style: italic; letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #ffffff 20%, #ffb3e6 55%, #ff3fa4);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px rgba(255, 63, 164, 0.75)) drop-shadow(0 3px 0 rgba(40, 10, 70, 0.9));
+  padding: 0 0.15em;
+}
+`;
+    }
+
     if (S.visuals.themeLobbyButtons) {
       css += `
 #start-menu, #pass-block, #account-panel {
@@ -11329,6 +11349,9 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         { type: 'themePresets' },
         { type: 'toggle', path: 'visuals.hudGlow', label: 'HUD & Minimap Neon Glow', hint: 'Adds an accent glow around panels and minimap' },
         { type: 'toggle', path: 'visuals.themeLobbyButtons', label: 'Theme lobby buttons with accent', hint: 'Applies translucent dark glass + accent tint to lobby cards' },
+        { section: 'Main Menu Title' },
+        { type: 'toggle', path: 'visuals.customTitle', label: 'Replace the SURVEV.IO logo with my title' },
+        { type: 'menuTitle' },
         { section: 'Custom Lobby Wallpaper' },
         { type: 'toggle', path: 'visuals.wallpaperEnabled', label: 'Enable custom lobby wallpaper', hint: 'Shows only in the main lobby — pauses automatically in matches' },
         { type: 'wallpaperManager' },
@@ -11468,8 +11491,17 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.19',
+              version: '2.9.20',
               date: 'Current',
+              title: 'New look for the main menu',
+              items: [
+                'Your own title instead of the SURVEV.IO logo (Visuals tab).',
+                'A retrowave sunset is now the default wallpaper.',
+              ],
+            },
+            {
+              version: '2.9.19',
+              date: 'Previous',
               title: 'Random names in squads',
               items: [
                 'Generating a name now renames you in a duo or squad lobby too.',
@@ -11477,7 +11509,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
             },
             {
               version: '2.9.18',
-              date: 'Previous',
+              date: 'Earlier',
               title: 'Your own name list',
               items: [
                 'Random username settings: let Generate pick from names you add yourself.',
@@ -12494,6 +12526,15 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
       setTimeout(refreshKillSoundUI, 0);
       return box;
     }
+    if (r.type === 'menuTitle') {
+      const input = h('input', { type: 'text', value: S.visuals.titleText, maxlength: 24, placeholder: 'Your title', style: 'width:100%;' });
+      input.addEventListener('input', () => {
+        S.visuals.titleText = input.value;
+        save();
+        applyCss();
+      });
+      return h('div', { class: 'row', style: 'display:block;' }, input);
+    }
     if (r.type === 'wallpaperManager') {
       const fileInput = h('input', {
         type: 'file',
@@ -13493,6 +13534,8 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
   const ASSETS_DB_NAME = 'DanonaneAssetsDB';
   const ASSETS_STORE = 'assets';
   const WP_ASSET_KEY = 'lobby_wallpaper';
+  // Shown until the player uploads or links their own.
+  const DEFAULT_WALLPAPER = 'https://dzidekus.github.io/Danonane-client/assets/wallpaper.mp4';
   const wpState = {
     objectUrl: '',
     mime: '',
@@ -13504,6 +13547,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     vid: null,
     dim: null,
     loaded: false,
+    checked: false, // true once we know whether there is an uploaded file
     reason: '',
     lastActive: null,
   };
@@ -13546,7 +13590,9 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         label: url,
       };
     }
-    return { src: '', isVideo: false, label: 'None' };
+    // Wait for the saved upload to load, so the default doesn't flash in front of it.
+    if (!wpState.checked) return { src: '', isVideo: false, label: 'None' };
+    return { src: DEFAULT_WALLPAPER, isVideo: true, label: 'Default (retrowave sunset)' };
   }
 
   async function loadLobbyWallpaper() {
@@ -13572,6 +13618,7 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     } catch (err) {
       addDebugLog('Wallpaper DB load error: ' + err.message, 'warn');
     }
+    wpState.checked = true;
     refreshWallpaperManagerUI();
     syncLobbyWallpaper();
   }
@@ -13772,6 +13819,8 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     } else if (wpState.objectUrl) {
       const sz = wpState.size ? ` (${fmtBytes(wpState.size)})` : '';
       ui.wpStatus.textContent = `Active file: ${label}${sz} · ${isVideo ? 'Video' : 'Image'} · stored in IndexedDB`;
+    } else if (src === DEFAULT_WALLPAPER) {
+      ui.wpStatus.textContent = 'Default wallpaper. Upload a file or paste a link to use your own.';
     } else {
       ui.wpStatus.textContent = `Active URL: ${label.length > 64 ? label.slice(0, 61) + '…' : label}`;
     }

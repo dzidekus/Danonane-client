@@ -745,6 +745,24 @@ html.pl-cinema-mode .ui-stats-container {
     if (S.ui.hideKillfeed) css += '#ui-killfeed-wrapper { display: none !important; }\n';
     if (S.ui.hideKillLeader) css += '#ui-kill-leader-container { display: none !important; }\n';
 
+    const title = String(S.visuals.titleText || '').replace(/[\r\n\\"<>]/g, '').trim();
+    if (S.visuals.customTitle && title) {
+      css += `
+#start-row-header { background-image: none !important; position: relative; }
+#start-row-header::after {
+  content: "${title}";
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  white-space: nowrap; pointer-events: none;
+  font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
+  font-size: clamp(26px, ${Math.min(5, 75 / title.length).toFixed(2)}vw, 64px); font-weight: 900; font-style: italic; letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #ffffff 20%, #ffb3e6 55%, #ff3fa4);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px rgba(255, 63, 164, 0.75)) drop-shadow(0 3px 0 rgba(40, 10, 70, 0.9));
+  padding: 0 0.15em;
+}
+`;
+    }
+
     if (S.visuals.themeLobbyButtons) {
       css += `
 #start-menu, #pass-block, #account-panel {

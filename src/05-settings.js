@@ -93,7 +93,7 @@
       killSound: false,
       killSoundType: 'ding',
       killSoundVolume: 60,
-      wallpaperEnabled: false,
+      wallpaperEnabled: true,
       wallpaperBlur: 0,
       wallpaperDim: 25,
       wallpaperOpacity: 100,
@@ -101,6 +101,8 @@
       wallpaperUrl: '',
       wallpaperName: '',
       wallpaperMime: '',
+      customTitle: true, // replace the SURVEV.IO logo on the main menu with the player's own text
+      titleText: 'DANONANE CLIENT',
       particlesEnabled: false,
       particlesStyle: 'sakura',
       particlesUseAccent: false,
