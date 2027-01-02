@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Danonane Client 8 (BETA)
 // @namespace    https://survev.io/
-// @version      2.9.20
+// @version      2.9.21
 // @description  Clean, customizable QoL client for survev.io: Real ping + FPS, HP & Adrenaline, Spectator Stats Card, Theme Glow, Kill Sound, Live Ping in Server Dropdown, Vanilla Replays Menu in Main Lobby, Music Search, Embedded YouTube Player & Visualizer, Crosshair Code Import, gun caliber borders, 0ms CPS, Replay System, Post-Game Map Timelapse & Weapon Breakdown, Chess Review, automatic emote sound linking, and single-playback emote audio. Menu: Right Shift.
 // @author       Dzidekus
 // @match        *://survev.io/*
@@ -1218,7 +1218,7 @@
   if (window.__pinklineLoaded) return;
   window.__pinklineLoaded = true;
 
-  const VERSION = '2.9.20';
+  const VERSION = '2.9.21';
   const STORE_KEY = 'pinkline.settings.v6';
   const FINDGAME_CACHE_KEY = 'pinkline.findgame.v2cache';
   const REPLAY_BOOKMARK_CODE = 'KeyH';
@@ -11491,8 +11491,16 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
           type: 'changelog',
           entries: [
             {
-              version: '2.9.20',
+              version: '2.9.21',
               date: 'Current',
+              title: 'Wallpaper keeps moving',
+              items: [
+                'An animated wallpaper no longer stays frozen after creating or leaving a team.',
+              ],
+            },
+            {
+              version: '2.9.20',
+              date: 'Previous',
               title: 'New look for the main menu',
               items: [
                 'Your own title instead of the SURVEV.IO logo (Visuals tab).',
@@ -13548,6 +13556,9 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     dim: null,
     loaded: false,
     checked: false, // true once we know whether there is an uploaded file
+    place: '', // main menu or team lobby
+    time: -1, // video position at the last check, and how many checks it has stood still
+    stuck: 0,
     reason: '',
     lastActive: null,
   };
@@ -13778,6 +13789,10 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
     if (!el) return;
     el.style.display = 'block';
 
+    // Going into or out of a team lobby can leave an animated wallpaper frozen, so start it afresh.
+    if (wpState.place && wpState.place !== lobby.reason) wpState.lastSrc = '';
+    wpState.place = lobby.reason;
+
     const blur = clamp(Number(S.visuals.wallpaperBlur) || 0, 0, 24);
     const dim = clamp(Number(S.visuals.wallpaperDim) || 0, 0, 85) / 100;
     const opacity = clamp(Number(S.visuals.wallpaperOpacity) || 100, 15, 100) / 100;
@@ -13803,6 +13818,17 @@ select:focus { border-color: var(--accent, var(--pl-accent, #4f7cff)); }
         wpState.vid.removeAttribute('src');
         wpState.img.style.display = 'block';
         wpState.img.src = src;
+      }
+    }
+    // The same if the video stops moving for about a second for any other reason.
+    if (isVideo && !document.hidden) {
+      const now = wpState.vid.currentTime;
+      wpState.stuck = now === wpState.time ? wpState.stuck + 1 : 0;
+      wpState.time = now;
+      if (wpState.stuck >= 3) {
+        wpState.stuck = 0;
+        addDebugLog(`Lobby wallpaper froze (paused ${wpState.vid.paused}, state ${wpState.vid.readyState}), restarting`, 'warn');
+        wpState.vid.load();
       }
     }
     if (isVideo && wpState.vid.paused) {

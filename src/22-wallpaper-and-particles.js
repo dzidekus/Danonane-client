@@ -16,6 +16,9 @@
     dim: null,
     loaded: false,
     checked: false, // true once we know whether there is an uploaded file
+    place: '', // main menu or team lobby
+    time: -1, // video position at the last check, and how many checks it has stood still
+    stuck: 0,
     reason: '',
     lastActive: null,
   };
@@ -246,6 +249,10 @@
     if (!el) return;
     el.style.display = 'block';
 
+    // Going into or out of a team lobby can leave an animated wallpaper frozen, so start it afresh.
+    if (wpState.place && wpState.place !== lobby.reason) wpState.lastSrc = '';
+    wpState.place = lobby.reason;
+
     const blur = clamp(Number(S.visuals.wallpaperBlur) || 0, 0, 24);
     const dim = clamp(Number(S.visuals.wallpaperDim) || 0, 0, 85) / 100;
     const opacity = clamp(Number(S.visuals.wallpaperOpacity) || 100, 15, 100) / 100;
@@ -271,6 +278,17 @@
         wpState.vid.removeAttribute('src');
         wpState.img.style.display = 'block';
         wpState.img.src = src;
+      }
+    }
+    // The same if the video stops moving for about a second for any other reason.
+    if (isVideo && !document.hidden) {
+      const now = wpState.vid.currentTime;
+      wpState.stuck = now === wpState.time ? wpState.stuck + 1 : 0;
+      wpState.time = now;
+      if (wpState.stuck >= 3) {
+        wpState.stuck = 0;
+        addDebugLog(`Lobby wallpaper froze (paused ${wpState.vid.paused}, state ${wpState.vid.readyState}), restarting`, 'warn');
+        wpState.vid.load();
       }
     }
     if (isVideo && wpState.vid.paused) {

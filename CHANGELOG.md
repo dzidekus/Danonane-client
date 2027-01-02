@@ -2,6 +2,9 @@
 
 All notable changes to Danonane Client are documented in this file.
 
+## 2.9.21 (beta)
+- An animated wallpaper restarts when you enter or leave a team lobby, and whenever it freezes.
+
 ## 2.9.20 (beta)
 - The main menu shows your own title (DANONANE CLIENT) instead of the SURVEV.IO logo. Change or turn it off in the Visuals tab.
 - A retrowave sunset is the default wallpaper for new players. Already using the client? Turn on "Enable custom lobby wallpaper" in the Visuals tab.

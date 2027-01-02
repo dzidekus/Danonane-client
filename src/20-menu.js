@@ -188,8 +188,16 @@
           type: 'changelog',
           entries: [
             {
-              version: '2.9.20',
+              version: '2.9.21',
               date: 'Current',
+              title: 'Wallpaper keeps moving',
+              items: [
+                'An animated wallpaper no longer stays frozen after creating or leaving a team.',
+              ],
+            },
+            {
+              version: '2.9.20',
+              date: 'Previous',
               title: 'New look for the main menu',
               items: [
                 'Your own title instead of the SURVEV.IO logo (Visuals tab).',
